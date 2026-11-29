@@ -54,7 +54,7 @@ EOF
   "name": "burrow-g",
   "version": "$version",
   "description": "Find and resume your AI coding agent sessions across every agent and project, from one terminal UI.",
-  "keywords": ["claude-code", "codex", "opencode", "copilot", "qoder", "ai", "agent", "sessions", "tui", "cli"],
+  "keywords": ["claude-code", "codex", "opencode", "copilot", "qoder", "freebuff", "codebuff", "ai", "agent", "sessions", "tui", "cli"],
   "homepage": "https://github.com/GunjanPatel359/burrow-G#readme",
   "bugs": "https://github.com/GunjanPatel359/burrow-G/issues",
   "license": "MIT",
