@@ -12,7 +12,7 @@ import (
 )
 
 // version is this release; change it before tagging a new one.
-const version = "0.0.2"
+const version = "0.0.3"
 
 func versionString() string { return "burrow-G " + version }
 

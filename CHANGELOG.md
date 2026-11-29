@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.0.3 — 2026-11-29
 
 ### Added
 
@@ -20,6 +20,16 @@
   one format for every agent (`burrow-session/1`, spec 0003). The file is readable only by
   you. OpenCode sessions go through OpenCode's own `session export`; the other agents' files
   are only read.
+
+### Fixed
+
+- OpenCode: newer versions keep their sessions in a `session_v2` table, and every refresh
+  failed with "no such table: session". burrow-G now reads either table (#17).
+
+### Known issue
+
+- Some emoji (for example skin-tone modifiers) and Indic scripts in a session title can break
+  the TUI layout in some terminals (#21). A fix is planned for the next release.
 
 ## v0.0.2 — 2026-11-23
 
