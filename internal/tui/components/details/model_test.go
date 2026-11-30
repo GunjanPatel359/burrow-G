@@ -5,6 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/charmbracelet/x/ansi"
+	"github.com/mattn/go-runewidth"
+
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 	"github.com/GunjanPatel359/burrow-G/internal/tui/theme"
 )
@@ -36,5 +39,24 @@ func TestView_Empty(t *testing.T) {
 	}
 	if n := strings.Count(v, "\n") + 1; n != theme.DetailsHeight {
 		t.Errorf("empty view has %d lines, want %d", n, theme.DetailsHeight)
+	}
+}
+
+// A folder or command of wide characters is cut by columns, not runes, so its
+// line ends inside the pane (issue #21).
+func TestView_WideTextFits(t *testing.T) {
+	m := New(theme.Get(theme.Default, theme.Env{}))
+	m.SetWidth(40)
+	dir := "/home/u/" + strings.Repeat("项目", 20)
+	m.Show(session.Session{ID: "aaa-111", Dir: dir, LastUsed: time.Now()}, []string{"claude", "--resume", "👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼"})
+
+	for _, line := range strings.Split(m.View(), "\n") {
+		w := 0
+		for _, r := range ansi.Strip(line) {
+			w += runewidth.RuneWidth(r) // as VTE draws it
+		}
+		if w > 40 {
+			t.Errorf("line is drawn %d columns wide, want at most 40: %q", w, ansi.Strip(line))
+		}
 	}
 }

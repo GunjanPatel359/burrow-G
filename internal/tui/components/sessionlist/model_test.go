@@ -9,6 +9,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/mattn/go-runewidth"
 	"github.com/muesli/termenv"
 
 	"github.com/GunjanPatel359/burrow-G/internal/session"
@@ -59,6 +61,35 @@ func TestLongTitleFits(t *testing.T) {
 	first, _, _ := strings.Cut(newTest(40, s).View(), "\n")
 	if w := len([]rune(first)); w > 40 {
 		t.Errorf("row is %d characters, want at most 40: %q", w, first)
+	}
+}
+
+// Issue #21: GNOME Terminal and the JetBrains terminal draw every codepoint at
+// its own width, so a skin tone or a Devanagari vowel sign takes columns of its
+// own. A row wider than the pane wraps and corrupts the whole screen.
+func TestWideTitleFits(t *testing.T) {
+	drawn := func(s string) int { // columns as VTE draws them
+		w := 0
+		for _, r := range ansi.Strip(s) {
+			w += runewidth.RuneWidth(r)
+		}
+		return w
+	}
+	for _, title := range []string{
+		"🏼🏼🏼🏼🏼🏼🏼",
+		"👍🏼 approve PR",
+		"👨\u200d👩\u200d👧 family",
+		"नमस्ते दुनिया",
+		strings.Repeat("修", 45),
+		strings.Repeat("👍🏼", 30),
+	} {
+		row := strings.Split(newTest(60, session.Session{Title: title, LastUsed: now}).View(), "\n")[1]
+		if w := drawn(row); w > 60 {
+			t.Errorf("row for %q is drawn %d columns wide, want at most 60: %q", title, w, ansi.Strip(row))
+		}
+		if !strings.HasSuffix(ansi.Strip(row), "just now ") {
+			t.Errorf("row for %q lost its time: %q", title, ansi.Strip(row))
+		}
 	}
 }
 

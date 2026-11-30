@@ -45,7 +45,7 @@ func line(base lipgloss.Style, left, right []theme.Part, width int) string {
 		w := 0
 		for _, p := range parts {
 			b.WriteString(p.Style.Inherit(base).Render(p.Text))
-			w += lipgloss.Width(p.Text)
+			w += Width(p.Text)
 		}
 		return b.String(), w
 	}

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Session titles with skin-tone emoji, ZWJ emoji (families, professions) or Indic scripts no
+  longer break the TUI: rows stay inside their pane in GNOME Terminal, Ptyxis and the
+  JetBrains terminal, and long CJK or emoji titles are cut so the time stays visible. While
+  the TUI runs, terminal autowrap is off, so a row a terminal still draws too wide is cut at
+  the edge instead of shifting the whole screen (#21).
+
 ## v0.0.3 — 2026-11-29
 
 ### Added

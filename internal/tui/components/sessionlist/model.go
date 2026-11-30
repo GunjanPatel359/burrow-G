@@ -156,12 +156,12 @@ func (d delegate) Render(w io.Writer, m list.Model, index int, li list.Item) {
 	fmt.Fprint(w, ui.Row(t, left, right, m.Width(), index == m.Index(), d.active))
 }
 
-// titleParts cuts the title to fit, like helpers.Truncate, and draws the runes
+// titleParts cuts the title to fit with ui.Fit, and draws the runes
 // the search matched in Match. matches are byte offsets into the filter text,
 // which starts with the title; offsets past it are in the folder and dropped.
 func titleParts(t theme.Theme, raw string, matches []int, width int) []theme.Part {
 	collapsed, at := collapse(raw)
-	title := helpers.Truncate(collapsed, width, t.Glyph.Ellipsis)
+	title := ui.Fit(collapsed, width, t.Glyph.Ellipsis)
 	shown := []rune(title)
 	kept := len(shown) // runes of the title itself, before any tail
 	if title != collapsed {
@@ -196,7 +196,7 @@ func titleParts(t theme.Theme, raw string, matches []int, width int) []theme.Par
 	return parts
 }
 
-// collapse joins the words of s with single spaces, as helpers.Truncate does,
+// collapse joins the words of s with single spaces, as ui.Fit does,
 // and maps each rune of s to its place in the result (-1 for dropped spaces).
 func collapse(s string) (string, []int) {
 	var b strings.Builder
