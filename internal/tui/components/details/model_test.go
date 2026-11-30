@@ -53,10 +53,14 @@ func TestView_WideTextFits(t *testing.T) {
 	for _, line := range strings.Split(m.View(), "\n") {
 		w := 0
 		for _, r := range ansi.Strip(line) {
-			w += runewidth.RuneWidth(r) // as VTE draws it
+			w += vte.RuneWidth(r) // as VTE draws it
 		}
 		if w > 40 {
 			t.Errorf("line is drawn %d columns wide, want at most 40: %q", w, ansi.Strip(line))
 		}
 	}
 }
+
+// vte counts each codepoint at its own width, like VTE. Ambiguous characters
+// count 1 whatever the locale (go-runewidth's default follows it).
+var vte = &runewidth.Condition{EastAsianWidth: false, StrictEmojiNeutral: true}

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
+	"github.com/mattn/go-runewidth"
 
 	"github.com/GunjanPatel359/burrow-G/internal/tui/theme"
 )
@@ -121,5 +122,25 @@ func TestClip(t *testing.T) {
 		if got := Clip(c.s, c.width); got != c.want {
 			t.Errorf("%s: Clip(%q, %d) = %q, want %q", c.name, c.s, c.width, got, c.want)
 		}
+	}
+}
+
+// Under a ja/zh/ko locale go-runewidth counts ambiguous characters (the
+// frame's ─ │ ▌ … · ★) as 2. Width must not follow it, or Clip cuts every
+// frame line at about half the window.
+func TestWidth_IgnoresEastAsianLocale(t *testing.T) {
+	old := runewidth.DefaultCondition.EastAsianWidth
+	runewidth.DefaultCondition.EastAsianWidth = true // as LANG=ja_JP.UTF-8 sets it
+	t.Cleanup(func() { runewidth.DefaultCondition.EastAsianWidth = old })
+
+	if w := Width("─│▌…·★"); w != 6 {
+		t.Errorf("Width of frame glyphs = %d, want 6", w)
+	}
+	if w := Width("café résumé"); w != 11 {
+		t.Errorf("Width(café résumé) = %d, want 11", w)
+	}
+	line := strings.Repeat("─", 50)
+	if got := Clip(line, 50); got != line {
+		t.Errorf("Clip cut a 50-column divider to %d columns", Width(got))
 	}
 }

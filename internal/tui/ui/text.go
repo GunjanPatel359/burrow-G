@@ -80,12 +80,18 @@ func Clip(s string, width int) string {
 	return b.String()
 }
 
+// perCodepoint counts like VTE: each codepoint at its own width. Ambiguous
+// characters (─ │ … ·) count 1, as lipgloss counts them: go-runewidth's own
+// default would follow the locale and count them 2 under ja/zh/ko, cutting
+// every frame line at about half the window.
+var perCodepoint = &runewidth.Condition{EastAsianWidth: false, StrictEmojiNeutral: true}
+
 // cluster returns the first character of s and its Width.
 func cluster(s string) (string, int) {
 	c, w := ansi.FirstGraphemeCluster(s, ansi.GraphemeWidth)
 	each := 0
 	for _, r := range c {
-		each += runewidth.RuneWidth(r)
+		each += perCodepoint.RuneWidth(r)
 	}
 	return c, max(w, each)
 }

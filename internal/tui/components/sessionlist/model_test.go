@@ -71,7 +71,7 @@ func TestWideTitleFits(t *testing.T) {
 	drawn := func(s string) int { // columns as VTE draws them
 		w := 0
 		for _, r := range ansi.Strip(s) {
-			w += runewidth.RuneWidth(r)
+			w += vte.RuneWidth(r)
 		}
 		return w
 	}
@@ -296,3 +296,7 @@ func TestPageKeys(t *testing.T) {
 		t.Errorf("↓ should still move past a page: selected %q\n%s", s.ID, m.View())
 	}
 }
+
+// vte counts each codepoint at its own width, like VTE. Ambiguous characters
+// count 1 whatever the locale (go-runewidth's default follows it).
+var vte = &runewidth.Condition{EastAsianWidth: false, StrictEmojiNeutral: true}
