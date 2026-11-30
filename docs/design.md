@@ -150,6 +150,7 @@ Draw shared pieces with these, from `internal/tui/ui`. Each takes the `theme.The
 | `Overlay(base, box, width, height)` | puts a box in the middle of a screen, keeping the rest visible. Never makes the screen bigger. |
 | `EmptyState(t, message, hint, width, height)` | a message and a Muted hint, centered. Lines that don't fit are cut. |
 | `Width(s)`, `Fit(s, width, tail)` | how many columns text may take, and text cut to fit. Terminals disagree on emoji and Indic scripts (#21), so each character counts as the widest any of them draws it. Measure and cut agent text (titles, folders) with these, not `lipgloss.Width` or `helpers.Truncate`. |
+| `Clip(line, width)` | a drawn line, escape codes and all, cut to `width` columns as `Width` counts. `View` passes every frame line through it, because lipgloss pads panes by its own, narrower count. |
 
 Row text is a list of `theme.Part{Text, Style}`. An empty style uses the row's own color, and every part is drawn on top of the row's style, so the selected background runs through colored parts like the star.
 

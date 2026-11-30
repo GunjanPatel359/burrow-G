@@ -36,17 +36,48 @@ func Fit(s string, width int, tail string) string {
 	if room < 0 {
 		room, tail = width, ""
 	}
-	var b strings.Builder
-	for used := 0; s != ""; {
-		c, cw := cluster(s)
-		if used+cw > room {
+	head, _ := cut(s, room)
+	return head + tail
+}
+
+// cut splits s after the most whole characters that fit in width columns.
+func cut(s string, width int) (head, rest string) {
+	used, i := 0, 0
+	for i < len(s) {
+		c, cw := cluster(s[i:])
+		if used+cw > width {
 			break
 		}
-		b.WriteString(c)
 		used += cw
-		s = s[len(c):]
+		i += len(c)
 	}
-	return b.String() + tail
+	return s[:i], s[i:]
+}
+
+// Clip cuts a drawn line, escape codes and all, to width columns as Width
+// counts them. Escape codes after the cut are kept, so styles still end. The
+// frame goes through it last: lipgloss pads panes by its own, narrower count,
+// which would push a line with a skin tone past the window again.
+func Clip(s string, width int) string {
+	var b strings.Builder
+	var state byte
+	used := 0
+	for s != "" {
+		seq, _, n, next := ansi.DecodeSequence(s, state, nil)
+		state = next
+		s = s[n:]
+		if seq == "" || seq[0] < 0x20 || seq[0] == 0x7f { // escape code or control
+			b.WriteString(seq)
+			continue
+		}
+		if _, cw := cluster(seq); used+cw <= width {
+			b.WriteString(seq)
+			used += cw
+		} else {
+			used = width // nothing after a cut may fill the gap
+		}
+	}
+	return b.String()
 }
 
 // cluster returns the first character of s and its Width.

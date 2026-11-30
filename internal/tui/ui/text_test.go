@@ -100,3 +100,26 @@ func TestRow_WideTitleFitsWidth(t *testing.T) {
 		}
 	}
 }
+
+func TestClip(t *testing.T) {
+	red := "\x1b[31m"
+	reset := "\x1b[0m"
+	cases := []struct {
+		name, s string
+		width   int
+		want    string
+	}{
+		{"fits", "Fix auth", 10, "Fix auth"},
+		{"cut", "Fix auth", 3, "Fix"},
+		{"keeps codes after the cut", red + "Fix auth" + reset, 3, red + "Fix" + reset},
+		{"padding after a skin tone", "👍🏼" + strings.Repeat(" ", 6), 6, "👍🏼  "},
+		{"modifier run counts per codepoint", "🏼🏼🏼🏼🏼🏼🏼 ago", 14, "🏼🏼🏼🏼🏼🏼🏼"},
+		{"never splits a character", "ab修", 3, "ab"},
+		{"zero width", "abc", 0, ""},
+	}
+	for _, c := range cases {
+		if got := Clip(c.s, c.width); got != c.want {
+			t.Errorf("%s: Clip(%q, %d) = %q, want %q", c.name, c.s, c.width, got, c.want)
+		}
+	}
+}

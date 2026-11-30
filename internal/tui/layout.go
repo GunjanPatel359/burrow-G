@@ -90,7 +90,12 @@ func (m model) View() string {
 		sugg = sugg[:min(len(sugg), len(rows))]
 		copy(rows[len(rows)-len(sugg):], sugg)
 	}
-	return strings.Join(rows, "\n") + "\n" + ui.Divider(t, m.width) + "\n" + bottom
+	rows = append(rows, ui.Divider(t, m.width))
+	rows = append(rows, strings.Split(bottom, "\n")...)
+	for i, row := range rows {
+		rows[i] = ui.Clip(row, m.width) // a row wider than the window breaks the screen (#21)
+	}
+	return strings.Join(rows, "\n")
 }
 
 func (m model) leftView() string {
