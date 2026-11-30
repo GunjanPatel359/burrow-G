@@ -347,7 +347,7 @@ While you type a search, every key goes to `sessionlist` — otherwise typing
 1. you press ↓
 2. app.Update gets tea.KeyMsg{"down"} — not one of the app's keys → forwarded:
        m.agents, cmd = m.agents.Update(msg)
-3. inside agentlist.Update (components/agentlist/model.go:88):
+3. inside agentlist.Update (`Update` in components/agentlist/model.go):
        the list moves its cursor to "Qoder"
        the selected name changed → it returns a Cmd that produces SelectedMsg{"qoder"}
 4. Bubble Tea runs that Cmd → SelectedMsg{"qoder"} arrives in app.Update
@@ -417,7 +417,7 @@ real ones, so tests never read your real sessions or open real tabs.
 | Component's own keys | `list` has built-in quit keys (`q`, `esc`) and turns them back on when items change → `esc` quit the app | `l.DisableQuitKeybindings()` in each list component's `New` and handle `q`/`ctrl+c` ourselves |
 | Shadowing a package | a variable named `list` hid the `list` package → "list.Item is not a type" | name it `rows` |
 | Colour codes have length | cutting an already-coloured string counted invisible codes | cut plain text first, then style |
-| Hidden search row | list reserved a blank line for the search box | show it only while searching (`components/sessionlist/model.go:81`) |
+| Hidden search row | list reserved a blank line for the search box | show it only while searching (`fit` in `components/sessionlist/model.go`) |
 | Forgetting to return `m` | changes in `Update` vanish | always `return m, cmd` |
 | Slow work in `Update` | would freeze the screen | put it in a `tea.Cmd` |
 

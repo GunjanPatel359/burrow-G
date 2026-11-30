@@ -111,6 +111,7 @@ burrow-g help            show help
 | Key | Agents pane | Sessions pane |
 |---|---|---|
 | `↑` / `↓` | pick an agent | move |
+| `pgup` / `pgdn` | — | previous / next page of sessions |
 | `enter` / `→` / `tab` | go to its sessions | open in a new tab (or here, see below) |
 | `o` | — | resume in this terminal |
 | `b` | — | bookmark (★) — bookmarked sessions stay at the top |

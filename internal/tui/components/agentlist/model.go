@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -54,6 +55,11 @@ func New(t theme.Theme) Model {
 	l.SetFilteringEnabled(false)
 	l.SetShowPagination(false)
 	l.DisableQuitKeybindings()
+	// Pages turn only with pgdown and pgup, as in the sessions list: the
+	// list's other page keys (→ ← l h, letters like d) are the app's or stay
+	// free for commands.
+	l.KeyMap.NextPage = key.NewBinding(key.WithKeys("pgdown"))
+	l.KeyMap.PrevPage = key.NewBinding(key.WithKeys("pgup"))
 	return Model{list: l, theme: t}
 }
 

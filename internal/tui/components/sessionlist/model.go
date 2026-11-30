@@ -46,6 +46,11 @@ func New(t theme.Theme, home string) Model {
 	l.SetShowStatusBar(false)
 	l.SetShowFilter(false)
 	l.DisableQuitKeybindings()
+	// Pages turn only with pgdown and pgup. The list's defaults also used →
+	// and ←, but ← is the app's way back to agents, so a page turned with →
+	// couldn't be turned back; and letters like d stay free for commands.
+	l.KeyMap.NextPage = key.NewBinding(key.WithKeys("pgdown"))
+	l.KeyMap.PrevPage = key.NewBinding(key.WithKeys("pgup"))
 	return Model{list: l, theme: t, home: home}
 }
 

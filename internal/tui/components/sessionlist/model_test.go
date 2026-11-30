@@ -258,3 +258,41 @@ func TestNoMatches(t *testing.T) {
 		t.Errorf("view is %d lines, want the 10 it was given", got)
 	}
 }
+
+// Pages turn only with pgdown and pgup: → and ← belong to the app (← goes
+// back to the agents pane, so a page turned with → couldn't be turned back),
+// and single letters like d stay free for commands. ↓ still scrolls past a page.
+func TestPageKeys(t *testing.T) {
+	var list []session.Session
+	for i := range 30 {
+		list = append(list, session.Session{ID: fmt.Sprintf("s%02d", i), Title: fmt.Sprintf("title %02d", i), LastUsed: now})
+	}
+	for _, k := range []tea.KeyMsg{
+		{Type: tea.KeyRight}, {Type: tea.KeyLeft},
+		{Type: tea.KeyRunes, Runes: []rune("l")}, {Type: tea.KeyRunes, Runes: []rune("h")},
+		{Type: tea.KeyRunes, Runes: []rune("f")}, {Type: tea.KeyRunes, Runes: []rune("d")},
+		{Type: tea.KeyRunes, Runes: []rune("b")}, {Type: tea.KeyRunes, Runes: []rune("u")},
+	} {
+		m := send(newTest(60, list...), k)
+		if s, _ := m.Selected(); s.ID != "s00" || !strings.Contains(m.View(), "title 00") {
+			t.Errorf("%q moved the list: selected %q\n%s", k, s.ID, m.View())
+		}
+	}
+
+	m := send(newTest(60, list...), tea.KeyMsg{Type: tea.KeyPgDown})
+	if s, _ := m.Selected(); s.ID == "s00" || strings.Contains(m.View(), "title 00") {
+		t.Errorf("pgdown should turn the page: selected %q\n%s", s.ID, m.View())
+	}
+	m = send(m, tea.KeyMsg{Type: tea.KeyPgUp})
+	if !strings.Contains(m.View(), "title 00") {
+		t.Errorf("pgup should turn the page back:\n%s", m.View())
+	}
+
+	m = newTest(60, list...)
+	for range 12 {
+		m = send(m, tea.KeyMsg{Type: tea.KeyDown})
+	}
+	if s, _ := m.Selected(); s.ID != "s12" || !strings.Contains(m.View(), "title 12") {
+		t.Errorf("↓ should still move past a page: selected %q\n%s", s.ID, m.View())
+	}
+}
