@@ -60,7 +60,8 @@ type model struct {
 	width, height int
 
 	home     string // for showing paths with ~
-	exports  string // folder `e` writes exports to
+	saves    string // folder Save to file writes to: ~/burrow-g/exports
+	exports  string // folder a handoff's full export goes to
 	handoffs string // folder handoff files go to
 	version  string // burrow-G version, stamped into exports
 
@@ -93,6 +94,7 @@ func newModel(store *db.DB, sources []session.Source, home string, term launch.T
 		store:    store,
 		sources:  sources,
 		home:     home,
+		saves:    filepath.Join(home, "burrow-g", "exports"),
 		exports:  filepath.Join(helpers.DataDir(home), "exports"),
 		handoffs: filepath.Join(helpers.DataDir(home), "handoffs"),
 		lookPath: exec.LookPath,
@@ -240,7 +242,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case msg.err != nil:
 			m.status.Error(msg.err)
 		default:
-			return m, m.status.OK(fmt.Sprintf("exported %q", msg.title))
+			return m, m.status.OK("saved to " + helpers.ShortPath(msg.path, m.home))
 		}
 		return m, nil
 
@@ -471,7 +473,7 @@ func (m *model) move(c picker.ChoseMsg) tea.Cmd {
 	s := m.moving
 	if c.Item.Agent == "" {
 		busy := m.status.Busy("exporting" + m.theme.Glyph.Ellipsis)
-		return tea.Batch(busy, export(m.agent, s, m.exports, m.version))
+		return tea.Batch(busy, export(m.agent, s, m.saves, m.version))
 	}
 	target, err := findSourceIn(m.sources, c.Item.Agent)
 	if err != nil {

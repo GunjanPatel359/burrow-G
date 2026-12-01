@@ -32,7 +32,7 @@ func exportModel(t *testing.T, src fakeSource) model {
 	t.Cleanup(func() { store.Close() })
 	src.list = []session.Session{{Agent: src.name, ID: "aaa", Title: "From files", Dir: "/tmp", LastUsed: time.Now()}}
 	m := newModel(store, []session.Source{src}, "/home/u", nil, theme.Env{}, alwaysDark)
-	m.exports = filepath.Join(t.TempDir(), "exports")
+	m.saves = filepath.Join(t.TempDir(), "exports")
 	m.version = "9.9.9"
 	m = deliver(m, m.Init())
 	m, _ = press(m, enter)
@@ -69,11 +69,11 @@ func TestExportKeyWritesFile(t *testing.T) {
 	}
 	m = deliver(m, cmd)
 
-	path := filepath.Join(m.exports, "claude-aaa.jsonl")
+	path := filepath.Join(m.saves, "From files.jsonl")
 	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
 		t.Fatalf("file: %v, mode %v; want mode 600", err, info.Mode().Perm())
 	}
-	if info, _ := os.Stat(m.exports); info.Mode().Perm() != 0o700 {
+	if info, _ := os.Stat(m.saves); info.Mode().Perm() != 0o700 {
 		t.Errorf("folder mode = %v, want 700", info.Mode().Perm())
 	}
 	f, _ := os.Open(path)
@@ -85,7 +85,7 @@ func TestExportKeyWritesFile(t *testing.T) {
 	if r.Header().Burrow != "9.9.9" {
 		t.Errorf("header burrow = %q, want the app's version", r.Header().Burrow)
 	}
-	if want := `exported "From files"`; !strings.Contains(m.status.View(), want) {
+	if want := "saved to " + filepath.Join(m.saves, "From files.jsonl"); !strings.Contains(m.status.View(), want) {
 		t.Errorf("status = %q, want %q", m.status.View(), want)
 	}
 }
@@ -107,16 +107,17 @@ func TestExportedMessageFades(t *testing.T) {
 		t.Fatal("no fade command after the export finished")
 	}
 	next, _ := m.Update(fade())
-	if strings.Contains(next.(model).status.View(), "exported") {
+	if strings.Contains(next.(model).status.View(), "saved to") {
 		t.Errorf("status still shows the message: %q", next.(model).status.View())
 	}
 }
 
 func TestExportKeyNarrowsExistingFile(t *testing.T) {
 	m := exportModel(t, fakeSource{name: "claude", export: writesOne})
-	path := filepath.Join(m.exports, "claude-aaa.jsonl")
-	os.MkdirAll(m.exports, 0o755)
-	if err := os.WriteFile(path, []byte("an older, longer export\n\n\n"), 0o644); err != nil {
+	path := filepath.Join(m.saves, "From files.jsonl")
+	os.MkdirAll(m.saves, 0o755)
+	older := `{"kind":"header","format":"burrow-session/1","agent":"claude","id":"aaa"}` + "\nan older, longer export\n\n\n"
+	if err := os.WriteFile(path, []byte(older), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -141,7 +142,7 @@ func TestExportKeyUnsupported(t *testing.T) {
 	if want := "error: export isn't supported for Claude Code yet"; !strings.Contains(m.status.View(), want) {
 		t.Errorf("status = %q, want %q", m.status.View(), want)
 	}
-	if _, err := os.Stat(filepath.Join(m.exports, "claude-aaa.jsonl")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(m.saves, "From files.jsonl")); !os.IsNotExist(err) {
 		t.Errorf("a file was left behind: %v", err)
 	}
 }
@@ -159,7 +160,7 @@ func TestExportKeyFailureRemovesFile(t *testing.T) {
 	if !strings.Contains(m.status.View(), "error: ") || !strings.Contains(m.status.View(), "disk full") {
 		t.Errorf("status = %q", m.status.View())
 	}
-	if _, err := os.Stat(filepath.Join(m.exports, "claude-aaa.jsonl")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(m.saves, "From files.jsonl")); !os.IsNotExist(err) {
 		t.Errorf("half an export was left behind: %v", err)
 	}
 }
@@ -171,7 +172,7 @@ func TestExportKeyTypedWhileSearching(t *testing.T) {
 	m, cmd := saveToFile(m)
 	m = deliver(m, cmd)
 
-	if _, err := os.Stat(m.exports); !os.IsNotExist(err) {
+	if _, err := os.Stat(m.saves); !os.IsNotExist(err) {
 		t.Error("e while searching exported instead of typing into the search box")
 	}
 }
@@ -200,7 +201,7 @@ func TestExportFailureKeepsEarlierExport(t *testing.T) {
 	m, cmd = saveToFile(m)
 	m = deliver(m, cmd)
 
-	f, err := os.Open(filepath.Join(m.exports, "claude-aaa.jsonl"))
+	f, err := os.Open(filepath.Join(m.saves, "From files.jsonl"))
 	if err != nil {
 		t.Fatalf("the earlier export is gone: %v", err)
 	}
@@ -217,7 +218,7 @@ func TestExportFailureKeepsEarlierExport(t *testing.T) {
 			break
 		}
 	}
-	if left, _ := os.ReadDir(m.exports); len(left) != 1 {
+	if left, _ := os.ReadDir(m.saves); len(left) != 1 {
 		t.Errorf("exports folder holds %d files, want only the export", len(left))
 	}
 }
@@ -235,5 +236,66 @@ func TestExportRefusesIDThatLeavesFolder(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, "victim.jsonl")); !os.IsNotExist(err) {
 		t.Error("a file was written outside the exports folder")
+	}
+}
+
+// Save to file names the file after the session's title, in ~/burrow-g/exports.
+func TestSaveToFileGoesToHomeFolder(t *testing.T) {
+	store, err := db.Open(filepath.Join(t.TempDir(), "sessions.db"), "0.0.2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { store.Close() })
+	m := newModel(store, nil, "/home/u", nil, theme.Env{}, alwaysDark)
+	if want := filepath.Join("/home/u", "burrow-g", "exports"); m.saves != want {
+		t.Errorf("saves = %q, want %q", m.saves, want)
+	}
+}
+
+func TestFileTitle(t *testing.T) {
+	long := strings.Repeat("é", 80)
+	for title, want := range map[string]string{
+		"Fix flaky test":             "Fix flaky test",
+		"a/b\\c":                     "a b c",
+		"line one\nline\ttwo  three": "line one line two three",
+		"../../etc/passwd":           "etc passwd",
+		".hidden.":                   "hidden",
+		"..":                         "",
+		"   ":                        "",
+		long:                         strings.Repeat("é", maxTitleBytes/2),
+	} {
+		if got := fileTitle(title); got != want {
+			t.Errorf("fileTitle(%q) = %q, want %q", title, got, want)
+		}
+	}
+}
+
+func TestTitledFile(t *testing.T) {
+	dir := t.TempDir()
+	s := session.Session{Agent: "claude", ID: "0123456789abcdef", Title: "Fix bug"}
+
+	if got, _ := titledFile(dir, s, ".jsonl"); got != filepath.Join(dir, "Fix bug.jsonl") {
+		t.Errorf("free name: %q", got)
+	}
+	untitled := s
+	untitled.Title = "//"
+	if got, _ := titledFile(dir, untitled, ".jsonl"); got != filepath.Join(dir, "claude-0123456789abcdef.jsonl") {
+		t.Errorf("no usable title: %q", got)
+	}
+
+	// Its own earlier export is replaced.
+	mine := `{"kind":"header","format":"burrow-session/1","agent":"claude","id":"0123456789abcdef"}` + "\n"
+	os.WriteFile(filepath.Join(dir, "Fix bug.jsonl"), []byte(mine), 0o600)
+	if got, _ := titledFile(dir, s, ".jsonl"); got != filepath.Join(dir, "Fix bug.jsonl") {
+		t.Errorf("own export: %q", got)
+	}
+
+	// Another session's export, or a file that isn't an export, is kept.
+	other := `{"kind":"header","format":"burrow-session/1","agent":"codex","id":"zzz"}` + "\n"
+	for _, content := range []string{other, "my notes\n"} {
+		os.WriteFile(filepath.Join(dir, "Fix bug.jsonl"), []byte(content), 0o600)
+		if got, _ := titledFile(dir, s, ".jsonl"); got != filepath.Join(dir, "Fix bug (claude-01234567).jsonl") {
+			t.Errorf("name taken by %q: %q", content, got)
+		}
 	}
 }
