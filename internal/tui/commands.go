@@ -1,11 +1,13 @@
 package tui
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -35,6 +37,39 @@ func openTab(term launch.Terminal, s session.Session, argv []string) tea.Cmd {
 func refresh(store *db.DB, src session.Source) tea.Cmd {
 	return func() tea.Msg {
 		return refreshedMsg{agent: src.Name(), err: store.Refresh(src)}
+	}
+}
+
+// prune deletes regular files in dirs not changed for age. A missing folder
+// is fine; a file that can't be removed is skipped and reported at the end.
+func prune(dirs []string, age time.Duration, now func() time.Time) tea.Cmd {
+	return func() tea.Msg {
+		cutoff := now().Add(-age)
+		var msg prunedMsg
+		var errs []error
+		for _, dir := range dirs {
+			entries, err := os.ReadDir(dir)
+			if err != nil {
+				if !os.IsNotExist(err) {
+					errs = append(errs, err)
+				}
+				continue
+			}
+			for _, e := range entries {
+				info, err := e.Info()
+				if err != nil || !info.Mode().IsRegular() || info.ModTime().After(cutoff) {
+					continue
+				}
+				if err := os.Remove(filepath.Join(dir, e.Name())); err != nil {
+					errs = append(errs, err)
+					continue
+				}
+				msg.files++
+				msg.bytes += info.Size()
+			}
+		}
+		msg.err = errors.Join(errs...)
+		return msg
 	}
 }
 

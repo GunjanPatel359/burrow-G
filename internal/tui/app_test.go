@@ -102,7 +102,7 @@ func deliver(m model, cmd tea.Cmd) model {
 // ours is the app's own messages: not spinner or fade ticks, which tick on.
 func ours(msg tea.Msg) bool {
 	switch msg.(type) {
-	case refreshedMsg, openedMsg, bookmarkedMsg, exportedMsg, agentsFoundMsg, handedOffMsg, continuedMsg,
+	case refreshedMsg, prunedMsg, openedMsg, bookmarkedMsg, exportedMsg, agentsFoundMsg, handedOffMsg, continuedMsg,
 		picker.ChoseMsg, picker.ClosedMsg, agentlist.SelectedMsg,
 		commandbar.RanMsg, commandbar.PreviewMsg, commandbar.ClosedMsg:
 		return true

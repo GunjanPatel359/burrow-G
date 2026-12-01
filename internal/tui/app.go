@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/spinner"
@@ -246,6 +247,13 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
+	case prunedMsg:
+		if msg.err != nil {
+			m.status.Error(msg.err)
+			return m, nil
+		}
+		return m, m.status.OK(fmt.Sprintf("pruned %d files, %d bytes", msg.files, msg.bytes))
+
 	case bookmarkedMsg:
 		if msg.err != nil {
 			m.status.Error(msg.err)
@@ -355,6 +363,10 @@ func (m *model) apply(e event.Event) tea.Cmd {
 		}
 		busy := m.status.Busy("refreshing" + m.theme.Glyph.Ellipsis)
 		return tea.Batch(busy, refresh(m.store, m.agent), findAgents(m.sources, m.lookPath))
+	case event.Prune:
+		busy := m.status.Busy("pruning" + m.theme.Glyph.Ellipsis)
+		age := time.Duration(e.Days) * 24 * time.Hour
+		return tea.Batch(busy, prune([]string{m.exports, m.handoffs}, age, time.Now))
 	case event.ShowHelp:
 		m.help = strings.Split(strings.TrimSuffix(e.Text, "\n"), "\n")
 		m.helpTop = 0

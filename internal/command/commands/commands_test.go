@@ -75,7 +75,7 @@ func TestNew_SuggestsAllCommands(t *testing.T) {
 		names = append(names, r.Text)
 		keys[r.Text] = r.Key
 	}
-	if want := []string{"theme", "refresh", "help", "quit"}; !reflect.DeepEqual(names, want) {
+	if want := []string{"theme", "refresh", "prune", "help", "quit"}; !reflect.DeepEqual(names, want) {
 		t.Fatalf("names = %v", names)
 	}
 	if keys["refresh"] != "r" {

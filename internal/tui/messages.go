@@ -31,6 +31,13 @@ type exportedMsg struct {
 	err   error
 }
 
+// prunedMsg arrives when old exports and handoffs were deleted.
+type prunedMsg struct {
+	files int
+	bytes int64
+	err   error
+}
+
 // agentsFoundMsg arrives with the agents whose CLI is on PATH.
 type agentsFoundMsg struct {
 	names []string
