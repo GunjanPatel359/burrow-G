@@ -36,10 +36,15 @@ func TestView_WideTitlesStayInWindow(t *testing.T) {
 
 	check := func(name string, m model) {
 		t.Helper()
-		for i, line := range strings.Split(m.View(), "\n") {
+		lines := strings.Split(m.View(), "\n")
+		for i, line := range lines {
 			if w := ui.Width(ansi.Strip(line)); w > m.width {
 				t.Errorf("%s: line %d is %d columns, window is %d: %q", name, i, w, m.width, ansi.Strip(line))
 			}
+		}
+		// Clipping keeps lines in the window; the content must survive it too.
+		if last := ansi.Strip(lines[len(lines)-1]); m.width >= 120 && !strings.Contains(last, "ctrl+k commands") {
+			t.Errorf("%s: key hints lost from the status line: %q", name, last)
 		}
 	}
 	for _, size := range []tea.WindowSizeMsg{{Width: 120, Height: 30}, {Width: 50, Height: 20}} {

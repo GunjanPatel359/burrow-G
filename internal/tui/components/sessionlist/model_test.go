@@ -201,6 +201,8 @@ func TestTitleParts(t *testing.T) {
 		{"folder match dropped", "Fix", []int{0, 4, 5}, 40, []string{"[F]", "ix"}},
 		{"cut match dropped", "Fix auth now", []int{0, 9}, 8, []string{"[F]", "ix aut…"}},
 		{"wide runes", "日本 test", []int{3, 7}, 40, []string{"日", "[本]", " ", "[t]", "est"}},
+		{"skin tone matched whole", "👍🏼 ok", []int{0}, 40, []string{"[👍🏼]", " ok"}},
+		{"conjunct matched whole", "नमस्ते", []int{0}, 40, []string{"[न]", "मस्ते"}},
 	}
 	for _, c := range cases {
 		var got []string
@@ -299,4 +301,5 @@ func TestPageKeys(t *testing.T) {
 
 // vte counts each codepoint at its own width, like VTE. Ambiguous characters
 // count 1 whatever the locale (go-runewidth's default follows it).
+// Keep in step with perCodepoint in internal/tui/ui/text.go.
 var vte = &runewidth.Condition{EastAsianWidth: false, StrictEmojiNeutral: true}

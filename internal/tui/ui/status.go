@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/bubbles/key"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/GunjanPatel359/burrow-G/internal/tui/theme"
 )
@@ -51,8 +50,7 @@ func StatusLine(t theme.Theme, s Status, width int, keys ...key.Binding) string 
 	if s.Text != "" {
 		left = " " + StatusDot(t, s)
 	}
-	// Measured with Width: the status may carry a session title (#21).
-	drawn := func(s string) int { return Width(ansi.Strip(s)) }
+	// Measured with Width (drawn): the status may carry a session title (#21).
 	for n := len(keys); n > 0; n-- {
 		right := KeyHints(t, keys[:n]...)
 		if gap := width - drawn(left) - drawn(right) - 1; gap >= 2 {

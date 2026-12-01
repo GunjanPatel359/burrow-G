@@ -4,6 +4,7 @@ package sessionlist
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -12,6 +13,7 @@ import (
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/GunjanPatel359/burrow-G/internal/helpers"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
@@ -183,6 +185,19 @@ func titleParts(t theme.Theme, raw string, matches []int, width int) []theme.Par
 		if i := at[utf8.RuneCountInString(raw[:b])]; i >= 0 && i < kept {
 			hit[i] = true
 		}
+	}
+
+	// A character is drawn as one glyph, so it is matched whole: a style
+	// between an emoji and its skin tone would split it.
+	for i, rest := 0, title; rest != ""; {
+		c, _ := ansi.FirstGraphemeCluster(rest, ansi.GraphemeWidth)
+		n := utf8.RuneCountInString(c)
+		if slices.Contains(hit[i:i+n], true) {
+			for k := i; k < i+n; k++ {
+				hit[k] = true
+			}
+		}
+		i, rest = i+n, rest[len(c):]
 	}
 
 	var parts []theme.Part

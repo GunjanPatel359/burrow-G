@@ -63,4 +63,5 @@ func TestView_WideTextFits(t *testing.T) {
 
 // vte counts each codepoint at its own width, like VTE. Ambiguous characters
 // count 1 whatever the locale (go-runewidth's default follows it).
+// Keep in step with perCodepoint in internal/tui/ui/text.go.
 var vte = &runewidth.Condition{EastAsianWidth: false, StrictEmojiNeutral: true}

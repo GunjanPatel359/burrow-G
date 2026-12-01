@@ -80,6 +80,36 @@ func Clip(s string, width int) string {
 	return b.String()
 }
 
+// skip drops the first n columns of a drawn line, as Width counts them, and
+// keeps its escape codes so styles carry on. A character the edge cuts through
+// leaves a space for each of its columns past n.
+func skip(s string, n int) string {
+	var b strings.Builder
+	var state byte
+	used := 0
+	for s != "" {
+		seq, _, k, next := ansi.DecodeSequence(s, state, nil)
+		state = next
+		s = s[k:]
+		if seq == "" || seq[0] < 0x20 || seq[0] == 0x7f { // escape code or control
+			b.WriteString(seq)
+			continue
+		}
+		_, cw := cluster(seq)
+		switch {
+		case used >= n:
+			b.WriteString(seq)
+		case used+cw > n:
+			b.WriteString(strings.Repeat(" ", used+cw-n))
+		}
+		used += cw
+	}
+	return b.String()
+}
+
+// drawn is the Width of a drawn line, escape codes left out.
+func drawn(s string) int { return Width(ansi.Strip(s)) }
+
 // perCodepoint counts like VTE: each codepoint at its own width. Ambiguous
 // characters (─ │ … ·) count 1, as lipgloss counts them: go-runewidth's own
 // default would follow the locale and count them 2 under ja/zh/ko, cutting

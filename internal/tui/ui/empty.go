@@ -2,7 +2,6 @@ package ui
 
 import (
 	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/GunjanPatel359/burrow-G/internal/tui/theme"
 )
@@ -14,7 +13,7 @@ func EmptyState(t theme.Theme, message, hint string, width, height int) string {
 		return ""
 	}
 	fit := func(style lipgloss.Style, s string) string {
-		return style.Render(ansi.Truncate(s, width, t.Glyph.Ellipsis))
+		return style.Render(Fit(s, width, t.Glyph.Ellipsis)) // the message may quote a search
 	}
 	lines := []string{fit(t.Text, message)}
 	if hint != "" && height > 1 {
