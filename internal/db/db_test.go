@@ -67,6 +67,24 @@ func TestSaveAndList(t *testing.T) {
 	}
 }
 
+func TestSave_DuplicateIDKeepsNewest(t *testing.T) {
+	d := openTest(t)
+	stale := session.Session{Agent: "claude", ID: "dup", Title: "stale", Dir: "/tmp/a", LastUsed: now.Add(-48 * time.Hour)}
+	fresh := session.Session{Agent: "claude", ID: "dup", Title: "fresh", Dir: "/tmp/b", LastUsed: now}
+	for _, list := range [][]session.Session{{stale, fresh}, {fresh, stale}} {
+		if err := d.Save("claude", list); err != nil {
+			t.Fatalf("Save: %v", err)
+		}
+		got, err := d.List("claude")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != 1 || got[0] != fresh {
+			t.Errorf("got %+v, want only fresh", got)
+		}
+	}
+}
+
 func TestSetBookmark_OnAndOff(t *testing.T) {
 	d := openTest(t)
 	d.Save("claude", []session.Session{older, newer})
