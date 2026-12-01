@@ -123,7 +123,8 @@ burrow-g help            show help
 | `q` / `ctrl+c` | quit | quit |
 
 **New tabs** work in **tmux** (a new window in the current session) and **GNOME Terminal**.
-Inside tmux, a tmux window wins over the outer terminal's tabs, even in an IDE terminal. In other
+Inside tmux, a tmux window wins over the outer terminal's tabs, even in an IDE terminal
+(tmux is recognised by its `TERM`, `tmux-*` or `screen-*`, as tmux requires). In other
 terminals (and IDE terminals such as GoLand's), `enter` resumes in the current terminal instead.
 
 ### Save or continue a session elsewhere
