@@ -21,7 +21,7 @@ const usage = `burrow-G — find and resume your AI coding agent sessions.
 Usage:
   burrow-g                 open the terminal UI
   burrow-g list            print every session (refreshes all agents)
-  burrow-g resume <id>     resume a session by id or id prefix
+  burrow-g resume <id>     resume by id or title prefix, or --last
   burrow-g setup-sudo      let 'sudo burrow-g' work (once, asks for your password)
   burrow-g version         print the version
   burrow-g help            show this help
@@ -55,17 +55,28 @@ func refreshAll(store *db.DB, sources []session.Source, warn io.Writer) []sessio
 	return all
 }
 
-// pickSession finds exactly one session by id prefix, plus its agent's source.
-func pickSession(store *db.DB, sources []session.Source, prefix string) (session.Session, session.Source, error) {
-	matches, err := store.Find(prefix)
+// pickSession finds exactly one session by id or title prefix (or the newest
+// one for "--last"), plus its agent's source. With no match it refreshes the
+// agents once and looks again; with several it prints them to out.
+func pickSession(store *db.DB, sources []session.Source, query, home string, out io.Writer) (session.Session, session.Source, error) {
+	find := store.Find
+	if query == "--last" {
+		find = func(string) ([]session.Session, error) { return store.Latest() }
+	}
+	matches, err := find(query)
+	if err == nil && len(matches) == 0 {
+		refreshAll(store, sources, out)
+		matches, err = find(query)
+	}
 	if err != nil {
 		return session.Session{}, nil, err
 	}
 	if len(matches) == 0 {
-		return session.Session{}, nil, fmt.Errorf("no session starts with %q (run 'burrow-g list' to refresh)", prefix)
+		return session.Session{}, nil, fmt.Errorf("no session id or title starts with %q", query)
 	}
 	if len(matches) > 1 {
-		return session.Session{}, nil, fmt.Errorf("%d sessions match %q, type more of the id", len(matches), prefix)
+		printList(out, matches, home, time.Now())
+		return session.Session{}, nil, fmt.Errorf("%d sessions match %q, type more of the id or title", len(matches), query)
 	}
 
 	src, err := findSource(sources, matches[0].Agent)

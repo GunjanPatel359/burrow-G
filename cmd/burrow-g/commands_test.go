@@ -89,15 +89,37 @@ func TestPickSession(t *testing.T) {
 	}
 	sources := []session.Source{fakeSource{name: "claude"}}
 
-	s, src, err := pickSession(store, sources, "2b3f3")
+	s, src, err := pickSession(store, sources, "2b3f3", "", &bytes.Buffer{})
 	if err != nil || s.Title != "One" || src.Name() != "claude" {
 		t.Errorf("unique prefix: got %+v, %v, %v", s, src, err)
 	}
-	if _, _, err := pickSession(store, sources, "2b3f"); err == nil || !strings.Contains(err.Error(), "2 sessions match") {
+	if _, _, err := pickSession(store, sources, "2b3f", "", &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "2 sessions match") {
 		t.Errorf("ambiguous prefix: err = %v", err)
 	}
-	if _, _, err := pickSession(store, sources, "zzz"); err == nil || !strings.Contains(err.Error(), "no session") {
+	if _, _, err := pickSession(store, sources, "zzz", "", &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "no session") {
 		t.Errorf("no match: err = %v", err)
+	}
+}
+
+func TestPickSessionTitleAndLast(t *testing.T) {
+	store, err := db.Open(filepath.Join(t.TempDir(), "sessions.db"), "0.0.2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if err := store.Save("claude", []session.Session{
+		{Agent: "claude", ID: "aaa", Title: "Fix login bug", LastUsed: time.Now().Add(-time.Hour)},
+		{Agent: "claude", ID: "bbb", Title: "Write docs", LastUsed: time.Now()},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	sources := []session.Source{fakeSource{name: "claude"}}
+
+	if s, _, err := pickSession(store, sources, "fix lo", "", &bytes.Buffer{}); err != nil || s.ID != "aaa" {
+		t.Errorf("title prefix: got %+v, %v", s, err)
+	}
+	if s, _, err := pickSession(store, sources, "--last", "", &bytes.Buffer{}); err != nil || s.ID != "bbb" {
+		t.Errorf("--last: got %+v, %v", s, err)
 	}
 }
 

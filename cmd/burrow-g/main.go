@@ -41,7 +41,7 @@ func main() {
 	case "", "list":
 	case "resume":
 		if len(os.Args) < 3 {
-			fmt.Fprintln(os.Stderr, "usage: burrow-g resume <id>")
+			fmt.Fprintln(os.Stderr, "usage: burrow-g resume <id-or-title|--last>")
 			os.Exit(2)
 		}
 	default:
@@ -81,7 +81,7 @@ func main() {
 		printList(os.Stdout, list, home, time.Now())
 
 	case "resume":
-		s, src, err := pickSession(store, sources, os.Args[2])
+		s, src, err := pickSession(store, sources, os.Args[2], home, os.Stderr)
 		if err != nil {
 			fail(err)
 		}

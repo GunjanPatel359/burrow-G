@@ -51,10 +51,22 @@ func (d *DB) List(agent string) ([]session.Session, error) {
 	return scan(rows)
 }
 
-// Find returns every session whose id starts with prefix, across all agents.
+// Find returns every session whose id or title starts with prefix, across all
+// agents. Titles match ignoring case; ids must match exactly.
 func (d *DB) Find(prefix string) ([]session.Session, error) {
 	rows, err := d.sql.Query(withBookmark+`
-		WHERE substr(s.id, 1, length(?)) = ?`, prefix, prefix)
+		WHERE substr(s.id, 1, length(?1)) = ?1
+		   OR lower(substr(s.title, 1, length(?1))) = lower(?1)
+		ORDER BY s.last_used DESC`, prefix)
+	if err != nil {
+		return nil, err
+	}
+	return scan(rows)
+}
+
+// Latest returns the most recently used session across all agents, if any.
+func (d *DB) Latest() ([]session.Session, error) {
+	rows, err := d.sql.Query(withBookmark + ` ORDER BY s.last_used DESC LIMIT 1`)
 	if err != nil {
 		return nil, err
 	}
