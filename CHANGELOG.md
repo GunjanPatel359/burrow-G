@@ -9,6 +9,8 @@
   JetBrains terminal, the `e` dialog keeps its frame, and long CJK or emoji titles are cut so
   the time stays visible. While the TUI runs, terminal autowrap is off, so a row a terminal
   still draws too wide stays on its own line instead of shifting the whole screen (#21).
+  Still drawn wider than counted: flags (`🇮🇳`) in the JetBrains terminal, and tag flags,
+  keycaps and zero-width spaces in its classic mode.
 - In the sessions pane, `→`, `l`, `d`, `f` and `u` no longer turn the page of the list:
   `←` went back to agents instead of turning it back. Pages turn with `pgdn` and `pgup`;
   `↑`/`↓` still scroll through every session.
