@@ -33,6 +33,7 @@ func handoffModel(t *testing.T, term launch.Terminal, src fakeSource, found ...s
 	sources := []session.Source{src, fakeSource{name: "qoder"}, fakeSource{name: "codex"}}
 	m := newModel(store, sources, "/home/u", term, theme.Env{}, alwaysDark)
 	data := t.TempDir()
+	m.saves = filepath.Join(data, "saved")
 	m.exports, m.handoffs = filepath.Join(data, "exports"), filepath.Join(data, "handoffs")
 	m.lookPath = func(name string) (string, error) {
 		if slices.Contains(found, name) {
@@ -94,10 +95,10 @@ func TestEOpensDialog(t *testing.T) {
 func TestDialogSaveToFile(t *testing.T) {
 	m, _ := handoffModel(t, nil, claudeSource(), "codex")
 	m, _ = choose(m, 0, enter)
-	if _, err := os.Stat(filepath.Join(m.exports, "claude-aaa.jsonl")); err != nil {
+	if _, err := os.Stat(filepath.Join(m.saves, "From files.jsonl")); err != nil {
 		t.Errorf("no export: %v", err)
 	}
-	if !strings.Contains(m.status.View(), `exported "From files"`) {
+	if !strings.Contains(m.status.View(), "saved to") {
 		t.Errorf("status = %q", m.status.View())
 	}
 }
