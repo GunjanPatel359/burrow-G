@@ -19,7 +19,10 @@ type Terminal interface {
 // Detect returns the terminal we are running in, or nil if it is not supported.
 func Detect(getenv func(string) string) Terminal {
 	// tmux first: its windows open inside tmux, whichever terminal or IDE tmux runs in.
-	if getenv("TMUX") != "" {
+	// tmux sets TERM to tmux* or screen* in its panes; a program started from tmux
+	// (an IDE) inherits TMUX but sets its own TERM, and must not open hidden windows.
+	term := getenv("TERM")
+	if getenv("TMUX") != "" && (strings.HasPrefix(term, "tmux") || strings.HasPrefix(term, "screen")) {
 		return tmux{run: run}
 	}
 	if getenv("TERMINAL_EMULATOR") != "" { // IDE terminals (GoLand: JetBrains-JediTerm)
@@ -48,9 +51,11 @@ func run(name string, args ...string) error {
 	var stderr bytes.Buffer
 	cmd := exec.Command(name, args...)
 	cmd.Stderr = &stderr
-	err := cmd.Run()
-	if msg := strings.TrimSpace(stderr.String()); err != nil && msg != "" {
-		return fmt.Errorf("%s: %s", name, msg)
+	if err := cmd.Run(); err != nil {
+		if msg := strings.TrimSpace(stderr.String()); msg != "" {
+			return fmt.Errorf("%s: %s", name, msg)
+		}
+		return fmt.Errorf("%s: %w", name, err)
 	}
-	return err
+	return nil
 }

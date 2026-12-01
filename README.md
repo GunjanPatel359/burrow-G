@@ -281,7 +281,7 @@ the model/update/view idea from scratch and walks through this codebase.
 
 - Delete sessions safely (to a trash folder, with restore)
 - More agents: Gemini CLI, Qwen Code, Cursor CLI
-- More terminals for new tabs: kitty, WezTerm, tmux
+- More terminals for new tabs: kitty, WezTerm, Konsole, macOS Terminal and iTerm2
 
 ## License
 

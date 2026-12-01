@@ -14,10 +14,19 @@ func (t tmux) OpenTab(dir, title string, argv []string) error {
 }
 
 func tmuxArgs(dir, title string, argv []string) []string {
-	args := []string{"new-window", "-c", dir, "-n", title, "--"}
+	// tmux expands #-formats in the folder and the window name: ## is a plain #.
+	args := []string{"new-window", "-c", strings.ReplaceAll(dir, "#", "##"), "-n", strings.ReplaceAll(title, "#", "##"), "--"}
 	if len(argv) == 1 {
 		// tmux runs a lone argument with sh -c; quote it so it stays one program.
-		return append(args, "'"+strings.ReplaceAll(argv[0], "'", `'\''`)+"'")
+		args = append(args, "'"+strings.ReplaceAll(argv[0], "'", `'\''`)+"'")
+	} else {
+		args = append(args, argv...)
 	}
-	return append(args, argv...)
+	for i, a := range args {
+		// tmux reads an argument ending in ; as the end of a command; \; keeps the ;.
+		if strings.HasSuffix(a, ";") {
+			args[i] = a[:len(a)-1] + `\;`
+		}
+	}
+	return args
 }
