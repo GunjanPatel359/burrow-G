@@ -60,3 +60,23 @@ func TestSetAgentsKeepsSelection(t *testing.T) {
 		t.Errorf("refreshing counts moved the cursor to %q", m.Selected())
 	}
 }
+
+// Like the sessions list, the agents list turns pages only with pgdown and
+// pgup, not with letters like d.
+func TestPageKeys(t *testing.T) {
+	agents := []Agent{{Name: "claude"}, {Name: "qoder"}, {Name: "opencode"}, {Name: "copilot"}, {Name: "codex"}}
+	short := func() Model {
+		m := New(theme.Get(theme.Default, theme.Env{}))
+		m.SetSize(20, 2)
+		m.SetAgents(agents)
+		return m
+	}
+	for _, k := range []tea.KeyMsg{{Type: tea.KeyRunes, Runes: []rune("f")}, {Type: tea.KeyRunes, Runes: []rune("d")}} {
+		if m, _ := short().Update(k); m.Selected() != "claude" {
+			t.Errorf("%q moved the list to %q", k, m.Selected())
+		}
+	}
+	if m, _ := short().Update(tea.KeyMsg{Type: tea.KeyPgDown}); m.Selected() == "claude" {
+		t.Error("pgdown should turn the page")
+	}
+}

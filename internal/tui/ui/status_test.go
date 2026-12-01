@@ -66,3 +66,18 @@ func TestStatusLineCutsALongStatus(t *testing.T) {
 		t.Errorf("line = %q is %d cells, want at most 40", got, ansi.StringWidth(got))
 	}
 }
+
+// Issue #21: status texts carry session titles (`bookmarked "…"`). The line is
+// laid out by Width, so the hints stay whole and flush right, and a long one
+// is cut to the window as the terminal draws it.
+func TestStatusLineWideTitle(t *testing.T) {
+	th := plainTheme()
+	got := visible(StatusLine(th, Status{Kind: OK, Text: `bookmarked "🏼🏼🏼🏼🏼🏼🏼"`}, 60, statusKeys()...))
+	if Width(got) != 60 || !strings.HasSuffix(got, "q quit ") {
+		t.Errorf("line %q is %d columns, want 60 ending in the hints", got, Width(got))
+	}
+	long := Status{Kind: OK, Text: "exported " + strings.Repeat("👍🏼", 30)}
+	if got := visible(StatusLine(th, long, 40, statusKeys()...)); Width(got) > 40 {
+		t.Errorf("line %q is %d columns, want at most 40", got, Width(got))
+	}
+}

@@ -4,6 +4,7 @@ package sessionlist
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -12,6 +13,7 @@ import (
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/GunjanPatel359/burrow-G/internal/helpers"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
@@ -46,6 +48,11 @@ func New(t theme.Theme, home string) Model {
 	l.SetShowStatusBar(false)
 	l.SetShowFilter(false)
 	l.DisableQuitKeybindings()
+	// Pages turn only with pgdown and pgup. The list's defaults also used →
+	// and ←, but ← is the app's way back to agents, so a page turned with →
+	// couldn't be turned back; and letters like d stay free for commands.
+	l.KeyMap.NextPage = key.NewBinding(key.WithKeys("pgdown"))
+	l.KeyMap.PrevPage = key.NewBinding(key.WithKeys("pgup"))
 	return Model{list: l, theme: t, home: home}
 }
 
@@ -156,12 +163,12 @@ func (d delegate) Render(w io.Writer, m list.Model, index int, li list.Item) {
 	fmt.Fprint(w, ui.Row(t, left, right, m.Width(), index == m.Index(), d.active))
 }
 
-// titleParts cuts the title to fit, like helpers.Truncate, and draws the runes
+// titleParts cuts the title to fit with ui.Fit, and draws the runes
 // the search matched in Match. matches are byte offsets into the filter text,
 // which starts with the title; offsets past it are in the folder and dropped.
 func titleParts(t theme.Theme, raw string, matches []int, width int) []theme.Part {
 	collapsed, at := collapse(raw)
-	title := helpers.Truncate(collapsed, width, t.Glyph.Ellipsis)
+	title := ui.Fit(collapsed, width, t.Glyph.Ellipsis)
 	shown := []rune(title)
 	kept := len(shown) // runes of the title itself, before any tail
 	if title != collapsed {
@@ -180,6 +187,19 @@ func titleParts(t theme.Theme, raw string, matches []int, width int) []theme.Par
 		}
 	}
 
+	// A character is drawn as one glyph, so it is matched whole: a style
+	// between an emoji and its skin tone would split it.
+	for i, rest := 0, title; rest != ""; {
+		c, _ := ansi.FirstGraphemeCluster(rest, ansi.GraphemeWidth)
+		n := utf8.RuneCountInString(c)
+		if slices.Contains(hit[i:i+n], true) {
+			for k := i; k < i+n; k++ {
+				hit[k] = true
+			}
+		}
+		i, rest = i+n, rest[len(c):]
+	}
+
 	var parts []theme.Part
 	for i := 0; i < len(shown); {
 		j := i
@@ -196,7 +216,7 @@ func titleParts(t theme.Theme, raw string, matches []int, width int) []theme.Par
 	return parts
 }
 
-// collapse joins the words of s with single spaces, as helpers.Truncate does,
+// collapse joins the words of s with single spaces, as ui.Fit does,
 // and maps each rune of s to its place in the result (-1 for dropped spaces).
 func collapse(s string) (string, []int) {
 	var b strings.Builder

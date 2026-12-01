@@ -34,6 +34,7 @@ The Bubble Tea app: an agents pane, a sessions pane with search, a details box, 
 - `enter` opens a new tab only when `launch.Detect` found a terminal (GNOME today); with none it resumes in place, like `o`. Under sudo the terminal is always nil.
 - The theme preview must be dropped back to `m.saved` on close and after a run, or a previewed theme sticks.
 - `bg.restore()` runs before `main` resumes a session, so the agent starts with the user's own background.
+- Measure and cut text from agents (titles, folders, commands) with `ui.Width` and `ui.Fit`, not `lipgloss.Width` or `helpers.Truncate` (runes). Terminals draw skin tones, ZWJ emoji and Indic scripts wider than `lipgloss.Width` counts, and a row wider than the window used to wrap and corrupt the screen (#21). lipgloss (`JoinHorizontal`, `Style.Width/Height`) pads by its own count and can push such a line past the window again, so `View` clips every frame line with `ui.Clip`; test frames, not just rows (`layout_test.go`). `Run` also turns autowrap off (`autowrap.go`) as the last safety net.
 - `Run` reads the color depth, the locale and the terminal background before `tea.NewProgram`: the background query reads from the terminal and would race with Bubble Tea's input. Tests pass a fixed `theme.Env` and a `dark` func to `newModel` instead.
 
 ## Agent skills

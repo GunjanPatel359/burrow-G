@@ -46,14 +46,27 @@ type box struct {
 
 func (b *box) row(styled string) {
 	fill, side := b.t.Surface, b.t.Border.Inherit(b.t.Surface).Render(b.t.Glyph.VLine)
-	pad := strings.Repeat(" ", max(b.inner-ansi.StringWidth(styled), 0)+1)
+	pad := strings.Repeat(" ", max(b.inner-Width(ansi.Strip(styled)), 0)+1)
 	b.rows = append(b.rows, side+fill.Render(" ")+styled+fill.Render(pad)+side)
 }
 
-// text wraps plain text first, so a color never spans a line break.
+// text wraps plain text first, so a color never spans a line break. ansi.Wrap
+// counts like lipgloss, so a line it leaves too wide by Width (a skin tone, a
+// Devanagari vowel sign) is split again rather than cut (#21).
 func (b *box) text(style lipgloss.Style, s string) {
 	for l := range strings.SplitSeq(ansi.Wrap(s, b.inner, ""), "\n") {
-		b.row(style.Inherit(b.t.Surface).Render(l))
+		for {
+			head, rest := cut(l, b.inner)
+			if head == "" && rest != "" { // one character wider than the box
+				c, _ := cluster(rest)
+				head, rest = c, rest[len(c):]
+			}
+			b.row(style.Inherit(b.t.Surface).Render(head))
+			if rest == "" {
+				break
+			}
+			l = rest
+		}
 	}
 }
 
