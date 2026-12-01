@@ -77,3 +77,19 @@ func palette(t *testing.T, th theme.Theme) string {
 	}
 	return s[i : strings.IndexByte(s[i:], 'm')+i]
 }
+
+// Issue #21: a session title the terminal draws wider than its grapheme width
+// must not push the frame's right side out, and wrapping must not drop text.
+func TestDialog_WideTitleKeepsFrame(t *testing.T) {
+	th := plainTheme()
+	lead := `"🏼🏼🏼🏼🏼🏼🏼" · Claude Code ` + strings.Repeat("👍🏼", 20)
+	box := Choice(th, "export", []string{lead}, []string{"Save to file"}, 0, []key.Binding{yes}, 80)
+	for i, l := range strings.Split(box, "\n") {
+		if w := Width(visible(l)); w != 50 {
+			t.Errorf("line %d is %d wide, want 50: %q", i, w, visible(l))
+		}
+	}
+	if got := strings.Count(visible(box), "👍🏼"); got != 20 {
+		t.Errorf("wrapped body kept %d of 20 emoji:\n%s", got, visible(box))
+	}
+}

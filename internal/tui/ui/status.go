@@ -4,8 +4,6 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/bubbles/key"
-	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/GunjanPatel359/burrow-G/internal/tui/theme"
 )
@@ -52,14 +50,15 @@ func StatusLine(t theme.Theme, s Status, width int, keys ...key.Binding) string 
 	if s.Text != "" {
 		left = " " + StatusDot(t, s)
 	}
+	// Measured with Width (drawn): the status may carry a session title (#21).
 	for n := len(keys); n > 0; n-- {
 		right := KeyHints(t, keys[:n]...)
-		if gap := width - lipgloss.Width(left) - lipgloss.Width(right) - 1; gap >= 2 {
+		if gap := width - drawn(left) - drawn(right) - 1; gap >= 2 {
 			return left + strings.Repeat(" ", gap) + right + " "
 		}
 	}
-	if lipgloss.Width(left) > width {
-		return ansi.Truncate(left, width, t.Glyph.Ellipsis)
+	if drawn(left) > width {
+		return Clip(left, width-Width(t.Glyph.Ellipsis)) + t.Glyph.Ellipsis
 	}
-	return left + strings.Repeat(" ", width-lipgloss.Width(left))
+	return left + strings.Repeat(" ", width-drawn(left))
 }

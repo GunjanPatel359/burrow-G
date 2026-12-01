@@ -1,17 +1,15 @@
 package ui
 
-import (
-	"strings"
-
-	"github.com/charmbracelet/x/ansi"
-)
+import "strings"
 
 // reset ends any style a cut line left open, so it can't leak into the box
 // or out of it.
 const reset = "\x1b[0m"
 
 // Overlay draws box centered over the first height lines of base, each width
-// cells wide. A box bigger than that is cut to fit; base never grows.
+// cells wide. A box bigger than that is cut to fit; base never grows. Rows are
+// measured and cut with Width, as the frame is (#21), so the box starts at
+// the same column on a row with a wide emoji as on any other.
 func Overlay(base, box string, width, height int) string {
 	lines := strings.Split(base, "\n")
 	height = min(height, len(lines))
@@ -20,19 +18,22 @@ func Overlay(base, box string, width, height int) string {
 
 	boxWidth := 0
 	for _, l := range boxLines {
-		boxWidth = max(boxWidth, ansi.StringWidth(l))
+		boxWidth = max(boxWidth, drawn(l))
 	}
 	boxWidth = min(boxWidth, width)
 	top, left := (height-len(boxLines))/2, (width-boxWidth)/2
 
 	for i, b := range boxLines {
 		row := lines[top+i]
-		if w := ansi.StringWidth(row); w < width {
+		if w := drawn(row); w < width {
 			row += strings.Repeat(" ", width-w)
 		}
-		b = ansi.Truncate(b, boxWidth, "")
-		b += strings.Repeat(" ", boxWidth-ansi.StringWidth(b))
-		lines[top+i] = ansi.Cut(row, 0, left) + reset + b + reset + ansi.Cut(row, left+boxWidth, width)
+		head := Clip(row, left)
+		head += strings.Repeat(" ", left-drawn(head)) // a wide character cut at the edge
+		b = Clip(b, boxWidth)
+		b += strings.Repeat(" ", boxWidth-drawn(b))
+		tail := Clip(skip(row, left+boxWidth), width-left-boxWidth)
+		lines[top+i] = head + reset + b + reset + tail
 	}
 	return strings.Join(lines, "\n")
 }

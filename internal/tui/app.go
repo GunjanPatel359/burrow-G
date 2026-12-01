@@ -139,6 +139,7 @@ func Run(store *db.DB, sources []session.Source, home string, term launch.Termin
 	m.version = version
 	m.paint = bg.set
 	m.paint(m.theme.Background)
+	defer noWrap(os.Stdout)() // back on before main resumes a session
 
 	final, err := tea.NewProgram(m, tea.WithAltScreen()).Run()
 	if err != nil {

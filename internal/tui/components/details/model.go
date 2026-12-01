@@ -8,6 +8,7 @@ import (
 	"github.com/GunjanPatel359/burrow-G/internal/helpers"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 	"github.com/GunjanPatel359/burrow-G/internal/tui/theme"
+	"github.com/GunjanPatel359/burrow-G/internal/tui/ui"
 )
 
 type Model struct {
@@ -40,7 +41,7 @@ func (m Model) View() string {
 	t := m.theme
 	pad := strings.Repeat(" ", theme.Gutter)
 	fit := func(v string) string {
-		return helpers.Truncate(v, m.width-theme.Gutter-theme.LabelWidth-1, t.Glyph.Ellipsis)
+		return ui.Fit(v, m.width-theme.Gutter-theme.LabelWidth-1, t.Glyph.Ellipsis)
 	}
 
 	lines := []string{

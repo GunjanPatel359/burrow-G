@@ -9,6 +9,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/mattn/go-runewidth"
 	"github.com/muesli/termenv"
 
 	"github.com/GunjanPatel359/burrow-G/internal/session"
@@ -59,6 +61,35 @@ func TestLongTitleFits(t *testing.T) {
 	first, _, _ := strings.Cut(newTest(40, s).View(), "\n")
 	if w := len([]rune(first)); w > 40 {
 		t.Errorf("row is %d characters, want at most 40: %q", w, first)
+	}
+}
+
+// Issue #21: GNOME Terminal and the JetBrains terminal draw every codepoint at
+// its own width, so a skin tone or a Devanagari vowel sign takes columns of its
+// own. A row wider than the pane wraps and corrupts the whole screen.
+func TestWideTitleFits(t *testing.T) {
+	drawn := func(s string) int { // columns as VTE draws them
+		w := 0
+		for _, r := range ansi.Strip(s) {
+			w += vte.RuneWidth(r)
+		}
+		return w
+	}
+	for _, title := range []string{
+		"🏼🏼🏼🏼🏼🏼🏼",
+		"👍🏼 approve PR",
+		"👨\u200d👩\u200d👧 family",
+		"नमस्ते दुनिया",
+		strings.Repeat("修", 45),
+		strings.Repeat("👍🏼", 30),
+	} {
+		row := strings.Split(newTest(60, session.Session{Title: title, LastUsed: now}).View(), "\n")[1]
+		if w := drawn(row); w > 60 {
+			t.Errorf("row for %q is drawn %d columns wide, want at most 60: %q", title, w, ansi.Strip(row))
+		}
+		if !strings.HasSuffix(ansi.Strip(row), "just now ") {
+			t.Errorf("row for %q lost its time: %q", title, ansi.Strip(row))
+		}
 	}
 }
 
@@ -170,6 +201,8 @@ func TestTitleParts(t *testing.T) {
 		{"folder match dropped", "Fix", []int{0, 4, 5}, 40, []string{"[F]", "ix"}},
 		{"cut match dropped", "Fix auth now", []int{0, 9}, 8, []string{"[F]", "ix aut…"}},
 		{"wide runes", "日本 test", []int{3, 7}, 40, []string{"日", "[本]", " ", "[t]", "est"}},
+		{"skin tone matched whole", "👍🏼 ok", []int{0}, 40, []string{"[👍🏼]", " ok"}},
+		{"conjunct matched whole", "नमस्ते", []int{0}, 40, []string{"[न]", "मस्ते"}},
 	}
 	for _, c := range cases {
 		var got []string
@@ -227,3 +260,46 @@ func TestNoMatches(t *testing.T) {
 		t.Errorf("view is %d lines, want the 10 it was given", got)
 	}
 }
+
+// Pages turn only with pgdown and pgup: → and ← belong to the app (← goes
+// back to the agents pane, so a page turned with → couldn't be turned back),
+// and single letters like d stay free for commands. ↓ still scrolls past a page.
+func TestPageKeys(t *testing.T) {
+	var list []session.Session
+	for i := range 30 {
+		list = append(list, session.Session{ID: fmt.Sprintf("s%02d", i), Title: fmt.Sprintf("title %02d", i), LastUsed: now})
+	}
+	for _, k := range []tea.KeyMsg{
+		{Type: tea.KeyRight}, {Type: tea.KeyLeft},
+		{Type: tea.KeyRunes, Runes: []rune("l")}, {Type: tea.KeyRunes, Runes: []rune("h")},
+		{Type: tea.KeyRunes, Runes: []rune("f")}, {Type: tea.KeyRunes, Runes: []rune("d")},
+		{Type: tea.KeyRunes, Runes: []rune("b")}, {Type: tea.KeyRunes, Runes: []rune("u")},
+	} {
+		m := send(newTest(60, list...), k)
+		if s, _ := m.Selected(); s.ID != "s00" || !strings.Contains(m.View(), "title 00") {
+			t.Errorf("%q moved the list: selected %q\n%s", k, s.ID, m.View())
+		}
+	}
+
+	m := send(newTest(60, list...), tea.KeyMsg{Type: tea.KeyPgDown})
+	if s, _ := m.Selected(); s.ID == "s00" || strings.Contains(m.View(), "title 00") {
+		t.Errorf("pgdown should turn the page: selected %q\n%s", s.ID, m.View())
+	}
+	m = send(m, tea.KeyMsg{Type: tea.KeyPgUp})
+	if !strings.Contains(m.View(), "title 00") {
+		t.Errorf("pgup should turn the page back:\n%s", m.View())
+	}
+
+	m = newTest(60, list...)
+	for range 12 {
+		m = send(m, tea.KeyMsg{Type: tea.KeyDown})
+	}
+	if s, _ := m.Selected(); s.ID != "s12" || !strings.Contains(m.View(), "title 12") {
+		t.Errorf("↓ should still move past a page: selected %q\n%s", s.ID, m.View())
+	}
+}
+
+// vte counts each codepoint at its own width, like VTE. Ambiguous characters
+// count 1 whatever the locale (go-runewidth's default follows it).
+// Keep in step with perCodepoint in internal/tui/ui/text.go.
+var vte = &runewidth.Condition{EastAsianWidth: false, StrictEmojiNeutral: true}
