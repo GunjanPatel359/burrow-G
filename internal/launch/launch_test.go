@@ -10,15 +10,32 @@ func env(vars map[string]string) func(string) string {
 }
 
 func TestDetect(t *testing.T) {
-	if term := Detect(env(map[string]string{"GNOME_TERMINAL_SCREEN": "/org/gnome/x"})); term == nil || term.Name() != "gnome-terminal" {
-		t.Errorf("inside GNOME Terminal: got %v, want gnome-terminal", term)
+	const gnomeScreen, tmuxSocket, jetbrains = "/org/gnome/x", "/tmp/tmux-1000/default,123,0", "JetBrains-JediTerm"
+	tests := []struct {
+		name string
+		vars map[string]string
+		want string // "" means nil
+	}{
+		{"unknown terminal", map[string]string{}, ""},
+		{"GNOME Terminal", map[string]string{"GNOME_TERMINAL_SCREEN": gnomeScreen}, "gnome-terminal"},
+		// GoLand started from GNOME inherits its variables, but tabs would open in GNOME, not GoLand.
+		{"GoLand's terminal", map[string]string{"GNOME_TERMINAL_SCREEN": gnomeScreen, "TERMINAL_EMULATOR": jetbrains}, ""},
+		{"tmux", map[string]string{"TMUX": tmuxSocket}, "tmux"},
+		{"tmux inside GNOME Terminal", map[string]string{"TMUX": tmuxSocket, "GNOME_TERMINAL_SCREEN": gnomeScreen}, "tmux"},
+		// A tmux window opens inside tmux, whichever terminal tmux runs in.
+		{"tmux inside GoLand's terminal", map[string]string{"TMUX": tmuxSocket, "TERMINAL_EMULATOR": jetbrains}, "tmux"},
 	}
-	if term := Detect(env(map[string]string{})); term != nil {
-		t.Errorf("unknown terminal: got %v, want nil", term)
-	}
-	inGoLand := map[string]string{"GNOME_TERMINAL_SCREEN": "/org/gnome/x", "TERMINAL_EMULATOR": "JetBrains-JediTerm"}
-	if term := Detect(env(inGoLand)); term != nil {
-		t.Errorf("inside GoLand's terminal: got %v, want nil (tabs would open in GNOME, not GoLand)", term)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			term := Detect(env(tt.vars))
+			got := ""
+			if term != nil {
+				got = term.Name()
+			}
+			if got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
 	}
 }
 
@@ -43,5 +60,62 @@ func TestGnomeOpenTab_RunsGnomeTerminal(t *testing.T) {
 	}
 	if gotName != "gnome-terminal" || !slices.Contains(gotArgs, "--working-directory=/tmp") {
 		t.Errorf("ran %q %q", gotName, gotArgs)
+	}
+}
+
+func TestTmuxArgs(t *testing.T) {
+	tests := []struct {
+		name string
+		argv []string
+		want []string
+	}{
+		{
+			"command with arguments runs directly",
+			[]string{"claude", "--resume", "abc"},
+			[]string{"new-window", "-c", "/home/u/my proj", "-n", "-Fix auth", "--", "claude", "--resume", "abc"},
+		},
+		{
+			// tmux runs a lone argument with sh -c, so it is quoted to stay one program.
+			"lone argument is quoted for sh",
+			[]string{"/opt/my tools/it's"},
+			[]string{"new-window", "-c", "/home/u/my proj", "-n", "-Fix auth", "--", `'/opt/my tools/it'\''s'`},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tmuxArgs("/home/u/my proj", "-Fix auth", tt.argv)
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("got  %q\nwant %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestTmuxOpenTab_RunsTmux(t *testing.T) {
+	var gotName string
+	var gotArgs []string
+	tm := tmux{run: func(name string, args ...string) error {
+		gotName, gotArgs = name, args
+		return nil
+	}}
+
+	if err := tm.OpenTab("/tmp", "T", []string{"codex", "resume", "x"}); err != nil {
+		t.Fatal(err)
+	}
+	if gotName != "tmux" || !slices.Equal(gotArgs, tmuxArgs("/tmp", "T", []string{"codex", "resume", "x"})) {
+		t.Errorf("ran %q %q", gotName, gotArgs)
+	}
+}
+
+func TestRun_ReturnsErrorOutput(t *testing.T) {
+	err := run("sh", "-c", "echo 'no server running on /tmp/tmux-0/default' >&2; exit 1")
+	if err == nil || err.Error() != "sh: no server running on /tmp/tmux-0/default" {
+		t.Errorf("got %v, want the program's error output", err)
+	}
+	if err := run("sh", "-c", "exit 1"); err == nil || err.Error() != "exit status 1" {
+		t.Errorf("silent failure: got %v, want exit status 1", err)
+	}
+	if err := run("true"); err != nil {
+		t.Errorf("success: got %v", err)
 	}
 }

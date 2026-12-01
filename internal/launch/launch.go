@@ -1,10 +1,13 @@
 // Package launch opens a command in a new terminal tab.
-// Each supported terminal lives in its own file (gnome.go, …).
+// Each supported terminal lives in its own file (gnome.go, tmux.go, …).
 package launch
 
 import (
+	"bytes"
+	"fmt"
 	"os"
 	"os/exec"
+	"strings"
 )
 
 // Terminal can open a command in a new tab.
@@ -15,6 +18,10 @@ type Terminal interface {
 
 // Detect returns the terminal we are running in, or nil if it is not supported.
 func Detect(getenv func(string) string) Terminal {
+	// tmux first: its windows open inside tmux, whichever terminal or IDE tmux runs in.
+	if getenv("TMUX") != "" {
+		return tmux{run: run}
+	}
 	if getenv("TERMINAL_EMULATOR") != "" { // IDE terminals (GoLand: JetBrains-JediTerm)
 		return nil
 	}
@@ -33,4 +40,17 @@ func start(name string, args ...string) error {
 		return err
 	}
 	return cmd.Process.Release()
+}
+
+// run waits for a program that returns at once (tmux), so its error message
+// reaches the status line instead of being lost.
+func run(name string, args ...string) error {
+	var stderr bytes.Buffer
+	cmd := exec.Command(name, args...)
+	cmd.Stderr = &stderr
+	err := cmd.Run()
+	if msg := strings.TrimSpace(stderr.String()); err != nil && msg != "" {
+		return fmt.Errorf("%s: %s", name, msg)
+	}
+	return err
 }
