@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -43,10 +45,11 @@ func bookmark(store *db.DB, s session.Session, on bool) tea.Cmd {
 	}
 }
 
-// export writes a session to <dir>/<agent>-<id>.jsonl in the portable format.
+// export writes a session in the portable format to <dir>/<title>.jsonl
+// (titledFile).
 func export(src session.Source, s session.Session, dir, version string) tea.Cmd {
 	return func() tea.Msg {
-		path, err := fileFor(dir, s, ".jsonl")
+		path, err := titledFile(dir, s, ".jsonl")
 		if err == nil {
 			_, err = exportSession(src, s, path, version)
 		}
@@ -63,6 +66,67 @@ func fileFor(dir string, s session.Session, ext string) (string, error) {
 		return "", fmt.Errorf("session id %q can't be a file name", s.ID)
 	}
 	return filepath.Join(dir, name+ext), nil
+}
+
+// maxTitleBytes keeps a file name made from a title well under the 255-byte
+// limit, with room for the " (<agent>-<id>)" a clash adds.
+const maxTitleBytes = 100
+
+// titledFile is <dir>/<title><ext>, so a saved session is found by its
+// name. A title that leaves nothing usable falls back to fileFor's
+// <agent>-<id>. A file of that name that holds another session, or isn't a
+// burrow-G export, is never overwritten: the agent and a short id are added.
+func titledFile(dir string, s session.Session, ext string) (string, error) {
+	fallback, err := fileFor(dir, s, ext)
+	if err != nil {
+		return "", err
+	}
+	name := fileTitle(s.Title)
+	if name == "" {
+		return fallback, nil
+	}
+	path := filepath.Join(dir, name+ext)
+	if !holdsOther(path, s) {
+		return path, nil
+	}
+	id := s.ID
+	if len(id) > 8 {
+		id = id[:8]
+	}
+	return filepath.Join(dir, fmt.Sprintf("%s (%s-%s)%s", name, s.Agent, id, ext)), nil
+}
+
+// fileTitle makes a title safe as a file name: path separators and control
+// characters become spaces, runs of spaces become one, and leading or
+// trailing dots go, so the name is never hidden, "." or "..".
+func fileTitle(title string) string {
+	clean := strings.Map(func(r rune) rune {
+		if r == '/' || r == '\\' || unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, title)
+	name := strings.Trim(strings.Join(strings.Fields(clean), " "), ". ")
+	for len(name) > maxTitleBytes {
+		_, size := utf8.DecodeLastRuneInString(name)
+		name = name[:len(name)-size]
+	}
+	return strings.TrimRight(name, ". ")
+}
+
+// holdsOther reports whether path is there and is anything but an earlier
+// export of s.
+func holdsOther(path string, s session.Session) bool {
+	f, err := os.Open(path)
+	if os.IsNotExist(err) {
+		return false
+	}
+	if err != nil {
+		return true
+	}
+	defer f.Close()
+	r, err := portable.NewReader(f)
+	return err != nil || r.Header().Agent != s.Agent || r.Header().ID != s.ID
 }
 
 // exportSession writes the export of s to path.
