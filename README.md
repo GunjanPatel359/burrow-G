@@ -129,12 +129,13 @@ such as GoLand's), `enter` resumes in the current terminal instead.
 
 Press `e` on a session. A dialog asks where it goes:
 
-- **Save to file** writes it to `~/.local/share/burrow-g/exports/<agent>-<id>.jsonl`: the whole
+- **Save to file** writes it to `~/burrow-g/exports/<title>.jsonl`, named after the session's
+  title (if another session already has that name, its agent and a short id are added): the whole
   conversation in one format for every agent (`burrow-session/1`, see
   [spec 0003](docs/specs/0003-session-export/index.md)), your prompts, the agent's replies, every
   tool call with its full output, and the compaction summaries.
 - **Continue in <agent>** lists every agent whose CLI is on your `PATH`, the session's own agent
-  included. burrow-G saves the session as above, writes a short handoff file to
+  included. burrow-G saves the session to `~/.local/share/burrow-g/exports/<agent>-<id>.jsonl`, writes a short handoff file to
   `~/.local/share/burrow-g/handoffs/<agent>-<id>.md` (the latest summary and the recent
   conversation, at most 100 KB), and starts that agent in the session's folder, in a new tab or
   here (`o`), asking it to read the file and say where the work left off

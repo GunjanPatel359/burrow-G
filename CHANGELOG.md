@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changed
+
+- Save to file now writes to `~/burrow-g/exports/<title>.jsonl`, named after the session's
+  title, so a saved session is easy to find. A file of that name that holds another session
+  is never overwritten; the agent and a short id are added instead. The status line shows
+  where the file went. Exports made while continuing in another agent stay in
+  `~/.local/share/burrow-g/exports/`.
+
 ### Fixed
 
 - Session titles with skin-tone emoji, ZWJ emoji (families, professions) or Indic scripts no
