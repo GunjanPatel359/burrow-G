@@ -7,6 +7,17 @@ type tmux struct {
 	run func(name string, args ...string) error
 }
 
+// detectTmux matches a tmux pane. tmux sets TERM to tmux* or screen* there; a
+// program started from tmux (an IDE) inherits TMUX but sets its own TERM, and
+// must not open windows in that hidden tmux.
+func detectTmux(getenv func(string) string) (Terminal, bool) {
+	term := getenv("TERM")
+	if getenv("TMUX") != "" && (strings.HasPrefix(term, "tmux") || strings.HasPrefix(term, "screen")) {
+		return tmux{run: run}, true
+	}
+	return nil, false
+}
+
 func (tmux) Name() string { return "tmux" }
 
 func (t tmux) OpenTab(dir, title string, argv []string) error {

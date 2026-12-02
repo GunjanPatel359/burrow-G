@@ -34,7 +34,7 @@ Stored in `docs/specs/`. Format: `docs/specs/NNNN-title.md`.
 - `gofmt` clean is enforced in CI; run `make check` before pushing.
 - Tests use the standard `testing` package only: real temp files (`t.TempDir()`), real SQLite, fixtures in `testdata/`, no mocking library.
 - Make side effects injectable for tests: pass funcs like `getenv`, `run`, `current` instead of calling `os`/`exec` directly (see `launch.Detect`, `homeDir`).
-- One thing per file where the code is a list: one agent per `internal/agents/<agent>/`, one command per `internal/command/commands/<name>.go`, one terminal per `internal/launch/<terminal>.go`.
+- One thing per file where the code is a list: one agent per `internal/agents/<agent>/`, one command per `internal/command/commands/<name>.go`, one terminal per `internal/launch/<terminal>.go` (its detection, arguments and `OpenTab`, tested in `<terminal>_test.go`, listed in `detectors` in `launch.go`).
 - Comments are short plain English and explain why, not what.
 - Release version lives only in `const version` in `cmd/burrow-g/commands.go`; `make dist` reads it. Bump it before tagging, and add a `CHANGELOG.md` entry.
 - Commit subjects use `Area: imperative summary` (e.g. `OpenCode: read sessions from session_v2`). PRs target `main`.
