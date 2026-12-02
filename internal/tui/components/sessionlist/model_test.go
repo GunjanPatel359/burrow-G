@@ -45,6 +45,20 @@ func send(m Model, msg tea.Msg) Model {
 	return m
 }
 
+func TestMissingFolderMarked(t *testing.T) {
+	a := session.Session{Agent: "x", ID: "1", Title: "Gone", LastUsed: now}
+	b := session.Session{Agent: "x", ID: "2", Title: "Here", LastUsed: now}
+	m := newTest(60, a, b)
+	if strings.Contains(m.View(), "!") {
+		t.Fatal("marked before any check")
+	}
+	m.SetMissing(map[string]bool{a.Key(): true})
+	lines := strings.Split(ansi.Strip(m.View()), "\n")
+	if !strings.Contains(lines[1], "!") || strings.Contains(lines[2], "!") {
+		t.Fatalf("want only the first row marked:\n%s", strings.Join(lines, "\n"))
+	}
+}
+
 func TestRow(t *testing.T) {
 	s := session.Session{Title: "New title", LastUsed: now.Add(-2 * time.Hour), Bookmarked: true}
 	first := strings.Split(newTest(60, s).View(), "\n")[1]

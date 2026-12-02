@@ -10,6 +10,13 @@ type refreshedMsg struct {
 	err   error
 }
 
+// checkedMsg arrives with the keys of an agent's sessions whose folder is gone.
+type checkedMsg struct {
+	agent   string
+	missing map[string]bool
+	err     error
+}
+
 // openedMsg arrives when a session was opened in a new terminal tab.
 type openedMsg struct {
 	title string

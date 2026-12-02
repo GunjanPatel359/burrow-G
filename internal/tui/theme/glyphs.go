@@ -6,6 +6,7 @@ type GlyphSet struct {
 	Marker   string // selected row
 	Star     string // bookmark
 	Dot      string // status
+	Missing  string // session whose folder is gone
 	VLine    string
 	HLine    string
 	Sep      string // between parts and hints
@@ -29,6 +30,7 @@ var Unicode = GlyphSet{
 	Marker:   "▌",
 	Star:     "★",
 	Dot:      "●",
+	Missing:  "!",
 	VLine:    "│",
 	HLine:    "─",
 	Sep:      "·",
@@ -46,6 +48,7 @@ var ASCII = GlyphSet{
 	Marker:   ">",
 	Star:     "*",
 	Dot:      "o",
+	Missing:  "!",
 	VLine:    "|",
 	HLine:    "-",
 	Sep:      ".",

@@ -25,8 +25,9 @@ import (
 var searchKey = key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "search"))
 
 type item struct {
-	s    session.Session
-	home string
+	s       session.Session
+	home    string
+	missing bool
 }
 
 func (i item) FilterValue() string {
@@ -38,6 +39,7 @@ type Model struct {
 	theme   theme.Theme
 	focused bool
 	home    string
+	missing map[string]bool // session keys whose folder is gone
 	w, h    int
 }
 
@@ -59,13 +61,24 @@ func New(t theme.Theme, home string) Model {
 func (m *Model) SetSessions(sessions []session.Session) {
 	items := make([]list.Item, len(sessions))
 	for i, s := range sessions {
-		items[i] = item{s: s, home: m.home}
+		items[i] = item{s: s, home: m.home, missing: m.missing[s.Key()]}
 	}
 	// With a search applied, SetItems returns the new search results as a
 	// command; run it now so the list never shows up empty.
 	if cmd := m.list.SetItems(items); cmd != nil {
 		m.list, _ = m.list.Update(cmd())
 	}
+}
+
+// SetMissing marks the sessions whose folder is gone, by key.
+func (m *Model) SetMissing(missing map[string]bool) {
+	m.missing = missing
+	items := m.list.Items()
+	rows := make([]session.Session, len(items))
+	for i, it := range items {
+		rows[i] = it.(item).s
+	}
+	m.SetSessions(rows)
 }
 
 func (m *Model) SetSize(w, h int) {
@@ -149,17 +162,24 @@ func (delegate) Spacing() int                        { return 0 }
 func (delegate) Update(tea.Msg, *list.Model) tea.Cmd { return nil }
 
 func (d delegate) Render(w io.Writer, m list.Model, index int, li list.Item) {
-	s := li.(item).s
+	it := li.(item)
+	s := it.s
 	t := d.theme
 	star := theme.Part{Text: "  "}
 	if s.Bookmarked {
 		star = theme.Part{Text: t.Glyph.Star + " ", Style: t.Star}
 	}
 	ago := helpers.TimeAgo(s.LastUsed, time.Now())
+	var right []theme.Part
+	if it.missing {
+		// A dim "!" before the time: the folder is gone, resume will fail.
+		right = append(right, theme.Part{Text: t.Glyph.Missing + " ", Style: t.Muted})
+		ago = t.Glyph.Missing + " " + ago
+	}
+	right = append(right, theme.Part{Text: helpers.TimeAgo(s.LastUsed, time.Now()), Style: t.Muted})
 	title := titleParts(t, s.Title, m.MatchesForItem(index), m.Width()-len(ago)-6)
 
 	left := append([]theme.Part{star}, title...)
-	right := []theme.Part{{Text: ago, Style: t.Muted}}
 	fmt.Fprint(w, ui.Row(t, left, right, m.Width(), index == m.Index(), d.active))
 }
 

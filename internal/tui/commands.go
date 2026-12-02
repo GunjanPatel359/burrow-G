@@ -38,6 +38,21 @@ func refresh(store *db.DB, src session.Source) tea.Cmd {
 	}
 }
 
+// checkDirs stats each of an agent's session folders once, so drawing the
+// list never touches the disk.
+func checkDirs(store *db.DB, agent string) tea.Cmd {
+	return func() tea.Msg {
+		rows, err := store.List(agent)
+		missing := map[string]bool{}
+		for _, s := range rows {
+			if session.CheckDir(s) != nil {
+				missing[s.Key()] = true
+			}
+		}
+		return checkedMsg{agent: agent, missing: missing, err: err}
+	}
+}
+
 // bookmark turns a session's bookmark on or off.
 func bookmark(store *db.DB, s session.Session, on bool) tea.Cmd {
 	return func() tea.Msg {

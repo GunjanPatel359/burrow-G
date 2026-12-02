@@ -191,8 +191,15 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if msg.err != nil {
 				m.status.Error(msg.err)
 			} else {
-				return m, m.status.OK("refreshed")
+				return m, tea.Batch(m.status.OK("refreshed"), checkDirs(m.store, msg.agent))
 			}
+			return m, checkDirs(m.store, msg.agent)
+		}
+		return m, nil
+
+	case checkedMsg:
+		if m.agent != nil && msg.agent == m.agent.Name() && msg.err == nil {
+			m.sessions.SetMissing(msg.missing)
 		}
 		return m, nil
 
