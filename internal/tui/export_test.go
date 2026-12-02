@@ -298,4 +298,12 @@ func TestTitledFile(t *testing.T) {
 			t.Errorf("name taken by %q: %q", content, got)
 		}
 	}
+
+	// A second session whose id shares the first 8 characters must not take
+	// the short name from the one already saved there.
+	second := `{"kind":"header","format":"burrow-session/1","agent":"claude","id":"01234567zzzz"}` + "\n"
+	os.WriteFile(filepath.Join(dir, "Fix bug (claude-01234567).jsonl"), []byte(second), 0o600)
+	if got, _ := titledFile(dir, s, ".jsonl"); got != filepath.Join(dir, "Fix bug (claude-0123456789abcdef).jsonl") {
+		t.Errorf("shared prefix: %q", got)
+	}
 }
