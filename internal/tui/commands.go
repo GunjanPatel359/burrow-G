@@ -93,7 +93,12 @@ func titledFile(dir string, s session.Session, ext string) (string, error) {
 	if len(id) > 8 {
 		id = id[:8]
 	}
-	return filepath.Join(dir, fmt.Sprintf("%s (%s-%s)%s", name, s.Agent, id, ext)), nil
+	short := filepath.Join(dir, fmt.Sprintf("%s (%s-%s)%s", name, s.Agent, id, ext))
+	if !holdsOther(short, s) {
+		return short, nil
+	}
+	// Ids that share a prefix clash; the full id doesn't.
+	return filepath.Join(dir, fmt.Sprintf("%s (%s-%s)%s", name, s.Agent, s.ID, ext)), nil
 }
 
 // fileTitle makes a title safe as a file name: path separators and control
