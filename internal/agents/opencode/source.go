@@ -55,17 +55,22 @@ func (o Source) List() ([]session.Session, error) {
 	var list []session.Session
 	for rows.Next() {
 		var s session.Session
-		var title sql.NullString
-		var updated int64
-		if err := rows.Scan(&s.ID, &title, &s.Dir, &updated); err != nil {
+		var title, dir sql.NullString
+		var updated sql.NullInt64
+		if err := rows.Scan(&s.ID, &title, &dir, &updated); err != nil {
 			return nil, err
 		}
+		// A row with no folder can't be resumed; skip it, not the whole list.
+		if dir.String == "" {
+			continue
+		}
+		s.Dir = dir.String
 		s.Title = title.String
 		if s.Title == "" {
 			s.Title = "(untitled)"
 		}
 		s.Agent = "opencode"
-		s.LastUsed = time.UnixMilli(updated)
+		s.LastUsed = time.UnixMilli(updated.Int64)
 		list = append(list, s)
 	}
 	return list, rows.Err()

@@ -41,23 +41,27 @@ func (c Source) List() ([]session.Session, error) {
 
 	var list []session.Session
 	for rows.Next() {
-		var id, cwd, updated string
-		var summary sql.NullString
+		var id string
+		var cwd, summary, updated sql.NullString
 		if err := rows.Scan(&id, &cwd, &summary, &updated); err != nil {
 			return nil, err
+		}
+		// A row with no folder can't be resumed; skip it, not the whole list.
+		if cwd.String == "" {
+			continue
 		}
 
 		title := summary.String
 		if title == "" {
 			title = "(untitled)"
 		}
-		lastUsed, _ := time.Parse(time.RFC3339Nano, updated)
+		lastUsed, _ := time.Parse(time.RFC3339Nano, updated.String)
 
 		list = append(list, session.Session{
 			Agent:    "copilot",
 			ID:       id,
 			Title:    title,
-			Dir:      cwd,
+			Dir:      cwd.String,
 			LastUsed: lastUsed,
 		})
 	}
