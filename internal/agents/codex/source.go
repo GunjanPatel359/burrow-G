@@ -33,6 +33,9 @@ func (c Source) List() ([]session.Session, error) {
 	names := threadNames(filepath.Join(c.Home, "session_index.jsonl"))
 
 	var list []session.Session
+	// A copied or forked rollout repeats its id, and the index keys sessions
+	// by id, so one duplicate would fail the whole save. Keep the newest.
+	seen := map[string]int{} // id -> its index in list
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasPrefix(d.Name(), "rollout-") || !strings.HasSuffix(d.Name(), ".jsonl") {
 			return err
@@ -50,13 +53,21 @@ func (c Source) List() ([]session.Session, error) {
 		if title == "" {
 			title = helpers.Truncate(r.Prompt, 60, "…")
 		}
-		list = append(list, session.Session{
+		s := session.Session{
 			Agent:    "codex",
 			ID:       r.ID,
 			Title:    title,
 			Dir:      r.Cwd,
 			LastUsed: info.ModTime(),
-		})
+		}
+		if i, dup := seen[r.ID]; dup {
+			if s.LastUsed.After(list[i].LastUsed) {
+				list[i] = s
+			}
+			return nil
+		}
+		seen[r.ID] = len(list)
+		list = append(list, s)
 		return nil
 	})
 	return list, err

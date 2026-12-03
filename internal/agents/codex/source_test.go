@@ -2,8 +2,11 @@ package codex
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 )
@@ -39,6 +42,36 @@ func TestList(t *testing.T) {
 func TestList_NoSessionsFolder(t *testing.T) {
 	if _, err := (Source{Home: t.TempDir()}).List(); !errors.Is(err, session.ErrMissing) {
 		t.Errorf("err = %v, want session.ErrMissing", err)
+	}
+}
+
+func TestList_DuplicateIDKeepsNewest(t *testing.T) {
+	home := t.TempDir()
+	meta := `{"type":"session_meta","payload":{"id":"dup","cwd":"/tmp/x"}}` + "\n"
+	old := filepath.Join(home, "sessions", "2026", "11", "01", "rollout-old.jsonl")
+	fresh := filepath.Join(home, "sessions", "2026", "11", "02", "rollout-new.jsonl")
+	for _, p := range []string{old, fresh} {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(meta), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	past := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(old, past, past); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := (Source{Home: home}).List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("got %d sessions, want 1: %+v", len(got), got)
+	}
+	if !got[0].LastUsed.After(past.Add(time.Minute)) {
+		t.Errorf("kept the older file: %v", got[0].LastUsed)
 	}
 }
 
