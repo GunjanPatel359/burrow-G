@@ -16,8 +16,11 @@ type Refresh struct{}
 // ShowHelp asks the TUI to show help text.
 type ShowHelp struct{ Text string }
 
+// Copy asks the TUI to copy the selected session's resume command.
+type Copy struct{}
+
 // Quit asks the TUI to exit.
 type Quit struct{}
 
 // All lists every event type, for tests.
-var All = []Event{ThemeChanged{}, Refresh{}, ShowHelp{}, Quit{}}
+var All = []Event{ThemeChanged{}, Refresh{}, ShowHelp{}, Copy{}, Quit{}}

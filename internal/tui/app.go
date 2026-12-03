@@ -56,6 +56,7 @@ type model struct {
 	launch   *Launch
 	terminal launch.Terminal      // nil when new tabs aren't supported
 	paint    func(lipgloss.Color) // sets the terminal background; nil in tests
+	clip     func(string)         // puts text on the clipboard; nil in tests
 
 	width, height int
 
@@ -140,6 +141,7 @@ func Run(store *db.DB, sources []session.Source, home string, term launch.Termin
 	m := newModel(store, sources, home, term, env, bg.dark)
 	m.version = version
 	m.paint = bg.set
+	m.clip = func(s string) { osc52(os.Stdout, s) }
 	m.paint(m.theme.Background)
 	defer noWrap(os.Stdout)() // back on before main resumes a session
 
@@ -312,6 +314,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, tea.Quit
 			}
 			return m, nil
+		case m.focus == sessionPane && key.Matches(msg, keys.Copy) && m.agent != nil:
+			return m, m.apply(event.Copy{})
 		case m.focus == sessionPane && key.Matches(msg, keys.Bookmark):
 			if s, ok := m.sessions.Selected(); ok {
 				return m, bookmark(m.store, s, !s.Bookmarked)
@@ -359,6 +363,15 @@ func (m *model) apply(e event.Event) tea.Cmd {
 		m.help = strings.Split(strings.TrimSuffix(e.Text, "\n"), "\n")
 		m.helpTop = 0
 		m.status.SetHelp(helpViewHints()...)
+	case event.Copy:
+		s, ok := m.sessions.Selected()
+		if !ok || m.agent == nil {
+			return nil
+		}
+		if m.clip != nil {
+			m.clip(resumeLine(s.Dir, m.agent.ResumeCommand(s)))
+		}
+		return m.status.OK("copied resume command")
 	case event.Quit:
 		return tea.Quit
 	default:
