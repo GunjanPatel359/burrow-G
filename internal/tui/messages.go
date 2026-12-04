@@ -34,6 +34,9 @@ type exportedMsg struct {
 // agentsFoundMsg arrives with the agents whose CLI is on PATH.
 type agentsFoundMsg struct {
 	names []string
+	// noResume maps an agent to its resume command's program when that
+	// isn't on PATH.
+	noResume map[string]string
 }
 
 // handedOffMsg arrives when a handoff file is ready and argv would start the

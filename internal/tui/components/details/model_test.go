@@ -16,7 +16,7 @@ func TestView_Session(t *testing.T) {
 	m := New(theme.Get(theme.Default, theme.Env{}))
 	m.SetWidth(80)
 	s := session.Session{ID: "aaa-111", Dir: "/tmp/proj", LastUsed: time.Now().Add(-2 * time.Hour)}
-	m.Show(s, []string{"claude", "--resume", "aaa-111"})
+	m.Show(s, []string{"claude", "--resume", "aaa-111"}, "")
 
 	v := m.View()
 	for _, want := range []string{"aaa-111", "/tmp/proj", "claude --resume aaa-111", "2 hours ago"} {
@@ -48,7 +48,7 @@ func TestView_WideTextFits(t *testing.T) {
 	m := New(theme.Get(theme.Default, theme.Env{}))
 	m.SetWidth(40)
 	dir := "/home/u/" + strings.Repeat("项目", 20)
-	m.Show(session.Session{ID: "aaa-111", Dir: dir, LastUsed: time.Now()}, []string{"claude", "--resume", "👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼"})
+	m.Show(session.Session{ID: "aaa-111", Dir: dir, LastUsed: time.Now()}, []string{"claude", "--resume", "👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼"}, "")
 
 	for _, line := range strings.Split(m.View(), "\n") {
 		w := 0

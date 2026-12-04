@@ -20,6 +20,8 @@ type SelectedMsg struct{ Name string }
 type Agent struct {
 	Name  string
 	Count int
+	// Missing is set when the agent's CLI isn't on PATH; the row is dimmed.
+	Missing bool
 }
 
 func (a Agent) FilterValue() string { return a.Name }
@@ -119,5 +121,9 @@ func (d delegate) Render(w io.Writer, m list.Model, index int, item list.Item) {
 	a := item.(Agent)
 	count := fmt.Sprint(a.Count)
 	name := helpers.Truncate(DisplayName(a.Name), m.Width()-len(count)-3, d.theme.Glyph.Ellipsis)
-	fmt.Fprint(w, ui.Row(d.theme, theme.Plain(name), theme.Plain(count), m.Width(), index == m.Index(), d.active))
+	left, right := theme.Plain(name), theme.Plain(count)
+	if a.Missing {
+		left[0].Style, right[0].Style = d.theme.Muted, d.theme.Muted
+	}
+	fmt.Fprint(w, ui.Row(d.theme, left, right, m.Width(), index == m.Index(), d.active))
 }

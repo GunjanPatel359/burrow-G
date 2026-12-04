@@ -66,6 +66,7 @@ type model struct {
 	version  string // burrow-G version, stamped into exports
 
 	lookPath  func(string) (string, error) // exec.LookPath; tests fake it
+	noResume  map[string]string            // agent -> resume program missing from PATH
 	installed []string                     // agents whose CLI is on PATH
 	moving    session.Session              // the session the picker is for
 
@@ -205,6 +206,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case agentsFoundMsg:
 		m.installed = msg.names
+		m.noResume = msg.noResume
+		m.loadAgents()
+		if m.agent != nil {
+			m.syncDetails()
+		}
 		return m, nil
 
 	case picker.ClosedMsg:
@@ -299,6 +305,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.apply(event.Refresh{})
 		case m.focus == agentPane && (key.Matches(msg, keys.Enter) || key.Matches(msg, keys.Right)):
 			m.setFocus(sessionPane)
+			return m, nil
+		case m.focus == sessionPane && (key.Matches(msg, keys.Enter) || key.Matches(msg, keys.Here)) && m.noResume[m.agent.Name()] != "":
+			// Stay open: the exec would fail after the terminal is handed over.
+			m.status.Error(fmt.Errorf("%s not found on PATH", m.noResume[m.agent.Name()]))
 			return m, nil
 		case m.focus == sessionPane && key.Matches(msg, keys.Enter) && m.terminal != nil:
 			if s, ok := m.sessions.Selected(); ok {
@@ -432,7 +442,7 @@ func (m *model) loadAgents() {
 	}
 	var list []agentlist.Agent
 	for _, src := range m.sources {
-		list = append(list, agentlist.Agent{Name: src.Name(), Count: counts[src.Name()]})
+		list = append(list, agentlist.Agent{Name: src.Name(), Count: counts[src.Name()], Missing: m.noResume[src.Name()] != ""})
 	}
 	m.agents.SetAgents(list)
 }
@@ -448,7 +458,7 @@ func (m *model) loadSessions() {
 
 func (m *model) syncDetails() {
 	if s, ok := m.sessions.Selected(); ok {
-		m.details.Show(s, m.agent.ResumeCommand(s))
+		m.details.Show(s, m.agent.ResumeCommand(s), m.noResume[m.agent.Name()])
 	} else {
 		m.details.Clear()
 	}

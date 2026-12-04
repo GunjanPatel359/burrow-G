@@ -177,12 +177,19 @@ func writePrivate(path string, write func(io.Writer) error) error {
 func findAgents(sources []session.Source, lookPath func(string) (string, error)) tea.Cmd {
 	return func() tea.Msg {
 		var names []string
+		noResume := map[string]string{}
 		for _, src := range sources {
 			if _, err := lookPath(src.StartCommand("")[0]); err == nil {
 				names = append(names, src.Name())
 			}
+			// Resume can use another program than start (Freebuff).
+			if prog := src.ResumeCommand(session.Session{})[0]; prog != "" {
+				if _, err := lookPath(prog); err != nil {
+					noResume[src.Name()] = prog
+				}
+			}
 		}
-		return agentsFoundMsg{names: names}
+		return agentsFoundMsg{names: names, noResume: noResume}
 	}
 }
 
