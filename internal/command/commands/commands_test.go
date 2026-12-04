@@ -42,6 +42,12 @@ func TestTheme_SavesAndReturnsEvent(t *testing.T) {
 	}
 }
 
+func TestHere(t *testing.T) {
+	if ev, err := New(testEnv(t)).Run("here"); err != nil || ev != (event.ToggleHere{}) {
+		t.Fatalf("here = %#v, %v", ev, err)
+	}
+}
+
 func TestRefreshAndQuit(t *testing.T) {
 	s := New(testEnv(t))
 	if ev, err := s.Run("refresh"); err != nil || ev != (event.Refresh{}) {
@@ -75,7 +81,7 @@ func TestNew_SuggestsAllCommands(t *testing.T) {
 		names = append(names, r.Text)
 		keys[r.Text] = r.Key
 	}
-	if want := []string{"theme", "refresh", "help", "quit"}; !reflect.DeepEqual(names, want) {
+	if want := []string{"theme", "refresh", "here", "help", "quit"}; !reflect.DeepEqual(names, want) {
 		t.Fatalf("names = %v", names)
 	}
 	if keys["refresh"] != "r" {

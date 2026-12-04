@@ -59,6 +59,7 @@ type model struct {
 
 	width, height int
 
+	cwd      string // folder burrow-G started in, for the folder filter
 	home     string // for showing paths with ~
 	saves    string // folder Save to file writes to: ~/burrow-g/exports
 	exports  string // folder a handoff's full export goes to
@@ -138,6 +139,7 @@ func Run(store *db.DB, sources []session.Source, home string, term launch.Termin
 	bg := newBackground()
 	defer bg.restore() // before main resumes a session in this terminal
 	m := newModel(store, sources, home, term, env, bg.dark)
+	m.cwd, _ = os.Getwd() // "" if unknown: the filter then says so
 	m.version = version
 	m.paint = bg.set
 	m.paint(m.theme.Background)
@@ -297,6 +299,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		case key.Matches(msg, keys.Refresh) && m.agent != nil:
 			return m, m.apply(event.Refresh{})
+		case m.focus == sessionPane && key.Matches(msg, keys.Folder):
+			return m, m.apply(event.ToggleHere{})
 		case m.focus == agentPane && (key.Matches(msg, keys.Enter) || key.Matches(msg, keys.Right)):
 			m.setFocus(sessionPane)
 			return m, nil
@@ -355,6 +359,16 @@ func (m *model) apply(e event.Event) tea.Cmd {
 		}
 		busy := m.status.Busy("refreshing" + m.theme.Glyph.Ellipsis)
 		return tea.Batch(busy, refresh(m.store, m.agent), findAgents(m.sources, m.lookPath))
+	case event.ToggleHere:
+		switch {
+		case m.sessions.Folder() != "":
+			m.sessions.SetFolder("")
+		case m.cwd == "":
+			m.status.Error(errors.New("can't tell which folder this is"))
+		default:
+			m.sessions.SetFolder(m.cwd)
+		}
+		m.syncDetails()
 	case event.ShowHelp:
 		m.help = strings.Split(strings.TrimSuffix(e.Text, "\n"), "\n")
 		m.helpTop = 0

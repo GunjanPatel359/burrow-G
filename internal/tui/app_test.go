@@ -124,6 +124,37 @@ func quits(cmd tea.Cmd) bool {
 	return false
 }
 
+func TestFolderKeyTogglesFilter(t *testing.T) {
+	m, _ := testModel(t)
+	m.cwd = "/work/proj"
+	m.sessions.SetSessions([]session.Session{
+		{Agent: "claude", ID: "a", Title: "in", Dir: "/work/proj/sub"},
+		{Agent: "claude", ID: "b", Title: "out", Dir: "/work/other"},
+		{Agent: "claude", ID: "c", Title: "sibling", Dir: "/work/proj2"},
+	})
+	m.setFocus(sessionPane)
+	f := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("f")}
+
+	m, _ = press(m, f)
+	if m.sessions.Len() != 1 || !strings.Contains(m.View(), "folder:") {
+		t.Fatalf("filter on: %d sessions\n%s", m.sessions.Len(), m.View())
+	}
+	m, _ = press(m, f)
+	if m.sessions.Len() != 3 || strings.Contains(m.View(), "folder:") {
+		t.Fatalf("filter off: %d sessions", m.sessions.Len())
+	}
+}
+
+func TestHereEventTogglesFilter(t *testing.T) {
+	m, _ := testModel(t)
+	m.cwd = "/work/proj"
+	m.sessions.SetSessions([]session.Session{{Agent: "claude", ID: "a", Dir: "/work/proj"}, {Agent: "claude", ID: "b", Dir: "/x"}})
+	m.apply(event.ToggleHere{})
+	if m.sessions.Len() != 1 {
+		t.Fatalf("sessions = %d", m.sessions.Len())
+	}
+}
+
 func TestFirstRunRefreshesFirstAgent(t *testing.T) {
 	m, _ := testModel(t)
 	if m.focus != agentPane || m.agent.Name() != "claude" || m.sessions.Len() != 0 {
