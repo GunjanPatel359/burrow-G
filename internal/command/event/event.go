@@ -13,6 +13,9 @@ type ThemeChanged struct {
 // Refresh asks the TUI to reload its data.
 type Refresh struct{}
 
+// ToggleHere asks the TUI to limit sessions to the current folder, or lift it.
+type ToggleHere struct{}
+
 // ShowHelp asks the TUI to show help text.
 type ShowHelp struct{ Text string }
 
@@ -20,4 +23,4 @@ type ShowHelp struct{ Text string }
 type Quit struct{}
 
 // All lists every event type, for tests.
-var All = []Event{ThemeChanged{}, Refresh{}, ShowHelp{}, Quit{}}
+var All = []Event{ThemeChanged{}, Refresh{}, ToggleHere{}, ShowHelp{}, Quit{}}

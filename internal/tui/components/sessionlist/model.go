@@ -4,6 +4,7 @@ package sessionlist
 import (
 	"fmt"
 	"io"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -38,6 +39,8 @@ type Model struct {
 	theme   theme.Theme
 	focused bool
 	home    string
+	all     []session.Session
+	only    string // show only sessions in or under this folder; "" shows all
 	w, h    int
 }
 
@@ -57,9 +60,31 @@ func New(t theme.Theme, home string) Model {
 }
 
 func (m *Model) SetSessions(sessions []session.Session) {
-	items := make([]list.Item, len(sessions))
-	for i, s := range sessions {
-		items[i] = item{s: s, home: m.home}
+	m.all = sessions
+	m.show()
+}
+
+// SetFolder limits the list to sessions in dir or inside it; "" clears it.
+func (m *Model) SetFolder(dir string) {
+	m.only = dir
+	m.show()
+}
+
+// Folder is the folder the list is limited to, "" if none.
+func (m Model) Folder() string { return m.only }
+
+// inside reports whether dir is root or lies below it.
+func inside(dir, root string) bool {
+	rel, err := filepath.Rel(root, dir)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+func (m *Model) show() {
+	items := make([]list.Item, 0, len(m.all))
+	for _, s := range m.all {
+		if m.only == "" || (s.Dir != "" && inside(s.Dir, m.only)) {
+			items = append(items, item{s: s, home: m.home})
+		}
 	}
 	// With a search applied, SetItems returns the new search results as a
 	// command; run it now so the list never shows up empty.
@@ -135,7 +160,11 @@ func (m Model) View() string {
 	if m.Filtered() {
 		return m.list.View()
 	}
-	return strings.Repeat(" ", theme.Gutter) + ui.KeyHints(m.theme, searchKey) + "\n" + m.list.View()
+	head := strings.Repeat(" ", theme.Gutter) + ui.KeyHints(m.theme, searchKey)
+	if m.only != "" {
+		head += " " + m.theme.Muted.Render("folder: "+helpers.ShortPath(m.only, m.home))
+	}
+	return head + "\n" + m.list.View()
 }
 
 // delegate draws one row: "★ Title ......... 2 hours ago".
