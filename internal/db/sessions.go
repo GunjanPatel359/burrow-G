@@ -20,9 +20,12 @@ func (d *DB) Save(agent string, list []session.Session) error {
 	if _, err := tx.Exec(`DELETE FROM sessions WHERE agent = ?`, agent); err != nil {
 		return err
 	}
+	// A reader may return one id twice; keep the newest copy.
 	for _, s := range list {
 		_, err := tx.Exec(
-			`INSERT INTO sessions (agent, id, title, dir, last_used) VALUES (?, ?, ?, ?, ?)`,
+			`INSERT INTO sessions (agent, id, title, dir, last_used) VALUES (?, ?, ?, ?, ?)
+			 ON CONFLICT (agent, id) DO UPDATE SET title = excluded.title, dir = excluded.dir, last_used = excluded.last_used
+			 WHERE excluded.last_used > sessions.last_used`,
 			agent, s.ID, s.Title, s.Dir, s.LastUsed.UnixMilli(),
 		)
 		if err != nil {
