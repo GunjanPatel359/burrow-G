@@ -245,28 +245,6 @@ func TestStartCommand(t *testing.T) {
 	}
 }
 
-// sessionFiles is the whole chat folder, log.jsonl and all, and no other chat.
-func TestSessionFiles(t *testing.T) {
-	home := t.TempDir()
-	id := "2026-10-19T07-39-20.417Z"
-	writeChat(t, home, chat{project: "proj", id: id, runState: runState("/x/proj", "/x/proj"), messages: true})
-	writeChat(t, home, chat{project: "proj", id: "2026-10-20T07-39-20.417Z", runState: runState("/x/proj", "/x/proj"), messages: true})
-
-	root, paths, err := Source{Home: home}.sessionFiles(session.Session{ID: id, Dir: "/x/proj"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []string{"projects/proj/chats/" + id}
-	if root != home || !slices.Equal(paths, want) {
-		t.Errorf("sessionFiles() = %q, %q; want %q, %q", root, paths, home, want)
-	}
-	for _, s := range []session.Session{{ID: "nope", Dir: "/x/proj"}, {ID: "../..", Dir: "/x/proj"}} {
-		if _, _, err := (Source{Home: home}).sessionFiles(s); err == nil {
-			t.Errorf("sessionFiles(%q): want an error", s.ID)
-		}
-	}
-}
-
 // Trash moves the chat folder, log.jsonl and all, and Restore brings it back.
 func TestTrashRestore(t *testing.T) {
 	home, dir := t.TempDir(), t.TempDir()
@@ -289,5 +267,10 @@ func TestTrashRestore(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(home, chatDir, "chat-messages.json")); err != nil {
 		t.Errorf("chat not restored: %v", err)
+	}
+	for _, bad := range []session.Session{{ID: "nope", Dir: "/x/proj"}, {ID: "../..", Dir: "/x/proj"}} {
+		if err := src.Trash(bad, dir); err == nil {
+			t.Errorf("Trash(%q): want an error", bad.ID)
+		}
 	}
 }

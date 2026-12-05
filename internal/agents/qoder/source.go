@@ -55,15 +55,16 @@ func (Source) StartCommand(prompt string) []string {
 	return []string{"qodercli", "-i", prompt}
 }
 
-// sessionFiles is the session's .jsonl and those of its own folders that exist.
-func (q Source) sessionFiles(s session.Session) (string, []string, error) {
+// Trash moves the session's .jsonl and those of its own folders that exist
+// into dir, in the same layout. history.jsonl is every session's and stays.
+func (q Source) Trash(s session.Session, dir string) error {
 	path, err := q.sessionFile(s.ID)
 	if err != nil {
-		return "", nil, err
+		return err
 	}
 	main, err := filepath.Rel(q.Home, path)
 	if err != nil {
-		return "", nil, err
+		return err
 	}
 	paths := []string{main}
 	for _, p := range []string{
@@ -76,23 +77,29 @@ func (q Source) sessionFiles(s session.Session) (string, []string, error) {
 			paths = append(paths, p)
 		}
 	}
-	return q.Home, paths, nil
-}
-
-// Trash moves the session's files into dir, in the same layout.
-func (q Source) Trash(s session.Session, dir string) error {
-	root, paths, err := q.sessionFiles(s)
-	if err != nil {
-		return err
-	}
-	return agents.Move(root, dir, paths)
+	return agents.Move(q.Home, dir, paths)
 }
 
 // Restore finds the session in dir the way it does at home, and moves it back.
 func (q Source) Restore(s session.Session, dir string) error {
-	_, paths, err := Source{Home: dir}.sessionFiles(s)
+	path, err := Source{Home: dir}.sessionFile(s.ID)
 	if err != nil {
 		return err
+	}
+	main, err := filepath.Rel(dir, path)
+	if err != nil {
+		return err
+	}
+	paths := []string{main}
+	for _, p := range []string{
+		strings.TrimSuffix(main, ".jsonl"),  // subagents, tool results, /rename title
+		filepath.Join("file-history", s.ID), // rewind checkpoints
+		filepath.Join("session-env", s.ID),
+		filepath.Join("tasks", s.ID),
+	} {
+		if _, err := os.Lstat(filepath.Join(dir, p)); err == nil {
+			paths = append(paths, p)
+		}
 	}
 	return agents.Move(dir, q.Home, paths)
 }

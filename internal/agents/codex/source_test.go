@@ -60,21 +60,6 @@ func TestStartCommand(t *testing.T) {
 	}
 }
 
-// sessionFiles is the rollout alone: session_index.jsonl is every thread's.
-func TestSessionFiles(t *testing.T) {
-	root, paths, err := Source{Home: "testdata"}.sessionFiles(session.Session{ID: "c1"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []string{"sessions/2026/11/01/rollout-a.jsonl"}
-	if root != "testdata" || !slices.Equal(paths, want) {
-		t.Errorf("sessionFiles() = %q, %q; want testdata, %q", root, paths, want)
-	}
-	if _, _, err := (Source{Home: "testdata"}).sessionFiles(session.Session{ID: "nope"}); err == nil {
-		t.Error("want an error for a session that isn't there")
-	}
-}
-
 // Trash moves the rollout into dir and Restore brings it back; the shared
 // thread index stays.
 func TestTrashRestore(t *testing.T) {

@@ -71,36 +71,32 @@ func (Source) StartCommand(prompt string) []string {
 	return []string{"codex", prompt}
 }
 
-// sessionFiles is the rollout only: session_index.jsonl holds every thread's name,
-// so it stays, and the name is back on restore.
-func (c Source) sessionFiles(s session.Session) (string, []string, error) {
-	path, err := c.rolloutFile(s.ID)
-	if err != nil {
-		return "", nil, err
-	}
-	rel, err := filepath.Rel(c.Home, path)
-	if err != nil {
-		return "", nil, err
-	}
-	return c.Home, []string{rel}, nil
-}
-
-// Trash moves the session's files into dir, in the same layout.
+// Trash moves the rollout into dir, in the same layout.
+// session_index.jsonl holds every thread's name and stays, so the name is
+// back on restore.
 func (c Source) Trash(s session.Session, dir string) error {
-	root, paths, err := c.sessionFiles(s)
+	path, err := c.rolloutFile(s.ID)
 	if err != nil {
 		return err
 	}
-	return agents.Move(root, dir, paths)
+	rel, err := filepath.Rel(c.Home, path)
+	if err != nil {
+		return err
+	}
+	return agents.Move(c.Home, dir, []string{rel})
 }
 
 // Restore finds the session in dir the way it does at home, and moves it back.
 func (c Source) Restore(s session.Session, dir string) error {
-	_, paths, err := Source{Home: dir}.sessionFiles(s)
+	path, err := Source{Home: dir}.rolloutFile(s.ID)
 	if err != nil {
 		return err
 	}
-	return agents.Move(dir, c.Home, paths)
+	rel, err := filepath.Rel(dir, path)
+	if err != nil {
+		return err
+	}
+	return agents.Move(dir, c.Home, []string{rel})
 }
 
 type rollout struct {

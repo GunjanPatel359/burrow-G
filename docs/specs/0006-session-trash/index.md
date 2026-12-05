@@ -39,7 +39,7 @@ Trash(s session.Session, dir string) error
 Restore(s session.Session, dir string) error
 ```
 
-`dir` is the session's own trash folder, picked by `internal/trash`. File based agents keep their layout in it, so `Restore` finds the session in `dir` with the same lookup it uses at home (`Source{Home: dir}`), and no list of paths is stored. A private `sessionFiles` in each agent says what belongs to the session; the shared `agents.Move(from, to, paths)` renames them, refuses to overwrite, and undoes a half done move. Agents may use it or not.
+`dir` is the session's own trash folder, picked by `internal/trash`. File based agents keep their layout in it, so `Restore` finds the session in `dir` with the same lookup it uses at home (`Source{Home: dir}`), and no list of paths is stored. Each agent's `Trash` and `Restore` work out the session's paths themselves; the shared `agents.Move(from, to, paths)` renames them, refuses to overwrite, and undoes a half done move. Agents may use it or not.
 
 | Agent | Moved (only those that exist, the first one must) | Left alone (shared) |
 |---|---|---|
@@ -93,7 +93,7 @@ Not in this PR. Trash commands arrive with the Cobra move (#71).
 ### 8. Tests
 
 - `agents.Move`: a failed rename puts back what moved; an existing target stops it before anything changes.
-- Each agent: `sessionFiles` names the session's paths and none of another session's or a shared file; `Trash` then `Restore` round trip in `t.TempDir()`; `Restore` refuses while the session exists again; OpenCode and Copilot return `ErrUnsupported`.
+- Each agent: `Trash` then `Restore` round trip in `t.TempDir()`, moving the session's paths and none of another session's or a shared file; a missing session is an error; `Restore` refuses while the session exists again; OpenCode and Copilot return `ErrUnsupported`.
 - `internal/trash`: delete records the row, a failed record puts the files back; expiry removes only old items.
 - `db`: trash rows add, list, remove; the bookmark survives delete.
 - `tui`: `d` then `y` removes the row and fills the trash; `u` restores it.

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
 	"time"
 
@@ -62,29 +61,6 @@ func TestList_MissingFolder(t *testing.T) {
 	}
 }
 
-// sessionFiles names the session's own files, never another session's or a
-// shared one, and skips the optional folders it doesn't have.
-func TestSessionFiles(t *testing.T) {
-	home := t.TempDir()
-	for _, p := range []string{
-		"projects/p/abc.jsonl", "projects/p/abc/subagents/x.jsonl", "file-history/abc/1",
-		"projects/p/other.jsonl", "projects/p/other/x", "file-history/other/1", "history.jsonl",
-	} {
-		touch(t, filepath.Join(home, p))
-	}
-	root, paths, err := Source{Home: home}.sessionFiles(session.Session{ID: "abc"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []string{"projects/p/abc.jsonl", "projects/p/abc", "file-history/abc"}
-	if root != home || !slices.Equal(paths, want) {
-		t.Errorf("sessionFiles() = %q, %q; want %q, %q", root, paths, home, want)
-	}
-	if _, _, err := (Source{Home: home}).sessionFiles(session.Session{ID: "nope"}); err == nil {
-		t.Error("want an error for a session that isn't there")
-	}
-}
-
 func touch(t *testing.T, path string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -99,20 +75,26 @@ func touch(t *testing.T, path string) {
 // Restore puts them back, and refuses while the session exists again.
 func TestTrashRestore(t *testing.T) {
 	home, dir := t.TempDir(), t.TempDir()
-	for _, p := range []string{"projects/p/abc.jsonl", "projects/p/abc/subagents/x.jsonl", "file-history/abc/1", "projects/p/other.jsonl", "history.jsonl"} {
+	own := []string{"projects/p/abc.jsonl", "projects/p/abc/subagents/x.jsonl", "file-history/abc/1"}
+	for _, p := range append([]string{"projects/p/other.jsonl", "file-history/other/1", "history.jsonl"}, own...) {
 		touch(t, filepath.Join(home, p))
 	}
 	src, s := Source{Home: home}, session.Session{ID: "abc"}
 
+	if err := src.Trash(session.Session{ID: "nope"}, dir); err == nil {
+		t.Error("Trash of a session that isn't there: want an error")
+	}
+
 	if err := src.Trash(s, dir); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []string{"projects/p/abc.jsonl", "projects/p/abc/subagents/x.jsonl", "file-history/abc/1"} {
+	for _, p := range own {
 		mustExist(t, filepath.Join(dir, p), true)
 		mustExist(t, filepath.Join(home, p), false)
 	}
-	mustExist(t, filepath.Join(home, "projects/p/other.jsonl"), true)
-	mustExist(t, filepath.Join(home, "history.jsonl"), true)
+	for _, p := range []string{"projects/p/other.jsonl", "file-history/other/1", "history.jsonl"} {
+		mustExist(t, filepath.Join(home, p), true)
+	}
 
 	touch(t, filepath.Join(home, "projects/p/abc.jsonl"))
 	if err := src.Restore(s, dir); err == nil {
@@ -126,7 +108,7 @@ func TestTrashRestore(t *testing.T) {
 	if err := src.Restore(s, dir); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []string{"projects/p/abc.jsonl", "projects/p/abc/subagents/x.jsonl", "file-history/abc/1"} {
+	for _, p := range own {
 		mustExist(t, filepath.Join(home, p), true)
 	}
 }
