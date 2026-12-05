@@ -14,8 +14,12 @@ import (
 	"github.com/GunjanPatel359/burrow-G/internal/tui/ui"
 )
 
-// SelectedMsg is sent when the cursor moves to another agent.
+// SelectedMsg is sent when the cursor moves to another agent, or to Trash.
 type SelectedMsg struct{ Name string }
+
+// Trash is the name Selected and SelectedMsg carry for the Trash row under
+// the agents (spec 0006).
+const Trash = "trash"
 
 type Agent struct {
 	Name  string
@@ -44,6 +48,9 @@ type Model struct {
 	list    list.Model
 	theme   theme.Theme
 	focused bool
+	onTrash bool // the cursor is on the Trash row, past the agents
+	trash   int  // sessions in the trash
+	width   int
 }
 
 func New(t theme.Theme) Model {
@@ -71,30 +78,56 @@ func (m *Model) SetAgents(agents []Agent) {
 	m.list.SetItems(items)
 }
 
-func (m *Model) SetSize(w, h int) { m.list.SetSize(w, h) }
+func (m *Model) SetTrash(count int) { m.trash = count }
+
+// SetSize leaves two lines under the agents: a rule and the Trash row.
+func (m *Model) SetSize(w, h int) {
+	m.width = w
+	m.list.SetSize(w, max(h-2, 1))
+}
 
 func (m *Model) SetFocused(focused bool) {
 	m.focused = focused
-	m.list.SetDelegate(delegate{theme: m.theme, active: m.focused})
+	m.redraw()
 }
 
 func (m *Model) SetTheme(t theme.Theme) {
 	m.theme = t
-	m.list.SetDelegate(delegate{theme: m.theme, active: m.focused})
+	m.redraw()
 }
 
-// Selected is the name of the agent under the cursor.
+func (m *Model) redraw() {
+	m.list.SetDelegate(delegate{theme: m.theme, active: m.focused, onTrash: m.onTrash})
+}
+
+// Selected is the name of the agent under the cursor, or Trash.
 func (m Model) Selected() string {
+	if m.onTrash {
+		return Trash
+	}
 	if a, ok := m.list.SelectedItem().(Agent); ok {
 		return a.Name
 	}
 	return ""
 }
 
+// Update moves the cursor. Down from the last agent goes onto Trash; on
+// Trash only up does anything, back to the last agent.
 func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	before := m.Selected()
 	var cmd tea.Cmd
-	m.list, cmd = m.list.Update(msg)
+	k, isKey := msg.(tea.KeyMsg)
+	switch {
+	case isKey && m.onTrash:
+		if key.Matches(k, m.list.KeyMap.CursorUp) {
+			m.onTrash = false
+		}
+	case isKey && key.Matches(k, m.list.KeyMap.CursorDown) && m.list.Index() == len(m.list.Items())-1:
+		m.onTrash = true
+	default:
+		m.list, cmd = m.list.Update(msg)
+	}
+	m.redraw()
 
 	if now := m.Selected(); now != before {
 		selected := func() tea.Msg { return SelectedMsg{Name: now} }
@@ -103,12 +136,16 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	return m, cmd
 }
 
-func (m Model) View() string { return m.list.View() }
+func (m Model) View() string {
+	trash := ui.Row(m.theme, theme.Plain("Trash"), theme.Plain(fmt.Sprint(m.trash)), m.width, m.onTrash, m.focused)
+	return m.list.View() + "\n" + ui.Divider(m.theme, m.width) + "\n" + trash
+}
 
 // delegate draws one row: "Claude Code ......... 59".
 type delegate struct {
-	theme  theme.Theme
-	active bool
+	theme   theme.Theme
+	active  bool
+	onTrash bool // the cursor is on Trash, so no agent row is selected
 }
 
 func (delegate) Height() int                         { return 1 }
@@ -119,5 +156,5 @@ func (d delegate) Render(w io.Writer, m list.Model, index int, item list.Item) {
 	a := item.(Agent)
 	count := fmt.Sprint(a.Count)
 	name := helpers.Truncate(DisplayName(a.Name), m.Width()-len(count)-3, d.theme.Glyph.Ellipsis)
-	fmt.Fprint(w, ui.Row(d.theme, theme.Plain(name), theme.Plain(count), m.Width(), index == m.Index(), d.active))
+	fmt.Fprint(w, ui.Row(d.theme, theme.Plain(name), theme.Plain(count), m.Width(), index == m.Index() && !d.onTrash, d.active))
 }

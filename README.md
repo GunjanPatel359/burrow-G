@@ -50,7 +50,8 @@ of them — in the right folder, with the right command.
   open; `o` resumes it right here. It always starts in the session's original folder.
 - **Continue elsewhere** — `e` saves a session to a file, or continues it in any other agent you
   have installed, starting from its latest summary and recent conversation.
-- **Safe** — agents' files are only ever read, never changed.
+- **Safe** — agents' files are only ever read. The one exception is `d`, which you confirm: it
+  moves a session into burrow-G's trash, where `u` puts it back for 30 days.
 
 ## Supported agents
 
@@ -124,11 +125,21 @@ burrow-g resume "$(burrow-g list --json | jq -r '"\(.id)\t\(.agent)\t\(.title)"'
 | `o` | — | resume in this terminal |
 | `b` | — | bookmark (★) — bookmarked sessions stay at the top |
 | `e` | — | save the session to a file, or continue it in another agent (see below) |
+| `d` | — | delete: move the session to the trash (asks first) |
+| `u` | — | in **Trash**: restore the session |
 | `/` | — | search title or folder |
 | `ctrl+k` | commands | commands |
 | `←` / `esc` | — | back to agents |
 | `r` | refresh | refresh |
 | `q` / `ctrl+c` | quit | quit |
+
+**Trash.** `d` asks `move "<title>" to the trash?`; `y` moves the session's own files out of
+the agent's folder into `~/.local/share/burrow-g/trash/`, so the agent no longer lists it.
+**Trash**, under the agents, lists what's there and when each goes; `u` puts a session back
+exactly where it was, bookmark included. After 30 days burrow-G empties it the next time it
+starts. Claude Code, Qoder, Codex and Freebuff/Codebuff can delete; OpenCode and Copilot keep
+sessions in their own databases, which burrow-G never writes, so they say it isn't supported.
+Files several sessions share (Claude's `history.jsonl`, Codex's thread names) are never moved.
 
 **New tabs** work in **tmux** (a new window in the current session) and **GNOME Terminal**.
 Inside tmux, a tmux window wins over the outer terminal's tabs, even in an IDE terminal
@@ -210,8 +221,11 @@ there, and resumes in the same terminal instead of opening a new tab.
   index instantly and refreshes every agent in the background, at startup and when you press `r`.
   Moving between agents only reads the index. If an agent's folder is
   missing, a refresh leaves its list as it is.
-- Bookmarks live in their own table, so refreshing keeps them. When a bookmarked session is
-  deleted, its bookmark goes with it.
+- Bookmarks live in their own table, so refreshing keeps them. A session in the trash keeps its
+  bookmark until the trash is emptied.
+- Each agent's reader moves its own sessions into the trash and back (`Trash`, `Restore`); the
+  index records what's there in a `trash` table, and every start empties items older than 30
+  days.
 - Each agent's reader also has an `Export` that writes a session in the portable format:
   through the agent's own export command when it has a structured one (OpenCode), otherwise by
   reading its files.

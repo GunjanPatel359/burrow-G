@@ -12,7 +12,7 @@ import (
 // Every key the app itself handles. Help keys name arrows ("up", "left");
 // ui.KeyName draws them from the glyph set.
 var keys = struct {
-	Quit, Enter, Here, Right, Left, Refresh, Bookmark, Export, Command key.Binding
+	Quit, Enter, Here, Right, Left, Refresh, Bookmark, Export, Delete, Restore, Yes, Command key.Binding
 }{
 	Quit:     key.NewBinding(key.WithKeys("q", "ctrl+c"), key.WithHelp("q", "quit")),
 	Enter:    key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "resume")),
@@ -22,13 +22,16 @@ var keys = struct {
 	Refresh:  key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "refresh")),
 	Bookmark: key.NewBinding(key.WithKeys("b"), key.WithHelp("b", "bookmark")),
 	Export:   key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "export")),
+	Delete:   key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "delete")),
+	Restore:  key.NewBinding(key.WithKeys("u"), key.WithHelp("u", "restore")),
+	Yes:      key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "yes")),
 	Command:  key.NewBinding(key.WithKeys("ctrl+k"), key.WithHelp("ctrl+k", "commands")),
 }
 
 // Keys the components handle, or the same keys with another word on another
 // screen. They are only shown, never matched.
 var hints = struct {
-	Agent, Move, Scroll, Open, NewTab, Search, Close key.Binding
+	Agent, Move, Scroll, Open, NewTab, Search, Close, No key.Binding
 }{
 	Agent:  key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("up/down", "agent")),
 	Move:   key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("up/down", "move")),
@@ -37,6 +40,7 @@ var hints = struct {
 	NewTab: key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "new tab")),
 	Search: key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "search")),
 	Close:  key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "close")),
+	No:     key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "no")),
 }
 
 // agentHints, like sessionHints, lists the most important first.
@@ -53,7 +57,12 @@ func sessionHints(tabs bool) []key.Binding {
 		open = []key.Binding{hints.NewTab, keys.Here}
 	}
 	return slices.Concat([]key.Binding{hints.Move}, open,
-		[]key.Binding{keys.Left, hints.Search, keys.Bookmark, keys.Export, keys.Refresh, keys.Command, keys.Quit})
+		[]key.Binding{keys.Left, hints.Search, keys.Bookmark, keys.Export, keys.Refresh, keys.Command, keys.Delete, keys.Quit})
+}
+
+// trashHints are the trash's keys: its sessions can only be restored.
+func trashHints() []key.Binding {
+	return []key.Binding{hints.Move, keys.Restore, keys.Left, hints.Search, keys.Command, keys.Quit}
 }
 
 func helpViewHints() []key.Binding {
@@ -63,7 +72,7 @@ func helpViewHints() []key.Binding {
 // keyLines is every hint from both panes, once each, for the help command.
 func keyLines(tabs bool, g theme.GlyphSet) []string {
 	var out []string
-	for _, b := range slices.Concat(agentHints(), sessionHints(tabs)) {
+	for _, b := range slices.Concat(agentHints(), sessionHints(tabs), trashHints()) {
 		if line := ui.HintText(g, b); !slices.Contains(out, line) {
 			out = append(out, line)
 		}

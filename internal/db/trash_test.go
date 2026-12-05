@@ -100,6 +100,9 @@ func TestUntrashAndPurge(t *testing.T) {
 	if !bookmarked(t, d, older) {
 		t.Error("Untrash dropped the bookmark")
 	}
+	if got := ids(t, d, "claude"); !slices.Equal(got, []string{"old"}) {
+		t.Errorf("list after Untrash = %v, want [old] back without a refresh", got)
+	}
 	if bookmarked(t, d, newer) {
 		t.Error("Purge kept the bookmark")
 	}
