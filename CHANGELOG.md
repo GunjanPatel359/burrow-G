@@ -4,6 +4,9 @@
 
 ### Added
 
+- `burrow-g list --json` prints every session as one JSON object per line (agent, full id,
+  title, folder, last used, bookmarked), in the same order as `list`, for scripts such as
+  `jq` and `fzf` pickers (#31).
 - New tabs in tmux: inside tmux, `enter` opens the session in a new tmux window in its folder,
   named after the session, even when tmux runs in GNOME Terminal or an IDE terminal. If tmux
   can't open it, its error shows in the status line (#2).
