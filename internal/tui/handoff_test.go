@@ -95,7 +95,7 @@ func TestEOpensDialog(t *testing.T) {
 func TestDialogSaveToFile(t *testing.T) {
 	m, _ := handoffModel(t, nil, claudeSource(), "codex")
 	m, _ = choose(m, 0, enter)
-	if _, err := os.Stat(filepath.Join(m.saves, "From files.jsonl")); err != nil {
+	if _, err := os.Stat(filepath.Join(m.saves, "From files (claude-aaa).jsonl")); err != nil {
 		t.Errorf("no export: %v", err)
 	}
 	if !strings.Contains(m.status.View(), "saved to") {

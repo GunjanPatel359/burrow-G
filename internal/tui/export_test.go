@@ -69,7 +69,7 @@ func TestExportKeyWritesFile(t *testing.T) {
 	}
 	m = deliver(m, cmd)
 
-	path := filepath.Join(m.saves, "From files.jsonl")
+	path := filepath.Join(m.saves, "From files (claude-aaa).jsonl")
 	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
 		t.Fatalf("file: %v, mode %v; want mode 600", err, info.Mode().Perm())
 	}
@@ -85,7 +85,7 @@ func TestExportKeyWritesFile(t *testing.T) {
 	if r.Header().Burrow != "9.9.9" {
 		t.Errorf("header burrow = %q, want the app's version", r.Header().Burrow)
 	}
-	if want := "saved to " + filepath.Join(m.saves, "From files.jsonl"); !strings.Contains(m.status.View(), want) {
+	if want := "saved to " + path; !strings.Contains(m.status.View(), want) {
 		t.Errorf("status = %q, want %q", m.status.View(), want)
 	}
 }
@@ -112,24 +112,21 @@ func TestExportedMessageFades(t *testing.T) {
 	}
 }
 
-func TestExportKeyNarrowsExistingFile(t *testing.T) {
+// Saving again never replaces a file: the new export takes the next number.
+func TestExportKeyKeepsExistingFile(t *testing.T) {
 	m := exportModel(t, fakeSource{name: "claude", export: writesOne})
-	path := filepath.Join(m.saves, "From files.jsonl")
-	os.MkdirAll(m.saves, 0o755)
-	older := `{"kind":"header","format":"burrow-session/1","agent":"claude","id":"aaa"}` + "\nan older, longer export\n\n\n"
-	if err := os.WriteFile(path, []byte(older), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	path := filepath.Join(m.saves, "From files (claude-aaa).jsonl")
+	os.MkdirAll(m.saves, 0o700)
+	os.WriteFile(path, []byte("my notes\n"), 0o600)
 
 	m, cmd := saveToFile(m)
 	m = deliver(m, cmd)
 
-	info, err := os.Stat(path)
-	if err != nil || info.Mode().Perm() != 0o600 {
-		t.Fatalf("mode = %v (%v), want 600", info.Mode().Perm(), err)
+	if data, _ := os.ReadFile(path); string(data) != "my notes\n" {
+		t.Errorf("existing file was changed: %q", data)
 	}
-	if data, _ := os.ReadFile(path); strings.Contains(string(data), "older") {
-		t.Error("old content is still in the file")
+	if _, err := os.Stat(filepath.Join(m.saves, "From files (claude-aaa) (1).jsonl")); err != nil {
+		t.Errorf("no new export: %v", err)
 	}
 }
 
@@ -142,8 +139,8 @@ func TestExportKeyUnsupported(t *testing.T) {
 	if want := "error: export isn't supported for Claude Code yet"; !strings.Contains(m.status.View(), want) {
 		t.Errorf("status = %q, want %q", m.status.View(), want)
 	}
-	if _, err := os.Stat(filepath.Join(m.saves, "From files.jsonl")); !os.IsNotExist(err) {
-		t.Errorf("a file was left behind: %v", err)
+	if left, _ := os.ReadDir(m.saves); len(left) != 0 {
+		t.Errorf("files left behind: %v", left)
 	}
 }
 
@@ -160,8 +157,8 @@ func TestExportKeyFailureRemovesFile(t *testing.T) {
 	if !strings.Contains(m.status.View(), "error: ") || !strings.Contains(m.status.View(), "disk full") {
 		t.Errorf("status = %q", m.status.View())
 	}
-	if _, err := os.Stat(filepath.Join(m.saves, "From files.jsonl")); !os.IsNotExist(err) {
-		t.Errorf("half an export was left behind: %v", err)
+	if left, _ := os.ReadDir(m.saves); len(left) != 0 {
+		t.Errorf("half an export was left behind: %v", left)
 	}
 }
 
@@ -201,7 +198,7 @@ func TestExportFailureKeepsEarlierExport(t *testing.T) {
 	m, cmd = saveToFile(m)
 	m = deliver(m, cmd)
 
-	f, err := os.Open(filepath.Join(m.saves, "From files.jsonl"))
+	f, err := os.Open(filepath.Join(m.saves, "From files (claude-aaa).jsonl"))
 	if err != nil {
 		t.Fatalf("the earlier export is gone: %v", err)
 	}
@@ -270,32 +267,28 @@ func TestFileTitle(t *testing.T) {
 	}
 }
 
-func TestTitledFile(t *testing.T) {
+func TestExportFile(t *testing.T) {
 	dir := t.TempDir()
-	s := session.Session{Agent: "claude", ID: "0123456789abcdef", Title: "Fix bug"}
-
-	if got, _ := titledFile(dir, s, ".jsonl"); got != filepath.Join(dir, "Fix bug.jsonl") {
-		t.Errorf("free name: %q", got)
-	}
-	untitled := s
-	untitled.Title = "//"
-	if got, _ := titledFile(dir, untitled, ".jsonl"); got != filepath.Join(dir, "claude-0123456789abcdef.jsonl") {
-		t.Errorf("no usable title: %q", got)
-	}
-
-	// Its own earlier export is replaced.
-	mine := `{"kind":"header","format":"burrow-session/1","agent":"claude","id":"0123456789abcdef"}` + "\n"
-	os.WriteFile(filepath.Join(dir, "Fix bug.jsonl"), []byte(mine), 0o600)
-	if got, _ := titledFile(dir, s, ".jsonl"); got != filepath.Join(dir, "Fix bug.jsonl") {
-		t.Errorf("own export: %q", got)
-	}
-
-	// Another session's export, or a file that isn't an export, is kept.
-	other := `{"kind":"header","format":"burrow-session/1","agent":"codex","id":"zzz"}` + "\n"
-	for _, content := range []string{other, "my notes\n"} {
-		os.WriteFile(filepath.Join(dir, "Fix bug.jsonl"), []byte(content), 0o600)
-		if got, _ := titledFile(dir, s, ".jsonl"); got != filepath.Join(dir, "Fix bug (claude-01234567).jsonl") {
-			t.Errorf("name taken by %q: %q", content, got)
+	for _, tc := range []struct {
+		title, id, want string
+	}{
+		{"Fix bug", "0123456789abcdef", "Fix bug (claude-0123456789abcdef).jsonl"},
+		// Ids that share their first characters still give different names.
+		{"Fix bug", "01234567zzzz", "Fix bug (claude-01234567zzzz).jsonl"},
+		{"//", "0123456789abcdef", "(claude-0123456789abcdef).jsonl"},
+	} {
+		got, err := exportFile(dir, session.Session{Agent: "claude", ID: tc.id, Title: tc.title})
+		if err != nil || got != filepath.Join(dir, tc.want) {
+			t.Errorf("exportFile(%q, %q) = %q, %v; want %q", tc.title, tc.id, got, err, tc.want)
 		}
+	}
+
+	// A taken name gets the next free number.
+	s := session.Session{Agent: "claude", ID: "0123456789abcdef", Title: "Fix bug"}
+	for _, name := range []string{"Fix bug (claude-0123456789abcdef).jsonl", "Fix bug (claude-0123456789abcdef) (1).jsonl"} {
+		os.WriteFile(filepath.Join(dir, name), nil, 0o600)
+	}
+	if got, _ := exportFile(dir, s); got != filepath.Join(dir, "Fix bug (claude-0123456789abcdef) (2).jsonl") {
+		t.Errorf("taken name: %q", got)
 	}
 }

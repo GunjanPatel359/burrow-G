@@ -45,11 +45,11 @@ func bookmark(store *db.DB, s session.Session, on bool) tea.Cmd {
 	}
 }
 
-// export writes a session in the portable format to <dir>/<title>.jsonl
-// (titledFile).
+// export writes a session in the portable format to a new file in dir
+// (exportFile).
 func export(src session.Source, s session.Session, dir, version string) tea.Cmd {
 	return func() tea.Msg {
-		path, err := titledFile(dir, s, ".jsonl")
+		path, err := exportFile(dir, s)
 		if err == nil {
 			_, err = exportSession(src, s, path, version)
 		}
@@ -69,31 +69,28 @@ func fileFor(dir string, s session.Session, ext string) (string, error) {
 }
 
 // maxTitleBytes keeps a file name made from a title well under the 255-byte
-// limit, with room for the " (<agent>-<id>)" a clash adds.
+// limit, with room for the " (<agent>-<id>)" and counter exportFile adds.
 const maxTitleBytes = 100
 
-// titledFile is <dir>/<title><ext>, so a saved session is found by its
-// name. A title that leaves nothing usable falls back to fileFor's
-// <agent>-<id>. A file of that name that holds another session, or isn't a
-// burrow-G export, is never overwritten: the agent and a short id are added.
-func titledFile(dir string, s session.Session, ext string) (string, error) {
-	fallback, err := fileFor(dir, s, ext)
-	if err != nil {
+// exportFile is <dir>/<title> (<agent>-<id>).jsonl, without the title if
+// nothing usable is left of it. Agent and full id name one session, so only
+// saving the same session again finds the name taken; then " (1)", " (2)"
+// and so on are added, so no file is ever overwritten.
+func exportFile(dir string, s session.Session) (string, error) {
+	if _, err := fileFor(dir, s, ""); err != nil {
 		return "", err
 	}
-	name := fileTitle(s.Title)
-	if name == "" {
-		return fallback, nil
+	name := "(" + s.Agent + "-" + s.ID + ")"
+	if title := fileTitle(s.Title); title != "" {
+		name = title + " " + name
 	}
-	path := filepath.Join(dir, name+ext)
-	if !holdsOther(path, s) {
-		return path, nil
+	path := filepath.Join(dir, name+".jsonl")
+	for n := 1; ; n++ {
+		if _, err := os.Lstat(path); err != nil {
+			return path, nil
+		}
+		path = filepath.Join(dir, fmt.Sprintf("%s (%d).jsonl", name, n))
 	}
-	id := s.ID
-	if len(id) > 8 {
-		id = id[:8]
-	}
-	return filepath.Join(dir, fmt.Sprintf("%s (%s-%s)%s", name, s.Agent, id, ext)), nil
 }
 
 // fileTitle makes a title safe as a file name: path separators and control
@@ -112,21 +109,6 @@ func fileTitle(title string) string {
 		name = name[:len(name)-size]
 	}
 	return strings.TrimRight(name, ". ")
-}
-
-// holdsOther reports whether path is there and is anything but an earlier
-// export of s.
-func holdsOther(path string, s session.Session) bool {
-	f, err := os.Open(path)
-	if os.IsNotExist(err) {
-		return false
-	}
-	if err != nil {
-		return true
-	}
-	defer f.Close()
-	r, err := portable.NewReader(f)
-	return err != nil || r.Header().Agent != s.Agent || r.Header().ID != s.ID
 }
 
 // exportSession writes the export of s to path.
