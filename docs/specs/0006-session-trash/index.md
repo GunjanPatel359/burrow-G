@@ -57,7 +57,7 @@ Table, in `schema` (`CREATE TABLE IF NOT EXISTS` runs on every start, so older f
 CREATE TABLE IF NOT EXISTS trash (
   agent TEXT NOT NULL, id TEXT NOT NULL,
   title TEXT NOT NULL, dir TEXT NOT NULL, last_used INTEGER NOT NULL,
-  deleted_at INTEGER NOT NULL,  -- unix seconds; expiry is built on it
+  deleted_at INTEGER NOT NULL,  -- unix milliseconds, like last_used; expiry is built on it
   PRIMARY KEY (agent, id)
 );
 ```
@@ -66,14 +66,15 @@ Files: `~/.local/share/burrow-g/trash/<agent>-<id>/`, which the agent fills in i
 
 ### 3. Delete (`d`, then `y`)
 
-1. `src.Trash(s, trash/<agent>-<id>)`. `ErrUnsupported` → status "delete not supported for this agent"; any other error is shown and nothing changed (the agent undid its move).
+1. `src.Trash(s, trash/<agent>-<id>)`; an agent or id that would leave the trash folder (`/`, `\`, `..`) is refused first. `ErrUnsupported` → status "delete not supported for this agent"; any other error is shown and nothing changed (the agent undid its move).
 2. In one transaction: insert the trash row, delete the `sessions` row. The bookmark stays, so restore brings the ★ back. If it fails, `src.Restore` puts the files back.
 3. A rename across disks fails (`EXDEV`) and is reported, never replaced by a copy.
 
 ### 4. Restore (`u` in the trash)
 
 1. `src.Restore(s, trash/<agent>-<id>)`. It refuses if the session exists at home again ("<path> already exists"); nothing moves.
-2. Remove the now empty trash folder, delete the trash row, and refresh that agent, so the session is back in its list.
+2. Delete the trash row, and refresh that agent, so the session is back in its list.
+3. Remove the trash folder only if nothing but empty folders is left in it. Otherwise keep it and say "restored, but <file> was left in the trash": a file the agent didn't take back (say a folder added to `Trash` but not to `Restore`) is never deleted, now or at expiry, since the row is gone.
 
 ### 5. Expiry
 
