@@ -129,8 +129,8 @@ such as GoLand's), `enter` resumes in the current terminal instead.
 
 Press `e` on a session. A dialog asks where it goes:
 
-- **Save to file** writes it to `~/burrow-g/exports/<title>.jsonl`, named after the session's
-  title (if another session already has that name, its agent and a short id are added): the whole
+- **Save to file** writes it to `~/burrow-g/exports/<title> (<agent>-<id>).jsonl` (saving
+  again adds ` (1)`, ` (2)` and so on; no file is overwritten): the whole
   conversation in one format for every agent (`burrow-session/1`, see
   [spec 0003](docs/specs/0003-session-export/index.md)), your prompts, the agent's replies, every
   tool call with its full output, and the compaction summaries.
