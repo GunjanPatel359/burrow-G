@@ -61,6 +61,9 @@ func (m *Model) OK(text string) tea.Cmd {
 	return tea.Tick(FadeAfter, func(time.Time) tea.Msg { return FadedMsg{seq: seq} })
 }
 
+// Ask shows a question that stays until it is answered.
+func (m *Model) Ask(text string) { m.set(ui.Status{Kind: ui.OK, Text: text}) }
+
 func (m *Model) Error(err error) { m.set(ui.Status{Kind: ui.Error, Text: "error: " + err.Error()}) }
 func (m *Model) Clear()          { m.set(ui.Status{}) }
 

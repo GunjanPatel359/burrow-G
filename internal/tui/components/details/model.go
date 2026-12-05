@@ -16,6 +16,8 @@ type Model struct {
 	width   int
 	session *session.Session
 	resume  []string
+	deleted time.Time // set for a session in the trash
+	expires time.Time
 }
 
 func New(t theme.Theme) Model { return Model{theme: t, width: 80} }
@@ -24,13 +26,17 @@ func (m *Model) SetWidth(w int)         { m.width = w }
 func (m *Model) SetTheme(t theme.Theme) { m.theme = t }
 
 func (m *Model) Show(s session.Session, resume []string) {
-	m.session = &s
-	m.resume = resume
+	*m = Model{theme: m.theme, width: m.width, session: &s, resume: resume}
+}
+
+// ShowTrashed describes a session in the trash: when it was deleted and
+// when it goes for good, instead of how to resume it.
+func (m *Model) ShowTrashed(s session.Session, deleted, expires time.Time) {
+	*m = Model{theme: m.theme, width: m.width, session: &s, deleted: deleted, expires: expires}
 }
 
 func (m *Model) Clear() {
-	m.session = nil
-	m.resume = nil
+	*m = Model{theme: m.theme, width: m.width}
 }
 
 func (m Model) View() string {
@@ -44,6 +50,18 @@ func (m Model) View() string {
 		return ui.Fit(v, m.width-theme.Gutter-theme.LabelWidth-1, t.Glyph.Ellipsis)
 	}
 
+	when := func(at time.Time, rel string) string {
+		return rel + t.Muted.Render(" "+t.Glyph.Sep+" "+at.Format("2006-01-02 15:04"))
+	}
+	if !m.deleted.IsZero() {
+		now := time.Now()
+		return strings.Join([]string{
+			pad + t.Label.Render("agent") + fit(s.Agent),
+			pad + t.Label.Render("folder") + t.Folder.Render(fit(s.Dir)),
+			pad + t.Label.Render("deleted") + when(m.deleted, helpers.TimeAgo(m.deleted, now)),
+			pad + t.Label.Render("expires") + when(m.expires, helpers.TimeUntil(m.expires, now)),
+		}, "\n")
+	}
 	lines := []string{
 		pad + t.Label.Render("id") + fit(s.ID),
 		pad + t.Label.Render("folder") + t.Folder.Render(fit(s.Dir)),

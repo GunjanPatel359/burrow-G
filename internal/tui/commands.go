@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/GunjanPatel359/burrow-G/internal/portable"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 	"github.com/GunjanPatel359/burrow-G/internal/terminal"
+	"github.com/GunjanPatel359/burrow-G/internal/trash"
 	"github.com/GunjanPatel359/burrow-G/internal/tui/components/agentlist"
 )
 
@@ -219,5 +221,19 @@ func writeHandoff(from, path, agent string) error {
 func continueInTab(term terminal.Terminal, s session.Session, target string, argv []string) tea.Cmd {
 	return func() tea.Msg {
 		return continuedMsg{title: s.Title, target: target, err: term.OpenTab(s.Dir, s.Title, argv)}
+	}
+}
+
+// deleteSession moves s into the trash at dir (spec 0006).
+func deleteSession(store *db.DB, dir string, src agents.Source, s session.Session) tea.Cmd {
+	return func() tea.Msg {
+		return deletedMsg{s: s, err: trash.Delete(store, dir, src, s, time.Now())}
+	}
+}
+
+// restoreSession moves t back from the trash at dir into its agent.
+func restoreSession(store *db.DB, dir string, src agents.Source, t db.Trashed) tea.Cmd {
+	return func() tea.Msg {
+		return restoredMsg{t: t, err: trash.Restore(store, dir, src, t)}
 	}
 }

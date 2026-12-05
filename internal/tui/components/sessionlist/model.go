@@ -39,6 +39,7 @@ type Model struct {
 	focused bool
 	home    string
 	w, h    int
+	right   func(session.Session) string // the right column; nil is how long ago it was used
 }
 
 func New(t theme.Theme, home string) Model {
@@ -84,12 +85,23 @@ func (m *Model) fit() {
 
 func (m *Model) SetFocused(focused bool) {
 	m.focused = focused
-	m.list.SetDelegate(delegate{theme: m.theme, active: m.focused})
+	m.redraw()
 }
 
 func (m *Model) SetTheme(t theme.Theme) {
 	m.theme = t
-	m.list.SetDelegate(delegate{theme: m.theme, active: m.focused})
+	m.redraw()
+}
+
+// SetRight sets what the right column shows, e.g. the trash's expiry; nil
+// goes back to how long ago a session was used.
+func (m *Model) SetRight(right func(session.Session) string) {
+	m.right = right
+	m.redraw()
+}
+
+func (m *Model) redraw() {
+	m.list.SetDelegate(delegate{theme: m.theme, active: m.focused, right: m.right})
 }
 
 func (m *Model) ResetCursor() { m.list.ResetSelected() }
@@ -142,6 +154,7 @@ func (m Model) View() string {
 type delegate struct {
 	theme  theme.Theme
 	active bool
+	right  func(session.Session) string
 }
 
 func (delegate) Height() int                         { return 1 }
@@ -156,6 +169,9 @@ func (d delegate) Render(w io.Writer, m list.Model, index int, li list.Item) {
 		star = theme.Part{Text: t.Glyph.Star + " ", Style: t.Star}
 	}
 	ago := helpers.TimeAgo(s.LastUsed, time.Now())
+	if d.right != nil {
+		ago = d.right(s)
+	}
 	title := titleParts(t, s.Title, m.MatchesForItem(index), m.Width()-len(ago)-6)
 
 	left := append([]theme.Part{star}, title...)

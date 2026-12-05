@@ -34,9 +34,11 @@ In the UI:
   →/tab    go to sessions    o        resume here
   ←/esc    back to agents    /        search
   b        bookmark (★)      r        refresh
+  d        delete (trash)    u        restore (in Trash)
   ctrl+k   commands          q        quit
 
-Data: ~/.local/share/burrow-g (agents' own files are only read, never changed)
+Data: ~/.local/share/burrow-g (agents' own files are only read; d moves one
+into its trash, restorable for 30 days)
 `
 
 func printUsage(w io.Writer) { fmt.Fprint(w, usage) }

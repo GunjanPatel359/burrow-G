@@ -1,6 +1,9 @@
 package tui
 
-import "github.com/GunjanPatel359/burrow-G/internal/session"
+import (
+	"github.com/GunjanPatel359/burrow-G/internal/db"
+	"github.com/GunjanPatel359/burrow-G/internal/session"
+)
 
 // Messages the app sends to itself. Components keep their own (e.g. agentlist.SelectedMsg).
 
@@ -51,4 +54,16 @@ type continuedMsg struct {
 	title  string
 	target string
 	err    error
+}
+
+// deletedMsg arrives when a session was moved to the trash, or couldn't be.
+type deletedMsg struct {
+	s   session.Session
+	err error
+}
+
+// restoredMsg arrives when a session was moved back from the trash.
+type restoredMsg struct {
+	t   db.Trashed
+	err error
 }

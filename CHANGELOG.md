@@ -4,6 +4,12 @@
 
 ### Added
 
+- Delete and restore sessions (#30): `d` asks, then moves the session's own files into
+  burrow-G's trash (`~/.local/share/burrow-g/trash/`), so the agent no longer lists it. A
+  **Trash** row under the agents lists what's there and when it expires; `u` puts a session
+  back where it was, bookmark included. Items older than 30 days are emptied when burrow-G
+  starts. Claude Code, Qoder, Codex and Freebuff/Codebuff; OpenCode and Copilot say it isn't
+  supported, since their sessions live in their own databases.
 - `burrow-g list --json` prints every session as one JSON object per line (agent, full id,
   title, folder, last used, bookmarked), in the same order as `list`, for scripts such as
   `jq` and `fzf` pickers (#31).

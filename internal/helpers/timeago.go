@@ -3,6 +3,7 @@ package helpers
 
 import (
 	"fmt"
+	"math"
 	"time"
 )
 
@@ -32,4 +33,18 @@ func plural(n int, unit string) string {
 		return fmt.Sprintf("1 %s ago", unit)
 	}
 	return fmt.Sprintf("%d %ss ago", n, unit)
+}
+
+// TimeUntil says when a future time comes, in days: "today" (under a day
+// left), "tomorrow" (under two), else "in N days", rounded. The trash shows
+// it as when a deleted session goes for good.
+func TimeUntil(at, now time.Time) string {
+	d := at.Sub(now)
+	switch {
+	case d < 24*time.Hour:
+		return "today"
+	case d < 48*time.Hour:
+		return "tomorrow"
+	}
+	return fmt.Sprintf("in %d days", int(math.Round(d.Hours()/24)))
 }

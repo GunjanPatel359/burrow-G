@@ -80,3 +80,61 @@ func TestPageKeys(t *testing.T) {
 		t.Error("pgdown should turn the page")
 	}
 }
+
+var (
+	keyUp   = tea.KeyMsg{Type: tea.KeyUp}
+	keyDown = tea.KeyMsg{Type: tea.KeyDown}
+)
+
+// Down from the last agent goes onto Trash and says so; down again stays;
+// up goes back to the last agent.
+func TestTrashRow_DownFromLastAgent(t *testing.T) {
+	m := newTest()
+	m, _ = m.Update(keyDown)
+	m, cmd := m.Update(keyDown)
+	if m.Selected() != Trash {
+		t.Fatalf("Selected() = %q, want %q", m.Selected(), Trash)
+	}
+	if cmd == nil {
+		t.Fatal("no SelectedMsg for Trash")
+	}
+	if msg, ok := cmd().(tea.BatchMsg); ok {
+		found := false
+		for _, c := range msg {
+			if c != nil {
+				if s, ok := c().(SelectedMsg); ok && s.Name == Trash {
+					found = true
+				}
+			}
+		}
+		if !found {
+			t.Error("no SelectedMsg{Trash} in the batch")
+		}
+	}
+	m, _ = m.Update(keyDown)
+	if m.Selected() != Trash {
+		t.Errorf("down on Trash moved to %q", m.Selected())
+	}
+	m, _ = m.Update(keyUp)
+	if m.Selected() != "qoder" {
+		t.Errorf("up from Trash = %q, want qoder", m.Selected())
+	}
+}
+
+// The last two lines are the rule and the Trash row with its count, and the
+// whole view fits the height it was given.
+func TestTrashRow_View(t *testing.T) {
+	m := newTest()
+	m.SetTrash(3)
+	lines := strings.Split(m.View(), "\n")
+	if len(lines) > 10 {
+		t.Errorf("view is %d lines, want at most 10", len(lines))
+	}
+	last := lines[len(lines)-1]
+	if !strings.Contains(last, "Trash") || !strings.Contains(last, "3") {
+		t.Errorf("last line = %q, want the Trash row with 3", last)
+	}
+	if !strings.Contains(lines[len(lines)-2], "─") {
+		t.Errorf("line before Trash = %q, want a rule", lines[len(lines)-2])
+	}
+}

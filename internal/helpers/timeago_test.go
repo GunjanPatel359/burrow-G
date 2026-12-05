@@ -30,3 +30,22 @@ func TestTimeAgo(t *testing.T) {
 		}
 	}
 }
+
+func TestTimeUntil(t *testing.T) {
+	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		in   time.Duration
+		want string
+	}{
+		{30*24*time.Hour - time.Second, "in 30 days"}, // just deleted
+		{29*24*time.Hour + 6*time.Hour, "in 29 days"},
+		{2*24*time.Hour + time.Hour, "in 2 days"},
+		{36 * time.Hour, "tomorrow"},
+		{2 * time.Hour, "today"},
+		{-time.Hour, "today"}, // past due: goes at the next start
+	} {
+		if got := TimeUntil(now.Add(c.in), now); got != c.want {
+			t.Errorf("TimeUntil(now+%v) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}

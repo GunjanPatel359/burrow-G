@@ -55,11 +55,24 @@ func (d *DB) Trashed() ([]Trashed, error) {
 	return list, rows.Err()
 }
 
-// Untrash forgets s's trash row after a restore. The next refresh lists the
-// session again.
+// Untrash forgets s's trash row after a restore and lists s again as it was
+// when deleted, together, so no refresh is needed (refreshes happen only at
+// startup and on r).
 func (d *DB) Untrash(s session.Session) error {
-	_, err := d.sql.Exec(`DELETE FROM trash WHERE agent = ? AND id = ?`, s.Agent, s.ID)
-	return err
+	tx, err := d.sql.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.Exec(`DELETE FROM trash WHERE agent = ? AND id = ?`, s.Agent, s.ID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT INTO sessions (agent, id, title, dir, last_used) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT (agent, id) DO NOTHING`, s.Agent, s.ID, s.Title, s.Dir, s.LastUsed.UnixMilli()); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // Purge forgets s for good once its files are gone: the trash row and the
