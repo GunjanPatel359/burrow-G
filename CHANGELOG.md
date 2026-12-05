@@ -13,6 +13,9 @@
 
 ### Fixed
 
+- The agents pane shows the right session count for every agent from the start: burrow-G
+  refreshes every agent in the background when it starts and when you press `r`, not only the
+  first one. Moving between agents now just shows the saved list, without re-reading it (#28).
 - Resuming a session whose folder is gone, or whose agent isn't on your `PATH`, now keeps the
   TUI open with the reason in the status line (`folder no longer exists: …`,
   `freebuff not found on PATH`). Before, resuming in place closed the TUI first and failed in
