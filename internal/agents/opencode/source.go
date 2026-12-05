@@ -80,11 +80,9 @@ func (Source) StartCommand(prompt string) []string {
 	return []string{"opencode", "--prompt", prompt}
 }
 
-// SessionFiles: sessions are rows in the agent's database, which burrow-G never
-// writes.
-func (Source) SessionFiles(session.Session) (string, []string, error) {
-	return "", nil, agents.ErrUnsupported
-}
+// Trash and Restore: sessions are rows in the agent's database. Not done yet.
+func (Source) Trash(session.Session, string) error   { return agents.ErrUnsupported }
+func (Source) Restore(session.Session, string) error { return agents.ErrUnsupported }
 
 // Export uses OpenCode's own structured export (export.go).
 func (o Source) Export(s session.Session, w *portable.Writer) error {

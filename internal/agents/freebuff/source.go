@@ -69,8 +69,8 @@ func (Source) StartCommand(prompt string) []string {
 	return []string{"codebuff", prompt}
 }
 
-// SessionFiles is the whole chat folder. log.jsonl inside it is moved, never opened.
-func (f Source) SessionFiles(s session.Session) (string, []string, error) {
+// sessionFiles is the whole chat folder. log.jsonl inside it is moved, never opened.
+func (f Source) sessionFiles(s session.Session) (string, []string, error) {
 	dir, _, err := f.chat(s)
 	if err != nil {
 		return "", nil, err
@@ -80,6 +80,24 @@ func (f Source) SessionFiles(s session.Session) (string, []string, error) {
 		return "", nil, err
 	}
 	return f.Home, []string{rel}, nil
+}
+
+// Trash moves the session's files into dir, in the same layout.
+func (f Source) Trash(s session.Session, dir string) error {
+	root, paths, err := f.sessionFiles(s)
+	if err != nil {
+		return err
+	}
+	return agents.Move(root, dir, paths)
+}
+
+// Restore finds the session in dir the way it does at home, and moves it back.
+func (f Source) Restore(s session.Session, dir string) error {
+	_, paths, err := Source{Home: dir}.sessionFiles(s)
+	if err != nil {
+		return err
+	}
+	return agents.Move(dir, f.Home, paths)
 }
 
 // Export reads the chat's files itself: Freebuff's /export asks the model

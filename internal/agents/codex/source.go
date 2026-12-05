@@ -71,9 +71,9 @@ func (Source) StartCommand(prompt string) []string {
 	return []string{"codex", prompt}
 }
 
-// SessionFiles is the rollout only: session_index.jsonl holds every thread's name,
+// sessionFiles is the rollout only: session_index.jsonl holds every thread's name,
 // so it stays, and the name is back on restore.
-func (c Source) SessionFiles(s session.Session) (string, []string, error) {
+func (c Source) sessionFiles(s session.Session) (string, []string, error) {
 	path, err := c.rolloutFile(s.ID)
 	if err != nil {
 		return "", nil, err
@@ -83,6 +83,24 @@ func (c Source) SessionFiles(s session.Session) (string, []string, error) {
 		return "", nil, err
 	}
 	return c.Home, []string{rel}, nil
+}
+
+// Trash moves the session's files into dir, in the same layout.
+func (c Source) Trash(s session.Session, dir string) error {
+	root, paths, err := c.sessionFiles(s)
+	if err != nil {
+		return err
+	}
+	return agents.Move(root, dir, paths)
+}
+
+// Restore finds the session in dir the way it does at home, and moves it back.
+func (c Source) Restore(s session.Session, dir string) error {
+	_, paths, err := Source{Home: dir}.sessionFiles(s)
+	if err != nil {
+		return err
+	}
+	return agents.Move(dir, c.Home, paths)
 }
 
 type rollout struct {

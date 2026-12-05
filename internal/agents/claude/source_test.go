@@ -62,7 +62,7 @@ func TestList_MissingFolder(t *testing.T) {
 	}
 }
 
-// SessionFiles names the session's own files, never another session's or a
+// sessionFiles names the session's own files, never another session's or a
 // shared one, and skips the optional folders it doesn't have.
 func TestSessionFiles(t *testing.T) {
 	home := t.TempDir()
@@ -72,15 +72,15 @@ func TestSessionFiles(t *testing.T) {
 	} {
 		touch(t, filepath.Join(home, p))
 	}
-	root, paths, err := Source{Home: home}.SessionFiles(session.Session{ID: "abc"})
+	root, paths, err := Source{Home: home}.sessionFiles(session.Session{ID: "abc"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"projects/p/abc.jsonl", "projects/p/abc", "file-history/abc"}
 	if root != home || !slices.Equal(paths, want) {
-		t.Errorf("SessionFiles() = %q, %q; want %q, %q", root, paths, home, want)
+		t.Errorf("sessionFiles() = %q, %q; want %q, %q", root, paths, home, want)
 	}
-	if _, _, err := (Source{Home: home}).SessionFiles(session.Session{ID: "nope"}); err == nil {
+	if _, _, err := (Source{Home: home}).sessionFiles(session.Session{ID: "nope"}); err == nil {
 		t.Error("want an error for a session that isn't there")
 	}
 }
@@ -92,5 +92,48 @@ func touch(t *testing.T, path string) {
 	}
 	if err := os.WriteFile(path, nil, 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Trash moves only this session's files into dir, in the same layout;
+// Restore puts them back, and refuses while the session exists again.
+func TestTrashRestore(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	for _, p := range []string{"projects/p/abc.jsonl", "projects/p/abc/subagents/x.jsonl", "file-history/abc/1", "projects/p/other.jsonl", "history.jsonl"} {
+		touch(t, filepath.Join(home, p))
+	}
+	src, s := Source{Home: home}, session.Session{ID: "abc"}
+
+	if err := src.Trash(s, dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"projects/p/abc.jsonl", "projects/p/abc/subagents/x.jsonl", "file-history/abc/1"} {
+		mustExist(t, filepath.Join(dir, p), true)
+		mustExist(t, filepath.Join(home, p), false)
+	}
+	mustExist(t, filepath.Join(home, "projects/p/other.jsonl"), true)
+	mustExist(t, filepath.Join(home, "history.jsonl"), true)
+
+	touch(t, filepath.Join(home, "projects/p/abc.jsonl"))
+	if err := src.Restore(s, dir); err == nil {
+		t.Fatal("Restore over a session that exists again: want an error")
+	}
+	mustExist(t, filepath.Join(dir, "projects/p/abc/subagents/x.jsonl"), true)
+	if err := os.Remove(filepath.Join(home, "projects/p/abc.jsonl")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := src.Restore(s, dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"projects/p/abc.jsonl", "projects/p/abc/subagents/x.jsonl", "file-history/abc/1"} {
+		mustExist(t, filepath.Join(home, p), true)
+	}
+}
+
+func mustExist(t *testing.T, path string, want bool) {
+	t.Helper()
+	if _, err := os.Lstat(path); (err == nil) != want {
+		t.Errorf("%s: exists = %v, want %v", path, err == nil, want)
 	}
 }

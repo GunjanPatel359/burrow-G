@@ -36,10 +36,9 @@ func (f fakeSource) List() ([]session.Session, error) { return f.list, nil }
 func (f fakeSource) ResumeCommand(s session.Session) []string {
 	return []string{f.name, "--resume", s.ID}
 }
-func (f fakeSource) StartCommand(prompt string) []string { return []string{f.name, prompt} }
-func (f fakeSource) SessionFiles(session.Session) (string, []string, error) {
-	return "", nil, agents.ErrUnsupported
-}
+func (f fakeSource) StartCommand(prompt string) []string   { return []string{f.name, prompt} }
+func (f fakeSource) Trash(session.Session, string) error   { return agents.ErrUnsupported }
+func (f fakeSource) Restore(session.Session, string) error { return agents.ErrUnsupported }
 func (f fakeSource) Export(s session.Session, w *portable.Writer) error {
 	if f.export == nil {
 		return agents.ErrUnsupported

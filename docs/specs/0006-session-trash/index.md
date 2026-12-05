@@ -12,7 +12,7 @@ Export and "Continue in" from the trash, without restoring, come in a second PR 
 
 ## Decision
 
-The read-only rule changes on purpose: **agents' files are only read, except that delete and restore move one session's own files into and out of burrow-G's trash. A file several sessions share is never changed, and an agent's database is never written.**
+The read-only rule changes on purpose: **agents' files are only read, except in an agent's own `Trash` and `Restore`, which move one session's files into and out of burrow-G's trash. A file several sessions share is never changed. No agent writes its database yet.**
 
 **Chosen option**: B, a table to track trashed sessions plus a folder for their files.
 
@@ -26,27 +26,28 @@ The read-only rule changes on purpose: **agents' files are only read, except tha
 
 ## Standard definition
 
-### 1. What each agent moves
+### 1. Each agent trashes and restores itself
 
-The agent contract gets `SessionFiles` in place of the unused `Delete`:
+How a session is stored differs per agent (files, a folder, rows in a database), so the agent does its own trashing. The agent contract gets two methods in place of the unused `Delete`:
 
 ```go
-// SessionFiles says where s is stored: its own files and folders, relative
-// to root (the agent's home). It moves nothing; the trash does. Files other
-// sessions share are left out. ErrUnsupported when the agent keeps sessions
-// in its database.
-SessionFiles(s session.Session) (root string, paths []string, err error)
+// Trash moves s out of the agent into dir, so the agent no longer finds
+// it; Restore puts it back from dir as Trash left it. Both refuse to
+// overwrite. These are the only methods that change an agent's files.
+// ErrUnsupported when the agent can't do it yet.
+Trash(s session.Session, dir string) error
+Restore(s session.Session, dir string) error
 ```
 
-Each agent only knows its own layout; one shared package moves things.
+`dir` is the session's own trash folder, picked by `internal/trash`. File based agents keep their layout in it, so `Restore` finds the session in `dir` with the same lookup it uses at home (`Source{Home: dir}`), and no list of paths is stored. A private `sessionFiles` in each agent says what belongs to the session; the shared `agents.Move(from, to, paths)` renames them, refuses to overwrite, and undoes a half done move. Agents may use it or not.
 
-| Agent | root | Moved (only those that exist, the first one must) | Left alone (shared) |
-|---|---|---|---|
-| Claude | `~/.claude` | `projects/<p>/<id>.jsonl`, `projects/<p>/<id>/` (subagents, tool results, `/rename` title), `file-history/<id>/` (rewind checkpoints), `session-env/<id>/` | `history.jsonl`, `sessions/<pid>.json` |
-| Qoder | `~/.qoder` | `projects/<p>/<id>.jsonl`, `projects/<p>/<id>/`, `file-history/<id>/`, `session-env/<id>/`, `tasks/<id>/` | everything else |
-| Codex | `~/.codex` | `sessions/YYYY/MM/DD/rollout-…-<id>.jsonl` | `session_index.jsonl` (thread names; the name comes back on restore), its SQLite files |
-| Freebuff | `~/.config/manicode` | `projects/<p>/chats/<id>/` (whole folder, `log.jsonl` included: moved, never opened) | `message-history.json`, `recent-projects.json`, credentials |
-| OpenCode, Copilot | | `ErrUnsupported` | |
+| Agent | Moved (only those that exist, the first one must) | Left alone (shared) |
+|---|---|---|
+| Claude | `projects/<p>/<id>.jsonl`, `projects/<p>/<id>/` (subagents, tool results, `/rename` title), `file-history/<id>/` (rewind checkpoints), `session-env/<id>/` | `history.jsonl`, `sessions/<pid>.json` |
+| Qoder | `projects/<p>/<id>.jsonl`, `projects/<p>/<id>/`, `file-history/<id>/`, `session-env/<id>/`, `tasks/<id>/` | everything else |
+| Codex | `sessions/YYYY/MM/DD/rollout-…-<id>.jsonl` | `session_index.jsonl` (thread names; the name comes back on restore), its SQLite files |
+| Freebuff | `projects/<p>/chats/<id>/` (whole folder, `log.jsonl` included: moved, never opened) | `message-history.json`, `recent-projects.json`, credentials |
+| OpenCode, Copilot | `ErrUnsupported` for now. Later each can write its own: save its rows into `dir`, then delete them | |
 
 ### 2. Storage
 
@@ -56,28 +57,23 @@ Table, in `schema` (`CREATE TABLE IF NOT EXISTS` runs on every start, so older f
 CREATE TABLE IF NOT EXISTS trash (
   agent TEXT NOT NULL, id TEXT NOT NULL,
   title TEXT NOT NULL, dir TEXT NOT NULL, last_used INTEGER NOT NULL,
-  root TEXT NOT NULL,           -- the agent's home when deleted
-  paths TEXT NOT NULL,          -- what SessionFiles returned, one per line
   deleted_at INTEGER NOT NULL,  -- unix seconds; expiry is built on it
   PRIMARY KEY (agent, id)
 );
 ```
 
-Files: `~/.local/share/burrow-g/trash/<agent>-<id>/<path>`, each path as it was under root, e.g. `trash/claude-abc/projects/-home-u-proj/abc.jsonl`. Keeping the agent's layout lets section 9 point a reader at the folder as its home.
+Files: `~/.local/share/burrow-g/trash/<agent>-<id>/`, which the agent fills in its own layout, e.g. `trash/claude-abc/projects/-home-u-proj/abc.jsonl`. That layout also lets section 9 point a reader at the folder as its home.
 
 ### 3. Delete (`d`, then `y`)
 
-1. `SessionFiles(s)`; `ErrUnsupported` → status "delete not supported for this agent".
-2. Refuse when the session's first file changed in the last 2 minutes: "<title> looks in use; close it first". An agent still writing would recreate the file.
-3. Rename each path to the trash folder, making parent folders. If one fails, rename the moved ones back and report the error.
-4. In one transaction: insert the trash row, delete the `sessions` row. The bookmark stays, so restore brings the ★ back. If it fails, rename the files back.
-5. A rename across disks fails (`EXDEV`) and is reported, never replaced by a copy.
+1. `src.Trash(s, trash/<agent>-<id>)`. `ErrUnsupported` → status "delete not supported for this agent"; any other error is shown and nothing changed (the agent undid its move).
+2. In one transaction: insert the trash row, delete the `sessions` row. The bookmark stays, so restore brings the ★ back. If it fails, `src.Restore` puts the files back.
+3. A rename across disks fails (`EXDEV`) and is reported, never replaced by a copy.
 
 ### 4. Restore (`u` in the trash)
 
-1. Refuse if any original path exists again ("<path> exists again; not overwriting"); nothing moves.
-2. Rename every path back, making parent folders.
-3. Delete the trash row and refresh that agent, so the session is back in its list.
+1. `src.Restore(s, trash/<agent>-<id>)`. It refuses if the session exists at home again ("<path> already exists"); nothing moves.
+2. Remove the now empty trash folder, delete the trash row, and refresh that agent, so the session is back in its list.
 
 ### 5. Expiry
 
@@ -96,8 +92,9 @@ Not in this PR. Trash commands arrive with the Cobra move (#71).
 
 ### 8. Tests
 
-- `internal/trash`: move and restore round trip in `t.TempDir()`; a failed rename rolls back; restore refuses an existing path; expiry removes only old items.
-- Each agent: `SessionFiles` on fixtures returns the session's paths and none of another session's; missing optional folders are skipped.
+- `agents.Move`: a failed rename puts back what moved; an existing target stops it before anything changes.
+- Each agent: `sessionFiles` names the session's paths and none of another session's or a shared file; `Trash` then `Restore` round trip in `t.TempDir()`; `Restore` refuses while the session exists again; OpenCode and Copilot return `ErrUnsupported`.
+- `internal/trash`: delete records the row, a failed record puts the files back; expiry removes only old items.
 - `db`: trash rows add, list, remove; the bookmark survives delete.
 - `tui`: `d` then `y` removes the row and fills the trash; `u` restores it.
 
@@ -107,5 +104,5 @@ Not in this PR. Trash commands arrive with the Cobra move (#71).
 
 ## Watch out
 
-- A session open in its agent with no new messages for 2 minutes passes the check; if the agent then writes, it recreates a partial file. Nothing is lost: the trash copy stays whole, and restore refuses to overwrite until that file is removed.
+- Deleting a session that is open in its agent: if the agent writes again, it recreates a partial file. Nothing is lost: the trash copy stays whole, and restore refuses to overwrite until that file is removed. A check on recent changes was considered and dropped: a time window only guesses, and the confirm step plus refuse to overwrite already keep data safe.
 - Never open Freebuff's `log.jsonl`; a rename doesn't read it.

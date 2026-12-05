@@ -55,8 +55,8 @@ func (Source) StartCommand(prompt string) []string {
 	return []string{"claude", prompt}
 }
 
-// SessionFiles is the session's .jsonl and those of its own folders that exist.
-func (c Source) SessionFiles(s session.Session) (string, []string, error) {
+// sessionFiles is the session's .jsonl and those of its own folders that exist.
+func (c Source) sessionFiles(s session.Session) (string, []string, error) {
 	path, err := c.sessionFile(s.ID)
 	if err != nil {
 		return "", nil, err
@@ -76,6 +76,24 @@ func (c Source) SessionFiles(s session.Session) (string, []string, error) {
 		}
 	}
 	return c.Home, paths, nil
+}
+
+// Trash moves the session's files into dir, in the same layout.
+func (c Source) Trash(s session.Session, dir string) error {
+	root, paths, err := c.sessionFiles(s)
+	if err != nil {
+		return err
+	}
+	return agents.Move(root, dir, paths)
+}
+
+// Restore finds the session in dir the way it does at home, and moves it back.
+func (c Source) Restore(s session.Session, dir string) error {
+	_, paths, err := Source{Home: dir}.sessionFiles(s)
+	if err != nil {
+		return err
+	}
+	return agents.Move(dir, c.Home, paths)
 }
 
 // Export reads the session's JSONL file itself: Claude has no structured

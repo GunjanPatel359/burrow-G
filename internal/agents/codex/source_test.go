@@ -2,6 +2,8 @@ package codex
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -58,17 +60,53 @@ func TestStartCommand(t *testing.T) {
 	}
 }
 
-// SessionFiles is the rollout alone: session_index.jsonl is every thread's.
+// sessionFiles is the rollout alone: session_index.jsonl is every thread's.
 func TestSessionFiles(t *testing.T) {
-	root, paths, err := Source{Home: "testdata"}.SessionFiles(session.Session{ID: "c1"})
+	root, paths, err := Source{Home: "testdata"}.sessionFiles(session.Session{ID: "c1"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"sessions/2026/11/01/rollout-a.jsonl"}
 	if root != "testdata" || !slices.Equal(paths, want) {
-		t.Errorf("SessionFiles() = %q, %q; want testdata, %q", root, paths, want)
+		t.Errorf("sessionFiles() = %q, %q; want testdata, %q", root, paths, want)
 	}
-	if _, _, err := (Source{Home: "testdata"}).SessionFiles(session.Session{ID: "nope"}); err == nil {
+	if _, _, err := (Source{Home: "testdata"}).sessionFiles(session.Session{ID: "nope"}); err == nil {
 		t.Error("want an error for a session that isn't there")
+	}
+}
+
+// Trash moves the rollout into dir and Restore brings it back; the shared
+// thread index stays.
+func TestTrashRestore(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	rollout := "sessions/2026/11/01/rollout-a.jsonl"
+	for _, p := range []string{rollout, "session_index.jsonl"} {
+		data, err := os.ReadFile(filepath.Join("testdata", p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(home, p)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(home, p), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	src, s := Source{Home: home}, session.Session{ID: "c1"}
+
+	if err := src.Trash(s, dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, rollout)); err != nil {
+		t.Errorf("rollout not in the trash: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(home, "session_index.jsonl")); err != nil {
+		t.Errorf("shared index moved: %v", err)
+	}
+	if err := src.Restore(s, dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(home, rollout)); err != nil {
+		t.Errorf("rollout not restored: %v", err)
 	}
 }
