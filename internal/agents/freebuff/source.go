@@ -31,11 +31,9 @@ func (f Source) List() ([]session.Session, error) {
 		return nil, err
 	}
 
+	// Chat ids are start times, unique only inside one project folder;
+	// db.Save keeps the newest of a repeated id.
 	var list []session.Session
-	// Chat ids are start times, unique only inside one project folder, but
-	// the index keys sessions by id and one duplicate would fail the whole
-	// save. The newest chat for an id is kept.
-	seen := map[string]int{} // chat id -> its index in list
 	for _, project := range entries {
 		if !project.IsDir() {
 			continue
@@ -53,13 +51,6 @@ func (f Source) List() ([]session.Session, error) {
 			if !ok {
 				continue
 			}
-			if i, dup := seen[s.ID]; dup {
-				if s.LastUsed.After(list[i].LastUsed) {
-					list[i] = s
-				}
-				continue
-			}
-			seen[s.ID] = len(list)
 			list = append(list, s)
 		}
 	}

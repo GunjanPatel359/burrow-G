@@ -177,44 +177,6 @@ func TestList(t *testing.T) {
 	}
 }
 
-// Chat ids are start times, unique only inside one project folder, while the
-// index keys sessions by id: one duplicate failed the whole Freebuff save.
-// The newest chat for an id is kept.
-func TestList_SameIDInTwoProjects(t *testing.T) {
-	const id = "2026-08-31T11-00-00.000Z"
-	later := used.Add(time.Hour)
-	tests := []struct {
-		name       string
-		one, two   time.Time // when each project's chat was last used
-		wantFolder string
-	}{
-		{"first project newer", later, used, "/a/one"},
-		{"second project newer", used, later, "/b/two"},
-		{"same time keeps the first by name", used, used, "/a/one"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			home := t.TempDir()
-			writeChat(t, home, chat{project: "one", id: id, runState: runState("/a/one", "/a/one"), messages: true, meta: freshMeta, prompt: "in one", at: tt.one})
-			writeChat(t, home, chat{project: "two", id: id, runState: runState("/b/two", "/b/two"), messages: true, meta: freshMeta, prompt: "in two", at: tt.two})
-			writeChat(t, home, chat{project: "two", id: "2026-08-31T12-00-00.000Z", runState: runState("/b/two", "/b/two"), messages: true, meta: freshMeta, prompt: "other"})
-
-			got, err := Source{Home: home}.List()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(got) != 2 {
-				t.Fatalf("got %d sessions, want 2 (one per id): %+v", len(got), got)
-			}
-			for _, s := range got {
-				if s.ID == id && s.Dir != tt.wantFolder {
-					t.Errorf("kept %s in %s, want the one in %s", id, s.Dir, tt.wantFolder)
-				}
-			}
-		})
-	}
-}
-
 func TestList_LongPromptIsCut(t *testing.T) {
 	home := t.TempDir()
 	long := "please refactor the whole storage layer so that\n\tevery reader streams instead of loading files into memory"
