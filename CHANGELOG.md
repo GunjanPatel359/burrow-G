@@ -13,6 +13,10 @@
 
 ### Fixed
 
+- Resuming a session whose folder is gone, or whose agent isn't on your `PATH`, now keeps the
+  TUI open with the reason in the status line (`folder no longer exists: …`,
+  `freebuff not found on PATH`). Before, resuming in place closed the TUI first and failed in
+  the bare terminal, and a new tab opened only to say the command wasn't found.
 - Session titles with skin-tone emoji, ZWJ emoji (families, professions) or Indic scripts no
   longer break the TUI: rows stay inside their pane in GNOME Terminal, Ptyxis and the
   JetBrains terminal, the `e` dialog keeps its frame, and long CJK or emoji titles are cut so

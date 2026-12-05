@@ -22,9 +22,9 @@ import (
 // Background jobs. Only these touch the database or the agents' files.
 
 // openTab opens a session in a new terminal tab.
-func openTab(term launch.Terminal, s session.Session, argv []string) tea.Cmd {
+func openTab(term launch.Terminal, s session.Session, argv []string, lookPath func(string) (string, error)) tea.Cmd {
 	return func() tea.Msg {
-		if err := session.CheckDir(s); err != nil {
+		if _, err := session.Check(s, argv, lookPath); err != nil {
 			return openedMsg{title: s.Title, err: err}
 		}
 		return openedMsg{title: s.Title, err: term.OpenTab(s.Dir, s.Title, argv)}

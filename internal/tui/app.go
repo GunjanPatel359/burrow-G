@@ -303,12 +303,18 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case m.focus == sessionPane && key.Matches(msg, keys.Enter) && m.terminal != nil:
 			if s, ok := m.sessions.Selected(); ok {
 				busy := m.status.Busy("opening" + m.theme.Glyph.Ellipsis)
-				return m, tea.Batch(busy, openTab(m.terminal, s, m.agent.ResumeCommand(s)))
+				return m, tea.Batch(busy, openTab(m.terminal, s, m.agent.ResumeCommand(s), m.lookPath))
 			}
 			return m, nil
 		case m.focus == sessionPane && (key.Matches(msg, keys.Enter) || key.Matches(msg, keys.Here)):
 			if s, ok := m.sessions.Selected(); ok {
-				m.launch = &Launch{Dir: s.Dir, Argv: m.agent.ResumeCommand(s), Title: s.Title}
+				argv := m.agent.ResumeCommand(s)
+				// Check before quitting: after it, an error lands in a bare terminal.
+				if _, err := session.Check(s, argv, m.lookPath); err != nil {
+					m.status.Error(err)
+					return m, nil
+				}
+				m.launch = &Launch{Dir: s.Dir, Argv: argv, Title: s.Title}
 				return m, tea.Quit
 			}
 			return m, nil
