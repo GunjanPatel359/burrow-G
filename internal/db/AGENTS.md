@@ -17,7 +17,7 @@ burrow-G's own SQLite file at `~/.local/share/burrow-g/sessions.db` (root's home
 ## Conventions
 
 - `sessions` is a rebuildable index; `Save` replaces one agent's rows in a transaction. `bookmarks` and `settings` live in their own tables so a refresh never touches them.
-- `Save` drops bookmarks whose session is gone; `Remove` drops a session and its bookmark together.
+- `Save` keeps bookmarks of sessions missing from a refresh (readers skip unreadable files); `Remove` drops a session and its bookmark together.
 - Every storage change in a release gets exactly one new numbered patch file (`patch003.go`, …) with `Version()` and `Invoke(ctx, pct)`, plus one line appended to `chain`. Also update `schema` in `db.go` so new files get the final shape.
 - A patch runs inside `pct.Tx`; `executePatch` commits it together with its version.
 - Tests open real files under `t.TempDir()`; `patches_test.go` uses `rawDB` to build old shaped files.
