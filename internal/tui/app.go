@@ -155,7 +155,17 @@ func (m model) Init() tea.Cmd {
 	if m.agent == nil {
 		return find
 	}
-	return tea.Batch(refresh(m.store, m.agent), m.status.Tick(), find)
+	return tea.Batch(m.refreshAll(), m.status.Tick(), find)
+}
+
+// refreshAll re-reads every agent in the background. Only startup and r do
+// this: moving between agents shows the saved index.
+func (m model) refreshAll() tea.Cmd {
+	cmds := make([]tea.Cmd, len(m.sources))
+	for i, src := range m.sources {
+		cmds[i] = refresh(m.store, src)
+	}
+	return tea.Batch(cmds...)
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -360,7 +370,7 @@ func (m *model) apply(e event.Event) tea.Cmd {
 			return nil
 		}
 		busy := m.status.Busy("refreshing" + m.theme.Glyph.Ellipsis)
-		return tea.Batch(busy, refresh(m.store, m.agent), findAgents(m.sources, m.lookPath))
+		return tea.Batch(busy, m.refreshAll(), findAgents(m.sources, m.lookPath))
 	case event.ShowHelp:
 		m.help = strings.Split(strings.TrimSuffix(e.Text, "\n"), "\n")
 		m.helpTop = 0
@@ -407,8 +417,7 @@ func (m *model) selectAgent(name string) tea.Cmd {
 	}
 	m.sessions.ResetCursor()
 	m.loadSessions()
-	busy := m.status.Busy("refreshing" + m.theme.Glyph.Ellipsis)
-	return tea.Batch(busy, refresh(m.store, m.agent))
+	return nil
 }
 
 // themeSaved reports a saved theme. Without truecolor or 256 colors every
