@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"regexp"
@@ -37,6 +38,31 @@ func TestPrintList(t *testing.T) {
 	order := regexp.MustCompile(`New title.*claude.*~/proj.*2 hours ago.*2b3f3fde`)
 	if !order.MatchString(lines[1]) {
 		t.Errorf("row has wrong content or order: %q", lines[1])
+	}
+}
+
+func TestPrintJSON(t *testing.T) {
+	used := time.Date(2026, 11, 13, 10, 0, 0, 0, time.UTC)
+	list := []session.Session{
+		{Agent: "claude", ID: "2b3f3fde-f377-462d-8448-c0ddeed18392", Title: "Fix <auth> & tests", Dir: "/home/u/proj", LastUsed: used, Bookmarked: true},
+		{Agent: "codex", ID: "c1", Title: "Other", Dir: "/tmp", LastUsed: used},
+	}
+	var out bytes.Buffer
+	if err := printJSON(&out, list); err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("got %d lines, want one per session:\n%s", len(lines), out.String())
+	}
+	// Full id and path, and the title as typed: no \u003c for < in titles.
+	want := `{"agent":"claude","id":"2b3f3fde-f377-462d-8448-c0ddeed18392","title":"Fix <auth> & tests","dir":"/home/u/proj","last_used":"2026-11-13T10:00:00Z","bookmarked":true}`
+	if lines[0] != want {
+		t.Errorf("got  %s\nwant %s", lines[0], want)
+	}
+	var row map[string]any
+	if err := json.Unmarshal([]byte(lines[1]), &row); err != nil || row["id"] != "c1" || row["bookmarked"] != false {
+		t.Errorf("second line %s: %v", lines[1], err)
 	}
 }
 

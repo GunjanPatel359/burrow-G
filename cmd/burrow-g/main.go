@@ -48,7 +48,12 @@ func main() {
 			fail(err)
 		}
 		return
-	case "", "list":
+	case "":
+	case "list":
+		if len(os.Args) > 3 || len(os.Args) == 3 && os.Args[2] != "--json" {
+			fmt.Fprintln(os.Stderr, "usage: burrow-g list [--json]")
+			os.Exit(2)
+		}
 	case "resume":
 		if len(os.Args) < 3 {
 			fmt.Fprintln(os.Stderr, "usage: burrow-g resume <id>")
@@ -88,6 +93,12 @@ func main() {
 	case "list":
 		list := refreshAll(store, sources, os.Stderr)
 		session.Sort(list, func(s session.Session) bool { return s.Bookmarked })
+		if len(os.Args) == 3 { // --json, checked above
+			if err := printJSON(os.Stdout, list); err != nil {
+				fail(err)
+			}
+			return
+		}
 		printList(os.Stdout, list, home, time.Now())
 
 	case "resume":
