@@ -67,6 +67,8 @@ func TestSaveAndList(t *testing.T) {
 	}
 }
 
+// A reader may return one id twice (a copied file, Freebuff chat ids that
+// repeat across projects); Save keeps the newest, and the first on a tie.
 func TestSave_DuplicateIDKeepsNewest(t *testing.T) {
 	d := openTest(t)
 	stale := session.Session{Agent: "claude", ID: "dup", Title: "stale", Dir: "/tmp/a", LastUsed: now.Add(-48 * time.Hour)}
@@ -82,6 +84,13 @@ func TestSave_DuplicateIDKeepsNewest(t *testing.T) {
 		if len(got) != 1 || got[0] != fresh {
 			t.Errorf("got %+v, want only fresh", got)
 		}
+	}
+
+	twin := fresh
+	twin.Title = "twin"
+	d.Save("claude", []session.Session{fresh, twin})
+	if got, _ := d.List("claude"); len(got) != 1 || got[0].Title != "fresh" {
+		t.Errorf("tie: got %+v, want the first", got)
 	}
 }
 
