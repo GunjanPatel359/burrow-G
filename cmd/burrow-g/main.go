@@ -20,6 +20,7 @@ import (
 	"github.com/GunjanPatel359/burrow-G/internal/terminal"
 	"github.com/GunjanPatel359/burrow-G/internal/terminal/gnome"
 	"github.com/GunjanPatel359/burrow-G/internal/terminal/tmux"
+	"github.com/GunjanPatel359/burrow-G/internal/trash"
 	"github.com/GunjanPatel359/burrow-G/internal/tui"
 )
 
@@ -88,6 +89,10 @@ func main() {
 		fail(err)
 	}
 	defer store.Close()
+	// Every start, not on a timer: items wait past 30 days, never go early.
+	if err := trash.Expire(store, filepath.Join(helpers.DataDir(home), "trash"), time.Now()); err != nil {
+		fmt.Fprintln(os.Stderr, "burrow-g: emptying old trash:", err)
+	}
 
 	switch cmd {
 	case "list":
