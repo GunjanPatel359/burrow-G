@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"io"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -81,22 +82,20 @@ func TestPickSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	if err := store.Save("claude", []session.Session{
+	// The index starts empty: resume must refresh before looking up.
+	sources := []session.Source{fakeSource{name: "claude", list: []session.Session{
 		{Agent: "claude", ID: "2b3f3fde-1111", Title: "One"},
 		{Agent: "claude", ID: "2b3f9999-2222", Title: "Two"},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	sources := []session.Source{fakeSource{name: "claude"}}
+	}}}
 
-	s, src, err := pickSession(store, sources, "2b3f3")
+	s, src, err := pickSession(store, sources, "2b3f3", io.Discard)
 	if err != nil || s.Title != "One" || src.Name() != "claude" {
 		t.Errorf("unique prefix: got %+v, %v, %v", s, src, err)
 	}
-	if _, _, err := pickSession(store, sources, "2b3f"); err == nil || !strings.Contains(err.Error(), "2 sessions match") {
+	if _, _, err := pickSession(store, sources, "2b3f", io.Discard); err == nil || !strings.Contains(err.Error(), "2 sessions match") {
 		t.Errorf("ambiguous prefix: err = %v", err)
 	}
-	if _, _, err := pickSession(store, sources, "zzz"); err == nil || !strings.Contains(err.Error(), "no session") {
+	if _, _, err := pickSession(store, sources, "zzz", io.Discard); err == nil || !strings.Contains(err.Error(), "no session") {
 		t.Errorf("no match: err = %v", err)
 	}
 }

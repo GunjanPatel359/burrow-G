@@ -81,7 +81,7 @@ func main() {
 		printList(os.Stdout, list, home, time.Now())
 
 	case "resume":
-		s, src, err := pickSession(store, sources, os.Args[2])
+		s, src, err := pickSession(store, sources, os.Args[2], os.Stderr)
 		if err != nil {
 			fail(err)
 		}

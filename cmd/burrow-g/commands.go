@@ -56,13 +56,15 @@ func refreshAll(store *db.DB, sources []session.Source, warn io.Writer) []sessio
 }
 
 // pickSession finds exactly one session by id prefix, plus its agent's source.
-func pickSession(store *db.DB, sources []session.Source, prefix string) (session.Session, session.Source, error) {
+func pickSession(store *db.DB, sources []session.Source, prefix string, warn io.Writer) (session.Session, session.Source, error) {
+	// Refresh first: a new session or an empty index must resolve, and a stale index can pick the wrong prefix match.
+	refreshAll(store, sources, warn)
 	matches, err := store.Find(prefix)
 	if err != nil {
 		return session.Session{}, nil, err
 	}
 	if len(matches) == 0 {
-		return session.Session{}, nil, fmt.Errorf("no session starts with %q (run 'burrow-g list' to refresh)", prefix)
+		return session.Session{}, nil, fmt.Errorf("no session starts with %q", prefix)
 	}
 	if len(matches) > 1 {
 		return session.Session{}, nil, fmt.Errorf("%d sessions match %q, type more of the id", len(matches), prefix)
