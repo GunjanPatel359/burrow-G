@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -62,7 +63,9 @@ func testModelWith(t *testing.T, term launch.Terminal, dir string) (model, *db.D
 	qoder := fakeSource{name: "qoder", list: []session.Session{
 		{Agent: "qoder", ID: "qqq", Title: "Qoder work", Dir: "/tmp", LastUsed: time.Now()},
 	}}
-	return newModel(store, []session.Source{claude, qoder}, "/home/u", term, theme.Env{}, alwaysDark), store
+	m := newModel(store, []session.Source{claude, qoder}, "/home/u", term, theme.Env{}, alwaysDark)
+	m.lookPath = func(name string) (string, error) { return "/bin/" + name, nil } // every agent installed
+	return m, store
 }
 
 var (
@@ -249,6 +252,53 @@ func TestOResumesHere(t *testing.T) {
 	m, cmd := press(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("o")})
 	if l := m.launch; l == nil || l.Dir != "/tmp" || !slices.Equal(l.Argv, []string{"claude", "--resume", "aaa"}) || !quits(cmd) {
 		t.Errorf("o should resume here; launch = %+v", m.launch)
+	}
+}
+
+// A session that can't be resumed keeps the TUI open with the reason, in
+// place and in a new tab, instead of failing after the TUI is gone.
+func TestResumeChecksFirst(t *testing.T) {
+	noClaude := func(name string) (string, error) {
+		if name == "claude" {
+			return "", errors.New("not found")
+		}
+		return "/bin/" + name, nil
+	}
+	for _, tt := range []struct {
+		name     string
+		term     *fakeTerminal
+		dir      string
+		lookPath func(string) (string, error)
+		want     string
+	}{
+		{"here, folder gone", nil, "/nonexistent/dir", nil, "folder no longer exists"},
+		{"here, program missing", nil, "/tmp", noClaude, "claude not found on PATH"},
+		{"new tab, program missing", &fakeTerminal{}, "/tmp", noClaude, "claude not found on PATH"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var term launch.Terminal
+			if tt.term != nil {
+				term = tt.term
+			}
+			m, _ := testModelWith(t, term, tt.dir)
+			if tt.lookPath != nil {
+				m.lookPath = tt.lookPath
+			}
+			m = deliver(m, m.Init())
+
+			m, _ = press(m, enter)
+			m, cmd := press(m, enter)
+			if quits(cmd) {
+				t.Fatal("the TUI quit")
+			}
+			m = deliver(m, cmd)
+			if m.launch != nil || (tt.term != nil && len(tt.term.opened) != 0) {
+				t.Errorf("resumed anyway: launch %+v", m.launch)
+			}
+			if !strings.Contains(m.status.View(), tt.want) {
+				t.Errorf("status = %q, want %q", m.status.View(), tt.want)
+			}
+		})
 	}
 }
 
