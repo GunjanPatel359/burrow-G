@@ -1,0 +1,27 @@
+# Terminals
+
+## Overview
+
+The terminal burrow-G runs in decides what `enter` does: open the session in a new tab or window, or resume it in place. `terminal.go` holds the `Terminal` interface, `Detect` and `Plain`. Each terminal lives in its own folder with a `Terminal` struct. `cmd/burrow-g/main.go` lists them in `terminals`, in the order `Detect` tries them, and passes the result to the TUI.
+
+## Key files
+
+| File | Owns |
+|---|---|
+| `terminal.go` | `Terminal` (`Name`, `Detect`, `NewTabs`, `OpenTab`), `Detect`, `Plain` |
+| `process.go` | `Start` (keeps running: gnome-terminal), `Run` (waits, 5 s limit, returns the program's error: tmux) |
+| `gnome/` | GNOME Terminal tabs: `gnome-terminal --tab` |
+| `tmux/` | tmux windows: `tmux new-window`, with `#` and trailing `;` escaped |
+
+## Conventions
+
+- Adding a terminal: a new folder with `<name>.go` (a `Terminal` struct with `Name`, `Detect`, `NewTabs`, `OpenTab`) and its test, then one line in `terminals` in `cmd/burrow-g/main.go` and a row in `TestTerminalsOrder` (`cmd/burrow-g/main_test.go`).
+- The process call is a `Run` field set in main.go (`terminal.Start` or `terminal.Run`), so tests fake it. Terminal folders never import each other, and `terminal` never imports them.
+- The terminal is never nil: `Plain` means no tabs. Check `NewTabs()`, not nil.
+- Only terminal behaviour lives here. Files, folders and resuming in place (`session.Resume`: `chdir` + `exec`) depend on the operating system, not the terminal.
+
+## Gotchas
+
+- Order matters. tmux comes first: it runs inside other terminals and IDEs, and its window opens inside tmux. `Plain` comes before GNOME: ssh, screen and IDE terminals inherit GNOME Terminal's variables, and a tab would open in a window the user can't see.
+- A program started from a tmux pane inherits `TMUX` but sets its own `TERM`, so tmux is only detected when `TERM` starts with `tmux` or `screen`. A `default-terminal` like `xterm-256color` is therefore not detected as tmux.
+- A tmux command with several arguments needs tmux 3.0 or newer.

@@ -13,16 +13,16 @@ import (
 
 	"github.com/GunjanPatel359/burrow-G/internal/db"
 	"github.com/GunjanPatel359/burrow-G/internal/handoff"
-	"github.com/GunjanPatel359/burrow-G/internal/launch"
 	"github.com/GunjanPatel359/burrow-G/internal/portable"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
+	"github.com/GunjanPatel359/burrow-G/internal/terminal"
 	"github.com/GunjanPatel359/burrow-G/internal/tui/components/agentlist"
 )
 
 // Background jobs. Only these touch the database or the agents' files.
 
 // openTab opens a session in a new terminal tab.
-func openTab(term launch.Terminal, s session.Session, argv []string, lookPath func(string) (string, error)) tea.Cmd {
+func openTab(term terminal.Terminal, s session.Session, argv []string, lookPath func(string) (string, error)) tea.Cmd {
 	return func() tea.Msg {
 		if _, err := session.Check(s, argv, lookPath); err != nil {
 			return openedMsg{title: s.Title, err: err}
@@ -215,7 +215,7 @@ func writeHandoff(from, path, agent string) error {
 }
 
 // continueInTab starts the target agent in a new terminal tab.
-func continueInTab(term launch.Terminal, s session.Session, target string, argv []string) tea.Cmd {
+func continueInTab(term terminal.Terminal, s session.Session, target string, argv []string) tea.Cmd {
 	return func() tea.Msg {
 		return continuedMsg{title: s.Title, target: target, err: term.OpenTab(s.Dir, s.Title, argv)}
 	}

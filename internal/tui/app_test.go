@@ -15,9 +15,9 @@ import (
 
 	"github.com/GunjanPatel359/burrow-G/internal/command/event"
 	"github.com/GunjanPatel359/burrow-G/internal/db"
-	"github.com/GunjanPatel359/burrow-G/internal/launch"
 	"github.com/GunjanPatel359/burrow-G/internal/portable"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
+	"github.com/GunjanPatel359/burrow-G/internal/terminal"
 	"github.com/GunjanPatel359/burrow-G/internal/tui/components/agentlist"
 	"github.com/GunjanPatel359/burrow-G/internal/tui/components/commandbar"
 	"github.com/GunjanPatel359/burrow-G/internal/tui/components/picker"
@@ -49,7 +49,7 @@ func testModel(t *testing.T) (model, *db.DB) {
 }
 
 // testModelWith builds the app with a terminal (nil = none) and the folder sessions live in.
-func testModelWith(t *testing.T, term launch.Terminal, dir string) (model, *db.DB) {
+func testModelWith(t *testing.T, term terminal.Terminal, dir string) (model, *db.DB) {
 	t.Helper()
 	store, err := db.Open(filepath.Join(t.TempDir(), "sessions.db"), "0.0.2")
 	if err != nil {
@@ -212,7 +212,9 @@ type fakeTerminal struct {
 	opened []string
 }
 
-func (f *fakeTerminal) Name() string { return "fake" }
+func (f *fakeTerminal) Name() string                    { return "fake" }
+func (f *fakeTerminal) Detect(func(string) string) bool { return true }
+func (f *fakeTerminal) NewTabs() bool                   { return true }
 func (f *fakeTerminal) OpenTab(dir, title string, argv []string) error {
 	f.opened = append(f.opened, dir+"|"+title+"|"+strings.Join(argv, " "))
 	return nil
@@ -276,7 +278,7 @@ func TestResumeChecksFirst(t *testing.T) {
 		{"new tab, program missing", &fakeTerminal{}, "/tmp", noClaude, "claude not found on PATH"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			var term launch.Terminal
+			var term terminal.Terminal
 			if tt.term != nil {
 				term = tt.term
 			}

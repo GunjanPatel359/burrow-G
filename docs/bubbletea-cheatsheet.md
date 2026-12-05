@@ -306,7 +306,7 @@ type model struct {
 	focus    pane              // agentPane or sessionPane
 	agent    session.Source    // which agent the right pane shows
 	chosen   *session.Session  // set when you resume here (o)
-	terminal launch.Terminal   // nil when new tabs aren't supported
+	terminal terminal.Terminal // NewTabs false: enter resumes in place
 
 	width, height int
 }
