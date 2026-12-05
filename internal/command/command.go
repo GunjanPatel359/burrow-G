@@ -7,9 +7,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/command/event"
 	"github.com/GunjanPatel359/burrow-G/internal/db"
-	"github.com/GunjanPatel359/burrow-G/internal/session"
 )
 
 // Command is one thing the command bar can run.
@@ -66,7 +66,7 @@ type Env struct {
 	Store   *db.DB
 	Themes  []string
 	Current func() string // saved theme name
-	Sources []session.Source
+	Sources []agents.Source
 	Home    string
 	Keys    []string // key help lines, for help
 }

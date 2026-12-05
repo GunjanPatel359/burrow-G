@@ -12,6 +12,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/db"
 	"github.com/GunjanPatel359/burrow-G/internal/portable"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
@@ -31,7 +32,7 @@ func exportModel(t *testing.T, src fakeSource) model {
 	}
 	t.Cleanup(func() { store.Close() })
 	src.list = []session.Session{{Agent: src.name, ID: "aaa", Title: "From files", Dir: "/tmp", LastUsed: time.Now()}}
-	m := newModel(store, []session.Source{src}, "/home/u", nil, theme.Env{}, alwaysDark)
+	m := newModel(store, []agents.Source{src}, "/home/u", nil, theme.Env{}, alwaysDark)
 	m.saves = filepath.Join(t.TempDir(), "exports")
 	m.version = "9.9.9"
 	m = deliver(m, m.Init())

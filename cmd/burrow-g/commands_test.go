@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/db"
 	"github.com/GunjanPatel359/burrow-G/internal/portable"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
@@ -51,7 +52,7 @@ func (f fakeSource) ResumeCommand(session.Session) []string { return nil }
 func (f fakeSource) StartCommand(string) []string           { return nil }
 func (f fakeSource) Delete(session.Session, string) error   { return nil }
 func (fakeSource) Export(session.Session, *portable.Writer) error {
-	return session.ErrUnsupported
+	return agents.ErrUnsupported
 }
 
 func TestRefreshAll_SkipsBrokenSource(t *testing.T) {
@@ -65,7 +66,7 @@ func TestRefreshAll_SkipsBrokenSource(t *testing.T) {
 	good := fakeSource{name: "good", list: []session.Session{{Agent: "good", ID: "a"}}}
 
 	var warn bytes.Buffer
-	got := refreshAll(store, []session.Source{broken, good}, &warn)
+	got := refreshAll(store, []agents.Source{broken, good}, &warn)
 
 	if len(got) != 1 || got[0].ID != "a" {
 		t.Errorf("got %+v, want the one session from 'good'", got)
@@ -87,7 +88,7 @@ func TestPickSession(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	sources := []session.Source{fakeSource{name: "claude"}}
+	sources := []agents.Source{fakeSource{name: "claude"}}
 
 	s, src, err := pickSession(store, sources, "2b3f3")
 	if err != nil || s.Title != "One" || src.Name() != "claude" {

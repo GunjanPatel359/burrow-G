@@ -5,10 +5,11 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 )
 
-var _ session.Source = Source{}
+var _ agents.Source = Source{}
 
 func TestList(t *testing.T) {
 	src := Source{Home: "testdata"}
@@ -37,8 +38,8 @@ func TestList(t *testing.T) {
 }
 
 func TestList_NoSessionsFolder(t *testing.T) {
-	if _, err := (Source{Home: t.TempDir()}).List(); !errors.Is(err, session.ErrMissing) {
-		t.Errorf("err = %v, want session.ErrMissing", err)
+	if _, err := (Source{Home: t.TempDir()}).List(); !errors.Is(err, agents.ErrMissing) {
+		t.Errorf("err = %v, want agents.ErrMissing", err)
 	}
 }
 
