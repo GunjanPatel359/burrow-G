@@ -82,10 +82,11 @@ On every start, before the UI: rows with `deleted_at` older than 30 days have th
 
 ### 6. UI
 
-- Agents pane: a separator line, then `Trash <count>`, after the agents. `↑`/`↓` reach it, `→`/`enter` go into it.
-- Trash list: title, agent, "expires in N days" (`deleted_at + 30 days − now`; "tomorrow", "today"). Details: agent, folder, deleted, expires.
-- Keys in an agent's list: `d` asks "Move "<title>" to the trash? y yes · n no" in the status line. Keys in the trash: `u` restore, `←` back; `enter`, `o`, `b`, `e` do nothing there.
-- `r` also runs nothing new: the trash is burrow-G's own data.
+- Agents pane: a rule line, then `Trash <count>`, after the agents. `↓` from the last agent reaches it, `↑` goes back; `→`/`enter` go into it.
+- Trash list: title and, on the right, "<agent> · expires in N days" (`deleted_at + 30 days − now`, rounded; "tomorrow" under 48 hours, "today" under 24). Details: agent, folder, deleted, expires. Empty: "the trash is empty".
+- In an agent's list, `d` asks `move "<title>" to the trash?` in the status line, with `y yes · n no` as hints; only `y` deletes, any other key cancels. In the hints `d delete` comes after `ctrl+k`, so a narrow window drops it first.
+- In the trash: `u` restores, `←` goes back; `enter`, `o`, `b`, `e`, `d` do nothing (the files aren't in the agent).
+- Messages: `moved "<title>" to the trash`, `restored "<title>"`, `delete isn't supported for <agent> yet`.
 
 ### 7. CLI
 
