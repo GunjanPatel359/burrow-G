@@ -1,7 +1,6 @@
 package claude
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -56,18 +55,65 @@ func (Source) StartCommand(prompt string) []string {
 	return []string{"claude", prompt}
 }
 
-func (Source) Delete(s session.Session, trashDir string) error {
-	return errors.New("not implemented")
+// Trash moves every copy of the session's .jsonl and the session's own
+// folders that exist into dir, in the same layout. history.jsonl is every
+// session's and stays.
+func (c Source) Trash(s session.Session, dir string) error {
+	copies, err := c.sessionCopies(s.ID)
+	if err != nil {
+		return err
+	}
+	var paths []string
+	for _, path := range copies { // one id can sit under two project folders (#37)
+		main, err := filepath.Rel(c.Home, path)
+		if err != nil {
+			return err
+		}
+		paths = append(paths, main, strings.TrimSuffix(main, ".jsonl")) // its subagents, tool results, /rename title
+	}
+	paths = append(paths, filepath.Join("file-history", s.ID), filepath.Join("session-env", s.ID)) // rewind checkpoints, environment
+	var found []string
+	for _, p := range paths {
+		if _, err := os.Lstat(filepath.Join(c.Home, p)); err == nil {
+			found = append(found, p)
+		}
+	}
+	return agents.Move(c.Home, dir, found)
+}
+
+// Restore finds the session in dir the way it does at home, and moves it back.
+func (c Source) Restore(s session.Session, dir string) error {
+	copies, err := Source{Home: dir}.sessionCopies(s.ID)
+	if err != nil {
+		return err
+	}
+	var paths []string
+	for _, path := range copies { // one id can sit under two project folders (#37)
+		main, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+		paths = append(paths, main, strings.TrimSuffix(main, ".jsonl")) // its subagents, tool results, /rename title
+	}
+	paths = append(paths, filepath.Join("file-history", s.ID), filepath.Join("session-env", s.ID)) // rewind checkpoints, environment
+	var found []string
+	for _, p := range paths {
+		if _, err := os.Lstat(filepath.Join(dir, p)); err == nil {
+			found = append(found, p)
+		}
+	}
+	return agents.Move(dir, c.Home, found)
 }
 
 // Export reads the session's JSONL file itself: Claude has no structured
 // export of its own (/export saves the terminal view). The reader is in
 // export.go.
 func (c Source) Export(s session.Session, w *portable.Writer) error {
-	path, err := c.sessionFile(s.ID)
+	copies, err := c.sessionCopies(s.ID)
 	if err != nil {
 		return err
 	}
+	path := copies[0]
 	title, cwd, err := parseFile(path)
 	if err != nil {
 		return err

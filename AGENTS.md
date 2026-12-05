@@ -30,7 +30,7 @@ Stored in `docs/specs/`. Format: `docs/specs/NNNN-title.md`.
 
 ## Rules
 
-- Agents' files are only ever read, never changed. Open their SQLite files with `?mode=ro`.
+- Agents' files are only ever read, except in an agent's own `Trash` and `Restore`, which move one session into and out of burrow-G's trash (spec 0006). Never change a file several sessions share. Open agents' SQLite files with `?mode=ro`.
 - `gofmt` clean is enforced in CI; run `make check` before pushing.
 - Tests use the standard `testing` package only: real temp files (`t.TempDir()`), real SQLite, fixtures in `testdata/`, no mocking library.
 - Make side effects injectable for tests: pass funcs like `getenv`, `run`, `current` instead of calling `os`/`exec` directly (see `Terminal.Detect`, `homeDir`).

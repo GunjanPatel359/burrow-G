@@ -53,20 +53,21 @@ type fileMeta struct {
 	created, updated time.Time
 }
 
-// sessionFile finds projects/*/<id>.jsonl the way List found it. The id goes
-// into a glob, so anything that could leave that folder is refused.
-func (c Source) sessionFile(id string) (string, error) {
+// sessionCopies finds every projects/*/<id>.jsonl the way List found them:
+// one id can sit under two project folders (#37). The id goes into a glob,
+// so anything that could leave that folder is refused.
+func (c Source) sessionCopies(id string) ([]string, error) {
 	if id == "" || id == "." || id == ".." || strings.ContainsAny(id, `/\*?[`) {
-		return "", fmt.Errorf("invalid claude session id %q", id)
+		return nil, fmt.Errorf("invalid claude session id %q", id)
 	}
 	matches, err := filepath.Glob(filepath.Join(c.Home, "projects", "*", id+".jsonl"))
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if len(matches) == 0 {
-		return "", fmt.Errorf("claude session %q not found", id)
+		return nil, fmt.Errorf("claude session %q not found", id)
 	}
-	return matches[0], nil
+	return matches, nil
 }
 
 // scanLines calls each for every line of path.

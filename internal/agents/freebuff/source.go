@@ -69,24 +69,55 @@ func (Source) StartCommand(prompt string) []string {
 	return []string{"codebuff", prompt}
 }
 
-func (Source) Delete(s session.Session, trashDir string) error {
-	return errors.New("delete not supported for freebuff yet")
+// Trash moves the whole chat folder into dir, in the same layout.
+// log.jsonl inside it is moved, never opened.
+func (f Source) Trash(s session.Session, dir string) error {
+	path, _, err := f.chat(s)
+	if err != nil {
+		return err
+	}
+	rel, err := filepath.Rel(f.Home, path)
+	if err != nil {
+		return err
+	}
+	return agents.Move(f.Home, dir, []string{rel})
+}
+
+// Restore finds the session in dir the way it does at home, and moves it back.
+func (f Source) Restore(s session.Session, dir string) error {
+	path, _, err := Source{Home: dir}.chat(s)
+	if err != nil {
+		return err
+	}
+	rel, err := filepath.Rel(dir, path)
+	if err != nil {
+		return err
+	}
+	return agents.Move(dir, f.Home, []string{rel})
 }
 
 // Export reads the chat's files itself: Freebuff's /export asks the model
 // for a Markdown summary, not data. The reader is in export.go.
 func (f Source) Export(s session.Session, w *portable.Writer) error {
-	// List only shows a chat whose folder is named like its project folder,
-	// so that names where it is. The id is part of a path: refuse one that
-	// could leave chats/.
+	dir, found, err := f.chat(s)
+	if err != nil {
+		return err
+	}
+	return writeMessages(dir, found, w)
+}
+
+// chat finds s's chat folder. List only shows a chat whose folder is named
+// like its project folder, so that names where it is. The id is part of a
+// path: refuse one that could leave chats/.
+func (f Source) chat(s session.Session) (string, session.Session, error) {
 	project := filepath.Base(s.Dir)
 	if s.ID == "" || s.ID == "." || s.ID == ".." || strings.ContainsAny(s.ID, `/\`) || s.Dir == "" {
-		return fmt.Errorf("invalid freebuff chat id %q", s.ID)
+		return "", session.Session{}, fmt.Errorf("invalid freebuff chat id %q", s.ID)
 	}
 	dir := filepath.Join(f.Home, "projects", project, "chats", s.ID)
 	found, ok := readChat(dir, project)
 	if !ok {
-		return fmt.Errorf("freebuff chat %q not found", s.ID)
+		return "", session.Session{}, fmt.Errorf("freebuff chat %q not found", s.ID)
 	}
-	return writeMessages(dir, found, w)
+	return dir, found, nil
 }

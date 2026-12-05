@@ -245,8 +245,32 @@ func TestStartCommand(t *testing.T) {
 	}
 }
 
-func TestDelete_NotSupported(t *testing.T) {
-	if err := (Source{}).Delete(session.Session{ID: "a"}, t.TempDir()); err == nil {
-		t.Error("want an error: delete is not supported for freebuff yet")
+// Trash moves the chat folder, log.jsonl and all, and Restore brings it back.
+func TestTrashRestore(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	id := "2026-10-19T07-39-20.417Z"
+	writeChat(t, home, chat{project: "proj", id: id, runState: runState("/x/proj", "/x/proj"), messages: true})
+	src, s := Source{Home: home}, session.Session{ID: id, Dir: "/x/proj"}
+	chatDir := "projects/proj/chats/" + id
+
+	if err := src.Trash(s, dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, chatDir, "log.jsonl")); err != nil {
+		t.Errorf("chat not in the trash: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(home, chatDir)); err == nil {
+		t.Error("chat still at home")
+	}
+	if err := src.Restore(s, dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(home, chatDir, "chat-messages.json")); err != nil {
+		t.Errorf("chat not restored: %v", err)
+	}
+	for _, bad := range []session.Session{{ID: "nope", Dir: "/x/proj"}, {ID: "../..", Dir: "/x/proj"}} {
+		if err := src.Trash(bad, dir); err == nil {
+			t.Errorf("Trash(%q): want an error", bad.ID)
+		}
 	}
 }

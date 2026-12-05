@@ -3,7 +3,6 @@ package copilot
 
 import (
 	"database/sql"
-	"errors"
 	"os"
 	"time"
 
@@ -72,9 +71,9 @@ func (Source) StartCommand(prompt string) []string {
 	return []string{"copilot", "-i", prompt}
 }
 
-func (Source) Delete(s session.Session, trashDir string) error {
-	return errors.New("delete not supported for copilot yet")
-}
+// Trash and Restore: sessions are rows in the agent's database. Not done yet.
+func (Source) Trash(session.Session, string) error   { return agents.ErrUnsupported }
+func (Source) Restore(session.Session, string) error { return agents.ErrUnsupported }
 
 // Export reads the session's event log itself: Copilot has no export
 // command. The reader is in export.go.
