@@ -15,6 +15,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/command"
 	"github.com/GunjanPatel359/burrow-G/internal/command/commands"
 	"github.com/GunjanPatel359/burrow-G/internal/command/event"
@@ -40,7 +41,7 @@ const (
 
 type model struct {
 	store   *db.DB
-	sources []session.Source
+	sources []agents.Source
 	theme   theme.Theme
 	env     theme.Env // what the terminal can draw; every theme.Get uses it
 
@@ -52,7 +53,7 @@ type model struct {
 	picker   picker.Model
 
 	focus    pane
-	agent    session.Source
+	agent    agents.Source
 	launch   *Launch
 	terminal terminal.Terminal    // NewTabs false: enter resumes in place
 	paint    func(lipgloss.Color) // sets the terminal background; nil in tests
@@ -76,7 +77,7 @@ type model struct {
 
 // newModel builds the app. dark reports the terminal's background and picks
 // the first theme when none is saved.
-func newModel(store *db.DB, sources []session.Source, home string, term terminal.Terminal, env theme.Env, dark func() bool) model {
+func newModel(store *db.DB, sources []agents.Source, home string, term terminal.Terminal, env theme.Env, dark func() bool) model {
 	if term == nil {
 		term = terminal.Plain{}
 	}
@@ -135,7 +136,7 @@ type Launch struct {
 
 // Run shows the TUI and returns what to start in this terminal, or nil.
 // version is stamped into exports.
-func Run(store *db.DB, sources []session.Source, home string, term terminal.Terminal, version string) (*Launch, error) {
+func Run(store *db.DB, sources []agents.Source, home string, term terminal.Terminal, version string) (*Launch, error) {
 	env := theme.DetectEnv(lipgloss.DefaultRenderer().Output().EnvColorProfile(), os.Getenv)
 	lipgloss.SetColorProfile(env.Depth.Profile())
 	bg := newBackground()
@@ -228,7 +229,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case handedOffMsg:
 		switch {
-		case errors.Is(msg.err, session.ErrUnsupported):
+		case errors.Is(msg.err, agents.ErrUnsupported):
 			m.status.Error(fmt.Errorf("export isn't supported for %s yet", agentlist.DisplayName(msg.s.Agent)))
 		case msg.err != nil:
 			m.status.Error(msg.err)
@@ -250,7 +251,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case exportedMsg:
 		switch {
-		case errors.Is(msg.err, session.ErrUnsupported):
+		case errors.Is(msg.err, agents.ErrUnsupported):
 			m.status.Error(fmt.Errorf("export isn't supported for %s yet", agentlist.DisplayName(msg.agent)))
 		case msg.err != nil:
 			m.status.Error(msg.err)
@@ -502,7 +503,7 @@ func (m *model) move(c picker.ChoseMsg) tea.Cmd {
 	return tea.Batch(busy, prepareHandoff(m.agent, target, s, m.exports, m.handoffs, m.version, c.Here))
 }
 
-func findSourceIn(sources []session.Source, name string) (session.Source, error) {
+func findSourceIn(sources []agents.Source, name string) (agents.Source, error) {
 	for _, src := range sources {
 		if src.Name() == name {
 			return src, nil

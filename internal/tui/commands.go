@@ -11,6 +11,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/db"
 	"github.com/GunjanPatel359/burrow-G/internal/handoff"
 	"github.com/GunjanPatel359/burrow-G/internal/portable"
@@ -32,7 +33,7 @@ func openTab(term terminal.Terminal, s session.Session, argv []string, lookPath 
 }
 
 // refresh re-reads one agent's sessions into the database.
-func refresh(store *db.DB, src session.Source) tea.Cmd {
+func refresh(store *db.DB, src agents.Source) tea.Cmd {
 	return func() tea.Msg {
 		return refreshedMsg{agent: src.Name(), err: store.Refresh(src)}
 	}
@@ -47,7 +48,7 @@ func bookmark(store *db.DB, s session.Session, on bool) tea.Cmd {
 
 // export writes a session in the portable format to a new file in dir
 // (exportFile).
-func export(src session.Source, s session.Session, dir, version string) tea.Cmd {
+func export(src agents.Source, s session.Session, dir, version string) tea.Cmd {
 	return func() tea.Msg {
 		path, err := exportFile(dir, s)
 		if err == nil {
@@ -112,7 +113,7 @@ func fileTitle(title string) string {
 }
 
 // exportSession writes the export of s to path.
-func exportSession(src session.Source, s session.Session, path, version string) (portable.End, error) {
+func exportSession(src agents.Source, s session.Session, path, version string) (portable.End, error) {
 	var end portable.End
 	err := writePrivate(path, func(f io.Writer) error {
 		w := portable.NewWriter(f, version)
@@ -156,7 +157,7 @@ func writePrivate(path string, write func(io.Writer) error) error {
 
 // findAgents looks up which agents can be started: the first word of each
 // one's StartCommand on PATH.
-func findAgents(sources []session.Source, lookPath func(string) (string, error)) tea.Cmd {
+func findAgents(sources []agents.Source, lookPath func(string) (string, error)) tea.Cmd {
 	return func() tea.Msg {
 		var names []string
 		for _, src := range sources {
@@ -171,7 +172,7 @@ func findAgents(sources []session.Source, lookPath func(string) (string, error))
 // prepareHandoff prepares continuing s in target: the folder is checked
 // first, so nothing is written for a session that can't be continued; then
 // the export and the handoff file (spec 0004, section 2).
-func prepareHandoff(src, target session.Source, s session.Session, exports, handoffs, version string, here bool) tea.Cmd {
+func prepareHandoff(src, target agents.Source, s session.Session, exports, handoffs, version string, here bool) tea.Cmd {
 	return func() tea.Msg {
 		fail := func(err error) tea.Msg { return handedOffMsg{s: s, target: target.Name(), err: err} }
 		if err := session.CheckDir(s); err != nil {

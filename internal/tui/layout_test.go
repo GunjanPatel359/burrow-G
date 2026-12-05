@@ -9,6 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/db"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 	"github.com/GunjanPatel359/burrow-G/internal/tui/theme"
@@ -31,7 +32,7 @@ func TestView_WideTitlesStayInWindow(t *testing.T) {
 		{Agent: "claude", ID: "c", Title: "👨‍👩‍👧 family", Dir: "/tmp", LastUsed: now.Add(-2 * time.Minute)},
 		{Agent: "claude", ID: "d", Title: "नमस्ते दुनिया", Dir: "/tmp", LastUsed: now.Add(-3 * time.Minute)},
 	}}
-	m := newModel(store, []session.Source{src}, "/home/u", nil, theme.Env{}, alwaysDark)
+	m := newModel(store, []agents.Source{src}, "/home/u", nil, theme.Env{}, alwaysDark)
 	m = deliver(m, refresh(store, src))
 
 	check := func(name string, m model) {

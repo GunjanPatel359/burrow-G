@@ -9,10 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 )
 
-var _ session.Source = Source{}
+var _ agents.Source = Source{}
 
 // columns are the ones List reads; real OpenCode tables have many more.
 const columns = `(id TEXT, title TEXT, directory TEXT, parent_id TEXT, time_updated INTEGER)`
@@ -108,7 +109,7 @@ func TestList_NoSessionTable(t *testing.T) {
 	path := newDB(t, `CREATE TABLE project (id TEXT)`)
 
 	_, err := Source{DBPath: path}.List()
-	if err == nil || errors.Is(err, session.ErrMissing) {
+	if err == nil || errors.Is(err, agents.ErrMissing) {
 		t.Fatalf("err = %v, want an unsupported-database error", err)
 	}
 	if !strings.Contains(err.Error(), "unsupported database schema") {
@@ -119,8 +120,8 @@ func TestList_NoSessionTable(t *testing.T) {
 func TestList_MissingDB(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nope.db")
 
-	if _, err := (Source{DBPath: path}).List(); !errors.Is(err, session.ErrMissing) {
-		t.Errorf("err = %v, want session.ErrMissing", err)
+	if _, err := (Source{DBPath: path}).List(); !errors.Is(err, agents.ErrMissing) {
+		t.Errorf("err = %v, want agents.ErrMissing", err)
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Error("List must not create the DB file")
@@ -129,7 +130,7 @@ func TestList_MissingDB(t *testing.T) {
 
 func TestExportUnsupported(t *testing.T) {
 	err := Source{}.Export(session.Session{ID: "x"}, nil)
-	if !errors.Is(err, session.ErrUnsupported) {
-		t.Errorf("Export() = %v, want session.ErrUnsupported", err)
+	if !errors.Is(err, agents.ErrUnsupported) {
+		t.Errorf("Export() = %v, want agents.ErrUnsupported", err)
 	}
 }

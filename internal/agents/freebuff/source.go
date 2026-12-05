@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/portable"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 )
@@ -25,7 +26,7 @@ func (f Source) List() ([]session.Session, error) {
 	projects := filepath.Join(f.Home, "projects")
 	entries, err := os.ReadDir(projects)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, session.ErrMissing
+		return nil, agents.ErrMissing
 	}
 	if err != nil {
 		return nil, err

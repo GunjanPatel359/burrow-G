@@ -46,7 +46,7 @@ Stored in `docs/specs/`. Format: `docs/specs/NNNN-title.md`.
 Where a skill disagrees with `## Rules` above, the rules win.
 
 - [golang-code-style](.agents/skills/golang-code-style/): `samber/cc-skills-golang`, Go style: line breaks, declarations, control flow, when comments help
-- [golang-error-handling](.agents/skills/golang-error-handling/): `samber/cc-skills-golang`, wrapping with `%w`, `errors.Is/As`, sentinel errors (like `session.ErrMissing`)
+- [golang-error-handling](.agents/skills/golang-error-handling/): `samber/cc-skills-golang`, wrapping with `%w`, `errors.Is/As`, sentinel errors (like `agents.ErrMissing`)
 - [golang-testing](.agents/skills/golang-testing/): `samber/cc-skills-golang`, table driven and parallel tests, fixtures, fuzzing. Ignore its testify and mock advice; this repo uses standard `testing` only
 - [golang-database](.agents/skills/golang-database/): `samber/cc-skills-golang`, `database/sql`: parameterized queries, NULLable columns, transactions. Ignore its sqlx/pgx advice; this repo uses plain `database/sql` on `modernc.org/sqlite`
 

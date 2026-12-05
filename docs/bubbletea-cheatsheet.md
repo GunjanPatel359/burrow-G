@@ -295,7 +295,7 @@ Three rules keep it manageable as it grows:
 ```go
 type model struct {
 	store   *db.DB            // our database
-	sources []session.Source  // one per agent (claude, qoder, …)
+	sources []agents.Source   // one per agent (claude, qoder, …)
 	theme   theme.Theme
 
 	agents   agentlist.Model   // left pane
@@ -304,7 +304,7 @@ type model struct {
 	status   statusbar.Model   // bottom line
 
 	focus    pane              // agentPane or sessionPane
-	agent    session.Source    // which agent the right pane shows
+	agent    agents.Source     // which agent the right pane shows
 	chosen   *session.Session  // set when you resume here (o)
 	terminal terminal.Terminal // NewTabs false: enter resumes in place
 

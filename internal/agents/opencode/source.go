@@ -9,6 +9,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/portable"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 )
@@ -25,7 +26,7 @@ func (Source) Name() string { return "opencode" }
 
 func (o Source) List() ([]session.Session, error) {
 	if _, err := os.Stat(o.DBPath); os.IsNotExist(err) {
-		return nil, session.ErrMissing
+		return nil, agents.ErrMissing
 	} else if err != nil {
 		return nil, err
 	}
@@ -86,7 +87,7 @@ func (Source) Delete(s session.Session, trashDir string) error {
 // Export uses OpenCode's own structured export (export.go).
 func (o Source) Export(s session.Session, w *portable.Writer) error {
 	if o.Run == nil {
-		return session.ErrUnsupported
+		return agents.ErrUnsupported
 	}
 	return export(o.Run, s.ID, w)
 }

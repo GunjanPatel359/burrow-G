@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 )
 
@@ -125,9 +126,9 @@ func (d *DB) Remove(s session.Session) error {
 
 // Refresh reloads one agent's sessions from its files into the database. If
 // the files aren't there, the list is kept as it is.
-func (d *DB) Refresh(src session.Source) error {
+func (d *DB) Refresh(src agents.Source) error {
 	list, err := src.List()
-	if errors.Is(err, session.ErrMissing) {
+	if errors.Is(err, agents.ErrMissing) {
 		return nil
 	}
 	if err != nil {

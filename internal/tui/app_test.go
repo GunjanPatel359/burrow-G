@@ -13,6 +13,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/command/event"
 	"github.com/GunjanPatel359/burrow-G/internal/db"
 	"github.com/GunjanPatel359/burrow-G/internal/portable"
@@ -39,7 +40,7 @@ func (f fakeSource) StartCommand(prompt string) []string  { return []string{f.na
 func (f fakeSource) Delete(session.Session, string) error { return nil }
 func (f fakeSource) Export(s session.Session, w *portable.Writer) error {
 	if f.export == nil {
-		return session.ErrUnsupported
+		return agents.ErrUnsupported
 	}
 	return f.export(s, w)
 }
@@ -63,7 +64,7 @@ func testModelWith(t *testing.T, term terminal.Terminal, dir string) (model, *db
 	qoder := fakeSource{name: "qoder", list: []session.Session{
 		{Agent: "qoder", ID: "qqq", Title: "Qoder work", Dir: "/tmp", LastUsed: time.Now()},
 	}}
-	m := newModel(store, []session.Source{claude, qoder}, "/home/u", term, theme.Env{}, alwaysDark)
+	m := newModel(store, []agents.Source{claude, qoder}, "/home/u", term, theme.Env{}, alwaysDark)
 	m.lookPath = func(name string) (string, error) { return "/bin/" + name, nil } // every agent installed
 	return m, store
 }
@@ -336,7 +337,7 @@ func twoSessions(t *testing.T) (model, *db.DB) {
 		{Agent: "claude", ID: "new", Title: "Newer", Dir: "/tmp", LastUsed: time.Now()},
 		{Agent: "claude", ID: "old", Title: "Older", Dir: "/tmp", LastUsed: time.Now().Add(-time.Hour)},
 	}}
-	m := newModel(store, []session.Source{claude}, "/home/u", nil, theme.Env{}, alwaysDark)
+	m := newModel(store, []agents.Source{claude}, "/home/u", nil, theme.Env{}, alwaysDark)
 	m = deliver(m, m.Init())
 	m, _ = press(m, enter)
 	return m, store
@@ -714,7 +715,7 @@ func TestColor16NeverPaints(t *testing.T) {
 // arrows drawn from the glyph set.
 func TestHintsComeFromBindings(t *testing.T) {
 	_, store := testModel(t)
-	sources := []session.Source{fakeSource{name: "claude"}}
+	sources := []agents.Source{fakeSource{name: "claude"}}
 	m := newModel(store, sources, "/home/u", nil, theme.Env{ASCII: true}, alwaysDark)
 
 	if v := m.status.View(); !strings.Contains(v, "^/v agent") || !strings.Contains(v, "enter/> sessions") {
@@ -793,7 +794,7 @@ func TestTooSmallWindow(t *testing.T) {
 
 func TestEmptyStates(t *testing.T) {
 	_, store := testModel(t)
-	m := newModel(store, []session.Source{fakeSource{name: "codex"}}, "/home/u", nil, theme.Env{}, alwaysDark)
+	m := newModel(store, []agents.Source{fakeSource{name: "codex"}}, "/home/u", nil, theme.Env{}, alwaysDark)
 	m = deliver(m, m.Init())
 	if v := m.View(); !strings.Contains(v, "no sessions yet") || !strings.Contains(v, "start one in Codex and press r") {
 		t.Errorf("an agent with no sessions should say how to get one:\n%s", v)

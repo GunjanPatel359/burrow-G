@@ -9,6 +9,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/portable"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 )
@@ -22,7 +23,7 @@ func (Source) Name() string { return "copilot" }
 
 func (c Source) List() ([]session.Session, error) {
 	if _, err := os.Stat(c.DBPath); os.IsNotExist(err) {
-		return nil, session.ErrMissing
+		return nil, agents.ErrMissing
 	} else if err != nil {
 		return nil, err
 	}

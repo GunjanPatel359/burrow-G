@@ -6,6 +6,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/db"
 	"github.com/GunjanPatel359/burrow-G/internal/helpers"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
@@ -39,7 +40,7 @@ Data: ~/.local/share/burrow-g (agents' own files are only read, never changed)
 func printUsage(w io.Writer) { fmt.Fprint(w, usage) }
 
 // refreshAll refreshes every agent into the database, then returns all rows.
-func refreshAll(store *db.DB, sources []session.Source, warn io.Writer) []session.Session {
+func refreshAll(store *db.DB, sources []agents.Source, warn io.Writer) []session.Session {
 	var all []session.Session
 	for _, src := range sources {
 		if err := store.Refresh(src); err != nil {
@@ -56,7 +57,7 @@ func refreshAll(store *db.DB, sources []session.Source, warn io.Writer) []sessio
 }
 
 // pickSession finds exactly one session by id prefix, plus its agent's source.
-func pickSession(store *db.DB, sources []session.Source, prefix string) (session.Session, session.Source, error) {
+func pickSession(store *db.DB, sources []agents.Source, prefix string) (session.Session, agents.Source, error) {
 	matches, err := store.Find(prefix)
 	if err != nil {
 		return session.Session{}, nil, err
@@ -72,7 +73,7 @@ func pickSession(store *db.DB, sources []session.Source, prefix string) (session
 	return matches[0], src, err
 }
 
-func findSource(sources []session.Source, agent string) (session.Source, error) {
+func findSource(sources []agents.Source, agent string) (agents.Source, error) {
 	for _, src := range sources {
 		if src.Name() == agent {
 			return src, nil

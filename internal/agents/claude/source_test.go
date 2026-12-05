@@ -7,10 +7,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 )
 
-var _ session.Source = Source{}
+var _ agents.Source = Source{}
 
 func TestList(t *testing.T) {
 	home := t.TempDir()
@@ -55,7 +56,7 @@ func copyFile(t *testing.T, from, to string) {
 }
 
 func TestList_MissingFolder(t *testing.T) {
-	if _, err := (Source{Home: filepath.Join(t.TempDir(), "nope")}).List(); !errors.Is(err, session.ErrMissing) {
-		t.Errorf("err = %v, want session.ErrMissing", err)
+	if _, err := (Source{Home: filepath.Join(t.TempDir(), "nope")}).List(); !errors.Is(err, agents.ErrMissing) {
+		t.Errorf("err = %v, want agents.ErrMissing", err)
 	}
 }
