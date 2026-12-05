@@ -45,8 +45,10 @@ func (o Source) List() ([]session.Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	// table is one of the two names above, never user input.
-	rows, err := db.Query(`SELECT id, title, directory, time_updated FROM ` + table + ` WHERE parent_id IS NULL`)
+	// table is one of the two names above, never user input. A row with no
+	// folder can't be resumed, so it is skipped, not the whole list; other
+	// NULLs read as empty.
+	rows, err := db.Query(`SELECT id, COALESCE(title, ''), directory, COALESCE(time_updated, 0) FROM ` + table + ` WHERE parent_id IS NULL AND directory != ''`)
 	if err != nil {
 		return nil, err
 	}
@@ -55,22 +57,15 @@ func (o Source) List() ([]session.Session, error) {
 	var list []session.Session
 	for rows.Next() {
 		var s session.Session
-		var title, dir sql.NullString
-		var updated sql.NullInt64
-		if err := rows.Scan(&s.ID, &title, &dir, &updated); err != nil {
+		var updated int64
+		if err := rows.Scan(&s.ID, &s.Title, &s.Dir, &updated); err != nil {
 			return nil, err
 		}
-		// A row with no folder can't be resumed; skip it, not the whole list.
-		if dir.String == "" {
-			continue
-		}
-		s.Dir = dir.String
-		s.Title = title.String
 		if s.Title == "" {
 			s.Title = "(untitled)"
 		}
 		s.Agent = "opencode"
-		s.LastUsed = time.UnixMilli(updated.Int64)
+		s.LastUsed = time.UnixMilli(updated)
 		list = append(list, s)
 	}
 	return list, rows.Err()
