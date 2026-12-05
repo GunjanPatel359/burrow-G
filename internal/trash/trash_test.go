@@ -109,6 +109,9 @@ func TestDeleteRestore_RoundTrip(t *testing.T) {
 	if len(trashed(t, f.store)) != 0 || exists(filepath.Join(f.dir, "claude-abc")) {
 		t.Error("trash row or folder left after Restore")
 	}
+	if listed(t, f.store) != 1 {
+		t.Error("session not listed again after Restore")
+	}
 }
 
 // An agent that can't trash changes nothing, and its error comes out as is.

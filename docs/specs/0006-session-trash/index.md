@@ -73,7 +73,7 @@ Files: `~/.local/share/burrow-g/trash/<agent>-<id>/`, which the agent fills in i
 ### 4. Restore (`u` in the trash)
 
 1. `src.Restore(s, trash/<agent>-<id>)`. It refuses if the session exists at home again ("<path> already exists"); nothing moves.
-2. Delete the trash row, and refresh that agent, so the session is back in its list.
+2. Delete the trash row and put the session back in the `sessions` list from it (title, folder, last used), in one transaction, so it is back in its agent's list with no refresh; refreshes stay at startup and `r`.
 3. Remove the trash folder only if nothing but empty folders is left in it. Otherwise keep it and say "restored, but <file> was left in the trash": a file the agent didn't take back (say a folder added to `Trash` but not to `Restore`) is never deleted, now or at expiry, since the row is gone.
 
 ### 5. Expiry

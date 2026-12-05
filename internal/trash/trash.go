@@ -46,7 +46,7 @@ func Delete(store *db.DB, dir string, src agents.Source, s session.Session, now 
 	return nil
 }
 
-// Restore moves t back into its agent and forgets the record. The emptied
+// Restore moves t back into its agent and lists it again. The emptied
 // folder is removed; anything still in it stays, named in the error, so a
 // file the agent didn't take back is never lost.
 func Restore(store *db.DB, dir string, src agents.Source, t db.Trashed) error {

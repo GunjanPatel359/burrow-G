@@ -299,20 +299,15 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case restoredMsg:
-		m.loadAgents()
+		m.loadAgents() // Untrash listed it again: no refresh needed
 		if m.inTrash {
 			m.loadTrash()
 		}
-		// Even after an error something may have moved back: list it again.
-		var again tea.Cmd
-		if src, err := findSourceIn(m.sources, msg.t.Agent); err == nil {
-			again = refresh(m.store, src)
-		}
 		if msg.err != nil {
 			m.status.Error(msg.err)
-			return m, again
+			return m, nil
 		}
-		return m, tea.Batch(m.status.OK(fmt.Sprintf("restored %q", msg.t.Title)), again)
+		return m, m.status.OK(fmt.Sprintf("restored %q", msg.t.Title))
 
 	case agentlist.SelectedMsg:
 		return m, m.selectAgent(msg.Name)
