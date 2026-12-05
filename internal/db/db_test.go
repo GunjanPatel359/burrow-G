@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/db/patches"
 	"github.com/GunjanPatel359/burrow-G/internal/portable"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
@@ -209,7 +210,7 @@ func (fakeSource) ResumeCommand(session.Session) []string { return nil }
 func (fakeSource) StartCommand(string) []string           { return nil }
 func (fakeSource) Delete(session.Session, string) error   { return nil }
 func (fakeSource) Export(session.Session, *portable.Writer) error {
-	return session.ErrUnsupported
+	return agents.ErrUnsupported
 }
 
 func TestRefresh(t *testing.T) {
@@ -227,7 +228,7 @@ func TestRefresh_MissingFolderKeepsRows(t *testing.T) {
 	d.Save("claude", []session.Session{older, newer})
 	d.SetBookmark(older, true)
 
-	if err := d.Refresh(fakeSource{err: session.ErrMissing}); err != nil {
+	if err := d.Refresh(fakeSource{err: agents.ErrMissing}); err != nil {
 		t.Errorf("a missing folder is not an error: %v", err)
 	}
 	if list, _ := d.List("claude"); len(list) != 2 || !list[0].Bookmarked {

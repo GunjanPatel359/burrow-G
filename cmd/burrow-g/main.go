@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/agents/claude"
 	"github.com/GunjanPatel359/burrow-G/internal/agents/codex"
 	"github.com/GunjanPatel359/burrow-G/internal/agents/copilot"
@@ -68,7 +69,7 @@ func main() {
 		os.Setenv("HOME", home) // agents we resume must use root's folders too
 	}
 
-	sources := []session.Source{
+	sources := []agents.Source{
 		claude.Source{Home: filepath.Join(home, ".claude")},
 		qoder.Source{Home: filepath.Join(home, ".qoder")},
 		opencode.Source{DBPath: filepath.Join(home, ".local", "share", "opencode", "opencode.db"), Run: opencode.Exec},

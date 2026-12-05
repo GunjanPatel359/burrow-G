@@ -11,6 +11,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/db"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 	"github.com/GunjanPatel359/burrow-G/internal/terminal"
@@ -30,7 +31,7 @@ func handoffModel(t *testing.T, term terminal.Terminal, src fakeSource, found ..
 	t.Cleanup(func() { store.Close() })
 	dir := t.TempDir()
 	src.list = []session.Session{{Agent: src.name, ID: "aaa", Title: "From files", Dir: dir, LastUsed: time.Now()}}
-	sources := []session.Source{src, fakeSource{name: "qoder"}, fakeSource{name: "codex"}}
+	sources := []agents.Source{src, fakeSource{name: "qoder"}, fakeSource{name: "codex"}}
 	m := newModel(store, sources, "/home/u", term, theme.Env{}, alwaysDark)
 	data := t.TempDir()
 	m.saves = filepath.Join(data, "saved")

@@ -9,10 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 )
 
-var _ session.Source = Source{}
+var _ agents.Source = Source{}
 
 func TestList(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "session-store.db")
@@ -65,8 +66,8 @@ func TestList(t *testing.T) {
 func TestList_MissingDB(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nope.db")
 
-	if _, err := (Source{DBPath: path}).List(); !errors.Is(err, session.ErrMissing) {
-		t.Errorf("err = %v, want session.ErrMissing", err)
+	if _, err := (Source{DBPath: path}).List(); !errors.Is(err, agents.ErrMissing) {
+		t.Errorf("err = %v, want agents.ErrMissing", err)
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Error("List must not create the DB file")

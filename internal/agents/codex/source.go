@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/helpers"
 	"github.com/GunjanPatel359/burrow-G/internal/portable"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
@@ -27,7 +28,7 @@ func (Source) Name() string { return "codex" }
 func (c Source) List() ([]session.Session, error) {
 	dir := filepath.Join(c.Home, "sessions")
 	if _, err := os.Stat(dir); os.IsNotExist(err) {
-		return nil, session.ErrMissing
+		return nil, agents.ErrMissing
 	}
 
 	names := threadNames(filepath.Join(c.Home, "session_index.jsonl"))
