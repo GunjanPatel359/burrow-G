@@ -119,3 +119,28 @@ func mustExist(t *testing.T, path string, want bool) {
 		t.Errorf("%s: exists = %v, want %v", path, err == nil, want)
 	}
 }
+
+// The same id under two project folders (#37): Trash moves both, so the
+// session doesn't come back on the next refresh, and Restore brings both.
+func TestTrashRestore_TwoCopies(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	copies := []string{"projects/p1/abc.jsonl", "projects/p2/abc.jsonl", "projects/p2/abc/subagents/x.jsonl"}
+	for _, p := range copies {
+		touch(t, filepath.Join(home, p))
+	}
+	src, s := Source{Home: home}, session.Session{ID: "abc"}
+
+	if err := src.Trash(s, dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range copies {
+		mustExist(t, filepath.Join(home, p), false)
+		mustExist(t, filepath.Join(dir, p), true)
+	}
+	if err := src.Restore(s, dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range copies {
+		mustExist(t, filepath.Join(home, p), true)
+	}
+}

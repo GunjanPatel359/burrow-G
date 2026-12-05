@@ -39,12 +39,12 @@ Trash(s session.Session, dir string) error
 Restore(s session.Session, dir string) error
 ```
 
-`dir` is the session's own trash folder, picked by `internal/trash`. File based agents keep their layout in it, so `Restore` finds the session in `dir` with the same lookup it uses at home (`Source{Home: dir}`), and no list of paths is stored. Each agent's `Trash` and `Restore` work out the session's paths themselves; the shared `agents.Move(from, to, paths)` renames them, refuses to overwrite, and undoes a half done move. Agents may use it or not.
+`dir` is the session's own trash folder, picked by `internal/trash`. File based agents keep their layout in it, so `Restore` finds the session in `dir` with the same lookup it uses at home (`Source{Home: dir}`), and no list of paths is stored. Each agent's `Trash` and `Restore` work out the session's paths themselves; the shared `agents.Move(from, to, paths)` renames them, refuses to overwrite, and undoes a half done move, naming any path it couldn't put back. Agents may use it or not.
 
 | Agent | Moved (only those that exist, the first one must) | Left alone (shared) |
 |---|---|---|
-| Claude | `projects/<p>/<id>.jsonl`, `projects/<p>/<id>/` (subagents, tool results, `/rename` title), `file-history/<id>/` (rewind checkpoints), `session-env/<id>/` | `history.jsonl`, `sessions/<pid>.json` |
-| Qoder | `projects/<p>/<id>.jsonl`, `projects/<p>/<id>/`, `file-history/<id>/`, `session-env/<id>/`, `tasks/<id>/` | everything else |
+| Claude | every `projects/<p>/<id>.jsonl` (one id can sit under two project folders, #37) and its `projects/<p>/<id>/` (subagents, tool results, `/rename` title), `file-history/<id>/` (rewind checkpoints), `session-env/<id>/` | `history.jsonl`, `sessions/<pid>.json` |
+| Qoder | every `projects/<p>/<id>.jsonl` and its `projects/<p>/<id>/`, `file-history/<id>/`, `session-env/<id>/`, `tasks/<id>/` | everything else |
 | Codex | `sessions/YYYY/MM/DD/rollout-…-<id>.jsonl` | `session_index.jsonl` (thread names; the name comes back on restore), its SQLite files |
 | Freebuff | `projects/<p>/chats/<id>/` (whole folder, `log.jsonl` included: moved, never opened) | `message-history.json`, `recent-projects.json`, credentials |
 | OpenCode, Copilot | `ErrUnsupported` for now. Later each can write its own: save its rows into `dir`, then delete them | |

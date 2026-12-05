@@ -43,7 +43,8 @@ type Source interface {
 
 // Move renames each path under from to the same path under to, making
 // parent folders. It overwrites nothing: if a target exists, nothing moves.
-// If a rename fails, the paths already moved go back. A rename across disks
+// If a rename fails, the paths already moved go back, and any that can't are
+// named in the error. A rename across disks
 // fails rather than copying.
 func Move(from, to string, paths []string) error {
 	for _, p := range paths {
@@ -58,7 +59,7 @@ func Move(from, to string, paths []string) error {
 	for i, p := range paths {
 		if err := rename(filepath.Join(from, p), filepath.Join(to, p)); err != nil {
 			for _, q := range slices.Backward(paths[:i]) {
-				_ = os.Rename(filepath.Join(to, q), filepath.Join(from, q))
+				err = errors.Join(err, os.Rename(filepath.Join(to, q), filepath.Join(from, q)))
 			}
 			return err
 		}
