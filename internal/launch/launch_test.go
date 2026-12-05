@@ -20,6 +20,12 @@ func TestDetect(t *testing.T) {
 	if term := Detect(env(inGoLand)); term != nil {
 		t.Errorf("inside GoLand's terminal: got %v, want nil (tabs would open in GNOME, not GoLand)", term)
 	}
+	for _, k := range []string{"TMUX", "STY", "SSH_CONNECTION"} {
+		vars := map[string]string{"GNOME_TERMINAL_SCREEN": "/org/gnome/x", k: "x"}
+		if term := Detect(env(vars)); term != nil {
+			t.Errorf("inside %s: got %v, want nil (resume in place)", k, term)
+		}
+	}
 }
 
 func TestGnomeArgs(t *testing.T) {

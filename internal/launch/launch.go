@@ -18,6 +18,10 @@ func Detect(getenv func(string) string) Terminal {
 	if getenv("TERMINAL_EMULATOR") != "" { // IDE terminals (GoLand: JetBrains-JediTerm)
 		return nil
 	}
+	// Multiplexers and ssh inherit GNOME's vars; a new tab would open elsewhere.
+	if getenv("TMUX") != "" || getenv("STY") != "" || getenv("SSH_CONNECTION") != "" {
+		return nil
+	}
 	if getenv("GNOME_TERMINAL_SCREEN") != "" || getenv("GNOME_TERMINAL_SERVICE") != "" {
 		return gnome{run: start}
 	}
