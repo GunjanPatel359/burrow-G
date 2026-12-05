@@ -834,3 +834,48 @@ func TestThemeWithoutColorsSaysWhy(t *testing.T) {
 		}
 	}
 }
+
+// refreshed lists the agents cmd re-reads.
+func refreshed(cmd tea.Cmd) []string {
+	var names []string
+	for _, msg := range run(cmd) {
+		if r, ok := msg.(refreshedMsg); ok {
+			names = append(names, r.agent)
+		}
+	}
+	slices.Sort(names)
+	return names
+}
+
+// Startup and r refresh every agent, so every count is current; moving
+// between agents only reads the saved index (#28).
+func TestRefreshOnlyAtStartAndR(t *testing.T) {
+	m, store := testModel(t)
+	if got := refreshed(m.Init()); !slices.Equal(got, []string{"claude", "qoder"}) {
+		t.Errorf("startup refreshed %v, want every agent", got)
+	}
+	m = deliver(m, m.Init())
+	if counts, _ := store.Counts(); counts["qoder"] != 1 {
+		t.Errorf("qoder count = %d before visiting it, want 1", counts["qoder"])
+	}
+
+	m, cmd := press(m, down)
+	for _, msg := range run(cmd) {
+		if _, ok := msg.(agentlist.SelectedMsg); !ok {
+			continue
+		}
+		next, more := m.Update(msg)
+		m = next.(model)
+		if got := refreshed(more); len(got) != 0 {
+			t.Errorf("moving to an agent refreshed %v, want none", got)
+		}
+	}
+	if m.agent.Name() != "qoder" {
+		t.Fatalf("agent = %s, want qoder", m.agent.Name())
+	}
+
+	_, cmd = press(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	if got := refreshed(cmd); !slices.Equal(got, []string{"claude", "qoder"}) {
+		t.Errorf("r refreshed %v, want every agent", got)
+	}
+}
