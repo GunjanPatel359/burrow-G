@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"text/tabwriter"
@@ -22,6 +23,7 @@ const usage = `burrow-G — find and resume your AI coding agent sessions.
 Usage:
   burrow-g                 open the terminal UI
   burrow-g list            print every session (refreshes all agents)
+  burrow-g list --json     the same, one JSON object per line, for scripts
   burrow-g resume <id>     resume a session by id or id prefix
   burrow-g setup-sudo      let 'sudo burrow-g' work (once, asks for your password)
   burrow-g version         print the version
@@ -98,6 +100,27 @@ func printList(w io.Writer, list []session.Session, home string, now time.Time) 
 		)
 	}
 	tw.Flush()
+}
+
+// printJSON writes one JSON object per session, one per line, for scripts
+// (jq, fzf): full id and folder, unlike printList.
+func printJSON(w io.Writer, list []session.Session) error {
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false) // keep <, > and & in titles as typed
+	for _, s := range list {
+		err := enc.Encode(struct {
+			Agent      string    `json:"agent"`
+			ID         string    `json:"id"`
+			Title      string    `json:"title"`
+			Dir        string    `json:"dir"`
+			LastUsed   time.Time `json:"last_used"`
+			Bookmarked bool      `json:"bookmarked"`
+		}{s.Agent, s.ID, s.Title, s.Dir, s.LastUsed, s.Bookmarked})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func shortID(id string) string {

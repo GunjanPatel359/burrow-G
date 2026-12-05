@@ -100,10 +100,18 @@ not supported yet (resuming relies on Unix `exec`).
 ```
 burrow-g                 open the terminal UI
 burrow-g list            print every session (refreshes all agents)
+burrow-g list --json     the same, one JSON object per line, for scripts
 burrow-g resume <id>     resume a session by id or id prefix
 burrow-g setup-sudo      let 'sudo burrow-g' work (once)
 burrow-g version         print the version
 burrow-g help            show help
+```
+
+`list --json` prints one session per line with its full id and folder, for scripts. For example,
+pick a session with `fzf` and resume it:
+
+```sh
+burrow-g resume "$(burrow-g list --json | jq -r '"\(.id)\t\(.agent)\t\(.title)"' | fzf | cut -f1)"
 ```
 
 ### Keys
