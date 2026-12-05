@@ -69,13 +69,17 @@ func (Source) StartCommand(prompt string) []string {
 	return []string{"codebuff", prompt}
 }
 
-// Files is the whole chat folder. log.jsonl inside it is moved, never opened.
-func (f Source) Files(s session.Session) (string, []string, error) {
+// SessionFiles is the whole chat folder. log.jsonl inside it is moved, never opened.
+func (f Source) SessionFiles(s session.Session) (string, []string, error) {
 	dir, _, err := f.chat(s)
 	if err != nil {
 		return "", nil, err
 	}
-	return agents.Own(f.Home, dir)
+	rel, err := filepath.Rel(f.Home, dir)
+	if err != nil {
+		return "", nil, err
+	}
+	return f.Home, []string{rel}, nil
 }
 
 // Export reads the chat's files itself: Freebuff's /export asks the model

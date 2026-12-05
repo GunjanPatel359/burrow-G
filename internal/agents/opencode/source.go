@@ -80,9 +80,9 @@ func (Source) StartCommand(prompt string) []string {
 	return []string{"opencode", "--prompt", prompt}
 }
 
-// Files: sessions are rows in the agent's database, which burrow-G never
+// SessionFiles: sessions are rows in the agent's database, which burrow-G never
 // writes.
-func (Source) Files(session.Session) (string, []string, error) {
+func (Source) SessionFiles(session.Session) (string, []string, error) {
 	return "", nil, agents.ErrUnsupported
 }
 

@@ -55,16 +55,27 @@ func (Source) StartCommand(prompt string) []string {
 	return []string{"claude", prompt}
 }
 
-func (c Source) Files(s session.Session) (string, []string, error) {
+// SessionFiles is the session's .jsonl and those of its own folders that exist.
+func (c Source) SessionFiles(s session.Session) (string, []string, error) {
 	path, err := c.sessionFile(s.ID)
 	if err != nil {
 		return "", nil, err
 	}
-	return agents.Own(c.Home, path,
-		strings.TrimSuffix(path, ".jsonl"),          // subagents, tool results, /rename title
-		filepath.Join(c.Home, "file-history", s.ID), // rewind checkpoints
-		filepath.Join(c.Home, "session-env", s.ID),
-	)
+	main, err := filepath.Rel(c.Home, path)
+	if err != nil {
+		return "", nil, err
+	}
+	paths := []string{main}
+	for _, p := range []string{
+		strings.TrimSuffix(main, ".jsonl"),  // subagents, tool results, /rename title
+		filepath.Join("file-history", s.ID), // rewind checkpoints
+		filepath.Join("session-env", s.ID),
+	} {
+		if _, err := os.Lstat(filepath.Join(c.Home, p)); err == nil {
+			paths = append(paths, p)
+		}
+	}
+	return c.Home, paths, nil
 }
 
 // Export reads the session's JSONL file itself: Claude has no structured

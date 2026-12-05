@@ -71,14 +71,18 @@ func (Source) StartCommand(prompt string) []string {
 	return []string{"codex", prompt}
 }
 
-// Files is the rollout only: session_index.jsonl holds every thread's name,
+// SessionFiles is the rollout only: session_index.jsonl holds every thread's name,
 // so it stays, and the name is back on restore.
-func (c Source) Files(s session.Session) (string, []string, error) {
+func (c Source) SessionFiles(s session.Session) (string, []string, error) {
 	path, err := c.rolloutFile(s.ID)
 	if err != nil {
 		return "", nil, err
 	}
-	return agents.Own(c.Home, path)
+	rel, err := filepath.Rel(c.Home, path)
+	if err != nil {
+		return "", nil, err
+	}
+	return c.Home, []string{rel}, nil
 }
 
 type rollout struct {

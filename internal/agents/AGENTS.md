@@ -8,7 +8,7 @@ Each folder here reads one agent CLI's sessions and turns them into the shared `
 
 | File | Owns |
 |---|---|
-| `agents.go` | `Source` interface, `ErrMissing`, `ErrUnsupported`, `Own` (builds what `Files` returns) |
+| `agents.go` | `Source` interface, `ErrMissing`, `ErrUnsupported` |
 | `internal/session/session.go` | `Session`, `Sort` (shared data, not agent code) |
 | `claude/`, `qoder/` | JSONL files under `~/.claude/projects/*/` and `~/.qoder/projects/*/`; `parse.go` reads title and folder |
 | `opencode/source.go` | `~/.local/share/opencode/opencode.db`, table `session_v2` or `session` |
@@ -18,10 +18,10 @@ Each folder here reads one agent CLI's sessions and turns them into the shared `
 
 ## Conventions
 
-- Adding an agent: new folder with `source.go` (`Name`, `List`, `ResumeCommand`, `StartCommand`, `Files`, `Export`), a test file with `var _ agents.Source = Source{}`, then add it to `sources` in `cmd/burrow-g/main.go` and the README table.
+- Adding an agent: new folder with `source.go` (`Name`, `List`, `ResumeCommand`, `StartCommand`, `SessionFiles`, `Export`), a test file with `var _ agents.Source = Source{}`, then add it to `sources` in `cmd/burrow-g/main.go` and the README table.
 - `Name()` is the stable key stored in the index (`claude`, `qoder`, …). Never rename it.
 - Read only, always. SQLite opens as `file:<path>?mode=ro`.
-- `Files` names one session's own files and folders, relative to the agent's home, for the trash to move (spec 0006); it moves nothing itself. Leave out files other sessions share (Claude's `history.jsonl`, Codex's `session_index.jsonl`). The main file comes first and must exist; optional folders are added only if present, via `agents.Own`. Agents that keep sessions in their database (OpenCode, Copilot) return `agents.ErrUnsupported`.
+- `SessionFiles` names one session's own files and folders, relative to the agent's home, for the trash to move (spec 0006); it moves nothing itself. Leave out files other sessions share (Claude's `history.jsonl`, Codex's `session_index.jsonl`). The main file comes first; optional folders are added only if present. Each agent writes its own `SessionFiles`, since layouts differ. Agents that keep sessions in their database (OpenCode, Copilot) return `agents.ErrUnsupported`.
 - `Export` writes the portable format (spec 0003): the agent's own structured export if it has one, else an inline reader in the agent's package. Return `agents.ErrUnsupported` until then. Every `Source` method, `Export` included, lives in the agent's `source.go`; a long reader behind it goes in one `export.go` (Claude), like `parse.go` behind `List`.
 - Parsers stop reading a file as soon as they have title and folder. Title order: the agent's own title (Claude `/rename` sidecar, ai-title, thread name), then the first prompt, then `(untitled)`.
 - Skip unreadable or folderless files instead of failing the whole list.

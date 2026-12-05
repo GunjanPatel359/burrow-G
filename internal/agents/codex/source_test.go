@@ -58,17 +58,17 @@ func TestStartCommand(t *testing.T) {
 	}
 }
 
-// Files is the rollout alone: session_index.jsonl is every thread's.
-func TestFiles(t *testing.T) {
-	root, paths, err := Source{Home: "testdata"}.Files(session.Session{ID: "c1"})
+// SessionFiles is the rollout alone: session_index.jsonl is every thread's.
+func TestSessionFiles(t *testing.T) {
+	root, paths, err := Source{Home: "testdata"}.SessionFiles(session.Session{ID: "c1"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"sessions/2026/11/01/rollout-a.jsonl"}
 	if root != "testdata" || !slices.Equal(paths, want) {
-		t.Errorf("Files() = %q, %q; want testdata, %q", root, paths, want)
+		t.Errorf("SessionFiles() = %q, %q; want testdata, %q", root, paths, want)
 	}
-	if _, _, err := (Source{Home: "testdata"}).Files(session.Session{ID: "nope"}); err == nil {
+	if _, _, err := (Source{Home: "testdata"}).SessionFiles(session.Session{ID: "nope"}); err == nil {
 		t.Error("want an error for a session that isn't there")
 	}
 }

@@ -245,24 +245,24 @@ func TestStartCommand(t *testing.T) {
 	}
 }
 
-// Files is the whole chat folder, log.jsonl and all, and no other chat.
-func TestFiles(t *testing.T) {
+// SessionFiles is the whole chat folder, log.jsonl and all, and no other chat.
+func TestSessionFiles(t *testing.T) {
 	home := t.TempDir()
 	id := "2026-10-19T07-39-20.417Z"
 	writeChat(t, home, chat{project: "proj", id: id, runState: runState("/x/proj", "/x/proj"), messages: true})
 	writeChat(t, home, chat{project: "proj", id: "2026-10-20T07-39-20.417Z", runState: runState("/x/proj", "/x/proj"), messages: true})
 
-	root, paths, err := Source{Home: home}.Files(session.Session{ID: id, Dir: "/x/proj"})
+	root, paths, err := Source{Home: home}.SessionFiles(session.Session{ID: id, Dir: "/x/proj"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"projects/proj/chats/" + id}
 	if root != home || !slices.Equal(paths, want) {
-		t.Errorf("Files() = %q, %q; want %q, %q", root, paths, home, want)
+		t.Errorf("SessionFiles() = %q, %q; want %q, %q", root, paths, home, want)
 	}
 	for _, s := range []session.Session{{ID: "nope", Dir: "/x/proj"}, {ID: "../..", Dir: "/x/proj"}} {
-		if _, _, err := (Source{Home: home}).Files(s); err == nil {
-			t.Errorf("Files(%q): want an error", s.ID)
+		if _, _, err := (Source{Home: home}).SessionFiles(s); err == nil {
+			t.Errorf("SessionFiles(%q): want an error", s.ID)
 		}
 	}
 }

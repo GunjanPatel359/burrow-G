@@ -135,9 +135,9 @@ func TestExportUnsupported(t *testing.T) {
 	}
 }
 
-// Files: sessions live in the agent's database, never written.
-func TestFiles_Unsupported(t *testing.T) {
-	if _, _, err := (Source{}).Files(session.Session{ID: "a1"}); !errors.Is(err, agents.ErrUnsupported) {
-		t.Errorf("Files() = %v, want agents.ErrUnsupported", err)
+// SessionFiles: sessions live in the agent's database, never written.
+func TestSessionFiles_Unsupported(t *testing.T) {
+	if _, _, err := (Source{}).SessionFiles(session.Session{ID: "a1"}); !errors.Is(err, agents.ErrUnsupported) {
+		t.Errorf("SessionFiles() = %v, want agents.ErrUnsupported", err)
 	}
 }

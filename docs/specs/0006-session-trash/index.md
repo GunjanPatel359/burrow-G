@@ -28,13 +28,14 @@ The read-only rule changes on purpose: **agents' files are only read, except tha
 
 ### 1. What each agent moves
 
-The agent contract gets `Files` in place of the unused `Delete`:
+The agent contract gets `SessionFiles` in place of the unused `Delete`:
 
 ```go
-// Files is s's own files and folders, relative to root (the agent's home),
-// for the trash to move. Files other sessions share are left out.
-// ErrUnsupported when the agent keeps sessions in its database.
-Files(s session.Session) (root string, paths []string, err error)
+// SessionFiles says where s is stored: its own files and folders, relative
+// to root (the agent's home). It moves nothing; the trash does. Files other
+// sessions share are left out. ErrUnsupported when the agent keeps sessions
+// in its database.
+SessionFiles(s session.Session) (root string, paths []string, err error)
 ```
 
 Each agent only knows its own layout; one shared package moves things.
@@ -56,7 +57,7 @@ CREATE TABLE IF NOT EXISTS trash (
   agent TEXT NOT NULL, id TEXT NOT NULL,
   title TEXT NOT NULL, dir TEXT NOT NULL, last_used INTEGER NOT NULL,
   root TEXT NOT NULL,           -- the agent's home when deleted
-  paths TEXT NOT NULL,          -- what Files returned, one per line
+  paths TEXT NOT NULL,          -- what SessionFiles returned, one per line
   deleted_at INTEGER NOT NULL,  -- unix seconds; expiry is built on it
   PRIMARY KEY (agent, id)
 );
@@ -66,7 +67,7 @@ Files: `~/.local/share/burrow-g/trash/<agent>-<id>/<path>`, each path as it was 
 
 ### 3. Delete (`d`, then `y`)
 
-1. `Files(s)`; `ErrUnsupported` → status "delete not supported for this agent".
+1. `SessionFiles(s)`; `ErrUnsupported` → status "delete not supported for this agent".
 2. Refuse when the session's first file changed in the last 2 minutes: "<title> looks in use; close it first". An agent still writing would recreate the file.
 3. Rename each path to the trash folder, making parent folders. If one fails, rename the moved ones back and report the error.
 4. In one transaction: insert the trash row, delete the `sessions` row. The bookmark stays, so restore brings the ★ back. If it fails, rename the files back.
@@ -96,7 +97,7 @@ Not in this PR. Trash commands arrive with the Cobra move (#71).
 ### 8. Tests
 
 - `internal/trash`: move and restore round trip in `t.TempDir()`; a failed rename rolls back; restore refuses an existing path; expiry removes only old items.
-- Each agent: `Files` on fixtures returns the session's paths and none of another session's; missing optional folders are skipped.
+- Each agent: `SessionFiles` on fixtures returns the session's paths and none of another session's; missing optional folders are skipped.
 - `db`: trash rows add, list, remove; the bookmark survives delete.
 - `tui`: `d` then `y` removes the row and fills the trash; `u` restores it.
 

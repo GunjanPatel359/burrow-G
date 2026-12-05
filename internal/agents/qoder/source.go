@@ -55,17 +55,28 @@ func (Source) StartCommand(prompt string) []string {
 	return []string{"qodercli", "-i", prompt}
 }
 
-func (q Source) Files(s session.Session) (string, []string, error) {
+// SessionFiles is the session's .jsonl and those of its own folders that exist.
+func (q Source) SessionFiles(s session.Session) (string, []string, error) {
 	path, err := q.sessionFile(s.ID)
 	if err != nil {
 		return "", nil, err
 	}
-	return agents.Own(q.Home, path,
-		strings.TrimSuffix(path, ".jsonl"),          // subagents, tool results, /rename title
-		filepath.Join(q.Home, "file-history", s.ID), // rewind checkpoints
-		filepath.Join(q.Home, "session-env", s.ID),
-		filepath.Join(q.Home, "tasks", s.ID),
-	)
+	main, err := filepath.Rel(q.Home, path)
+	if err != nil {
+		return "", nil, err
+	}
+	paths := []string{main}
+	for _, p := range []string{
+		strings.TrimSuffix(main, ".jsonl"),  // subagents, tool results, /rename title
+		filepath.Join("file-history", s.ID), // rewind checkpoints
+		filepath.Join("session-env", s.ID),
+		filepath.Join("tasks", s.ID),
+	} {
+		if _, err := os.Lstat(filepath.Join(q.Home, p)); err == nil {
+			paths = append(paths, p)
+		}
+	}
+	return q.Home, paths, nil
 }
 
 // Export reads the session's JSONL file itself: Qoder has no export
