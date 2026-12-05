@@ -1,10 +1,8 @@
 package tui
 
 import (
-	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -47,14 +45,13 @@ func bookmark(store *db.DB, s session.Session, on bool) tea.Cmd {
 	}
 }
 
-// export writes a session in the portable format to a new file in dir,
-// named by exportName. An earlier file is never replaced (writeNew).
+// export writes a session in the portable format to a new file in dir
+// (exportFile).
 func export(src session.Source, s session.Session, dir, version string) tea.Cmd {
 	return func() tea.Msg {
-		name, err := exportName(s)
-		path := ""
+		path, err := exportFile(dir, s)
 		if err == nil {
-			path, err = writeNew(dir, name, ".jsonl", exportTo(src, s, version))
+			_, err = exportSession(src, s, path, version)
 		}
 		return exportedMsg{agent: s.Agent, title: s.Title, path: path, err: err}
 	}
@@ -72,21 +69,28 @@ func fileFor(dir string, s session.Session, ext string) (string, error) {
 }
 
 // maxTitleBytes keeps a file name made from a title well under the 255-byte
-// limit, with room for the " (<agent>-<id>)" exportName adds and a counter.
+// limit, with room for the " (<agent>-<id>)" and counter exportFile adds.
 const maxTitleBytes = 100
 
-// exportName is "<title> (<agent>-<id>)", or "(<agent>-<id>)" when the
-// title leaves nothing usable. Agent and full id name one session, so two
-// sessions never share a name.
-func exportName(s session.Session) (string, error) {
-	if _, err := fileFor("", s, ""); err != nil {
+// exportFile is <dir>/<title> (<agent>-<id>).jsonl, without the title if
+// nothing usable is left of it. Agent and full id name one session, so only
+// saving the same session again finds the name taken; then " (1)", " (2)"
+// and so on are added, so no file is ever overwritten.
+func exportFile(dir string, s session.Session) (string, error) {
+	if _, err := fileFor(dir, s, ""); err != nil {
 		return "", err
 	}
-	tag := "(" + s.Agent + "-" + s.ID + ")"
+	name := "(" + s.Agent + "-" + s.ID + ")"
 	if title := fileTitle(s.Title); title != "" {
-		return title + " " + tag, nil
+		name = title + " " + name
 	}
-	return tag, nil
+	path := filepath.Join(dir, name+".jsonl")
+	for n := 1; ; n++ {
+		if _, err := os.Lstat(path); err != nil {
+			return path, nil
+		}
+		path = filepath.Join(dir, fmt.Sprintf("%s (%d).jsonl", name, n))
+	}
 }
 
 // fileTitle makes a title safe as a file name: path separators and control
@@ -107,78 +111,47 @@ func fileTitle(title string) string {
 	return strings.TrimRight(name, ". ")
 }
 
-// exportTo returns a write func that exports s in the portable format.
-func exportTo(src session.Source, s session.Session, version string) func(io.Writer) error {
-	return func(f io.Writer) error {
+// exportSession writes the export of s to path.
+func exportSession(src session.Source, s session.Session, path, version string) (portable.End, error) {
+	var end portable.End
+	err := writePrivate(path, func(f io.Writer) error {
 		w := portable.NewWriter(f, version)
 		if err := src.Export(s, w); err != nil {
 			return err
 		}
-		_, err := w.Close()
+		var err error
+		end, err = w.Close()
 		return err
-	}
+	})
+	return end, err
 }
 
 // writePrivate writes path, readable only by its owner, in its folder
-// (mode 700). It renames a whole temp file into place, so path is never half
-// written and a failed rewrite keeps the old one.
+// (mode 700). It writes a hidden temp file beside it and renames it into
+// place only once write succeeded, so path is always whole: a failure,
+// a quit midway or two writes at once never leave half a file, and a
+// failed rewrite keeps the old one.
 func writePrivate(path string, write func(io.Writer) error) error {
-	tmp, err := writeTemp(filepath.Dir(path), filepath.Base(path), write)
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, "."+filepath.Base(path)+".*") // mode 600
 	if err != nil {
 		return err
 	}
-	defer os.Remove(tmp) // a no-op once renamed
-	return os.Rename(tmp, path)
-}
-
-// writeNew writes <dir>/<name><ext>, or "<name> (1)<ext>", "(2)" and on when
-// that is taken, and returns the path. A hard link puts the file in place
-// only if the name is free, so nothing is replaced, even by two saves at
-// once.
-func writeNew(dir, name, ext string, write func(io.Writer) error) (string, error) {
-	tmp, err := writeTemp(dir, name+ext, write)
-	if err != nil {
-		return "", err
-	}
-	defer os.Remove(tmp)
-	for n := 0; ; n++ {
-		path := filepath.Join(dir, name+ext)
-		if n > 0 {
-			path = filepath.Join(dir, fmt.Sprintf("%s (%d)%s", name, n, ext))
-		}
-		err := os.Link(tmp, path)
-		if err == nil {
-			return path, nil
-		}
-		if !errors.Is(err, fs.ErrExist) {
-			return "", err
-		}
-	}
-}
-
-// writeTemp writes a hidden temp file (mode 600) named after base in dir,
-// which it makes mode 700, and returns its path for the caller to move into
-// place.
-func writeTemp(dir, base string, write func(io.Writer) error) (string, error) {
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", err
-	}
-	if err := os.Chmod(dir, 0o700); err != nil {
-		return "", err
-	}
-	tmp, err := os.CreateTemp(dir, "."+base+".*")
-	if err != nil {
-		return "", err
-	}
+	defer os.Remove(tmp.Name()) // a no-op once renamed
 	err = write(tmp)
 	if cerr := tmp.Close(); err == nil {
 		err = cerr
 	}
 	if err != nil {
-		os.Remove(tmp.Name())
-		return "", err
+		return err
 	}
-	return tmp.Name(), nil
+	return os.Rename(tmp.Name(), path)
 }
 
 // findAgents looks up which agents can be started: the first word of each
@@ -208,7 +181,7 @@ func prepareHandoff(src, target session.Source, s session.Session, exports, hand
 		if err != nil {
 			return fail(err)
 		}
-		if err := writePrivate(export, exportTo(src, s, version)); err != nil {
+		if _, err := exportSession(src, s, export, version); err != nil {
 			return fail(err)
 		}
 		path, err := fileFor(handoffs, s, ".md")

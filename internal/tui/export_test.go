@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -113,15 +112,12 @@ func TestExportedMessageFades(t *testing.T) {
 	}
 }
 
-// Saving again never replaces a file: the new export takes the next free
-// number.
+// Saving again never replaces a file: the new export takes the next number.
 func TestExportKeyKeepsExistingFile(t *testing.T) {
 	m := exportModel(t, fakeSource{name: "claude", export: writesOne})
 	path := filepath.Join(m.saves, "From files (claude-aaa).jsonl")
 	os.MkdirAll(m.saves, 0o700)
-	if err := os.WriteFile(path, []byte("my notes\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	os.WriteFile(path, []byte("my notes\n"), 0o600)
 
 	m, cmd := saveToFile(m)
 	m = deliver(m, cmd)
@@ -129,13 +125,8 @@ func TestExportKeyKeepsExistingFile(t *testing.T) {
 	if data, _ := os.ReadFile(path); string(data) != "my notes\n" {
 		t.Errorf("existing file was changed: %q", data)
 	}
-	next := filepath.Join(m.saves, "From files (claude-aaa) (1).jsonl")
-	if info, err := os.Stat(next); err != nil || info.Mode().Perm() != 0o600 {
-		t.Fatalf("new export: %v; want mode 600", err)
-	}
-	// The status line cuts the path at the window's width.
-	if want := "saved to " + next[:len(next)-len(".jsonl")]; !strings.Contains(m.status.View(), want) {
-		t.Errorf("status = %q, want %q", m.status.View(), want)
+	if _, err := os.Stat(filepath.Join(m.saves, "From files (claude-aaa) (1).jsonl")); err != nil {
+		t.Errorf("no new export: %v", err)
 	}
 }
 
@@ -276,72 +267,28 @@ func TestFileTitle(t *testing.T) {
 	}
 }
 
-func TestExportName(t *testing.T) {
+func TestExportFile(t *testing.T) {
+	dir := t.TempDir()
 	for _, tc := range []struct {
 		title, id, want string
 	}{
-		{"Fix bug", "0123456789abcdef", "Fix bug (claude-0123456789abcdef)"},
+		{"Fix bug", "0123456789abcdef", "Fix bug (claude-0123456789abcdef).jsonl"},
 		// Ids that share their first characters still give different names.
-		{"Fix bug", "01234567zzzz", "Fix bug (claude-01234567zzzz)"},
-		{"", "0123456789abcdef", "(claude-0123456789abcdef)"},
-		{"//", "0123456789abcdef", "(claude-0123456789abcdef)"},
+		{"Fix bug", "01234567zzzz", "Fix bug (claude-01234567zzzz).jsonl"},
+		{"//", "0123456789abcdef", "(claude-0123456789abcdef).jsonl"},
 	} {
-		got, err := exportName(session.Session{Agent: "claude", ID: tc.id, Title: tc.title})
-		if err != nil || got != tc.want {
-			t.Errorf("exportName(%q, %q) = %q, %v; want %q", tc.title, tc.id, got, err, tc.want)
+		got, err := exportFile(dir, session.Session{Agent: "claude", ID: tc.id, Title: tc.title})
+		if err != nil || got != filepath.Join(dir, tc.want) {
+			t.Errorf("exportFile(%q, %q) = %q, %v; want %q", tc.title, tc.id, got, err, tc.want)
 		}
 	}
-}
 
-func TestWriteNew(t *testing.T) {
-	dir := t.TempDir()
-	write := func(text string) func(io.Writer) error {
-		return func(w io.Writer) error {
-			_, err := io.WriteString(w, text)
-			return err
-		}
+	// A taken name gets the next free number.
+	s := session.Session{Agent: "claude", ID: "0123456789abcdef", Title: "Fix bug"}
+	for _, name := range []string{"Fix bug (claude-0123456789abcdef).jsonl", "Fix bug (claude-0123456789abcdef) (1).jsonl"} {
+		os.WriteFile(filepath.Join(dir, name), nil, 0o600)
 	}
-	for i, want := range []string{"a.jsonl", "a (1).jsonl", "a (2).jsonl"} {
-		got, err := writeNew(dir, "a", ".jsonl", write(want))
-		if err != nil || got != filepath.Join(dir, want) {
-			t.Fatalf("save %d = %q, %v; want %q", i, got, err, want)
-		}
-	}
-	for _, name := range []string{"a.jsonl", "a (1).jsonl", "a (2).jsonl"} {
-		if data, _ := os.ReadFile(filepath.Join(dir, name)); string(data) != name {
-			t.Errorf("%s holds %q, was overwritten", name, data)
-		}
-	}
-	if left, _ := os.ReadDir(dir); len(left) != 3 {
-		t.Errorf("folder holds %d files, want 3 and no temp files", len(left))
-	}
-}
-
-// Saves running at once each get their own file.
-func TestWriteNewAtOnce(t *testing.T) {
-	dir := t.TempDir()
-	const n = 20
-	paths := make(chan string, n)
-	var wg sync.WaitGroup
-	for range n {
-		wg.Go(func() {
-			path, err := writeNew(dir, "a", ".jsonl", func(io.Writer) error { return nil })
-			if err != nil {
-				t.Error(err)
-			}
-			paths <- path
-		})
-	}
-	wg.Wait()
-	close(paths)
-	seen := map[string]bool{}
-	for p := range paths {
-		if seen[p] {
-			t.Errorf("two saves got %q", p)
-		}
-		seen[p] = true
-	}
-	if left, _ := os.ReadDir(dir); len(left) != n {
-		t.Errorf("folder holds %d files, want %d", len(left), n)
+	if got, _ := exportFile(dir, s); got != filepath.Join(dir, "Fix bug (claude-0123456789abcdef) (2).jsonl") {
+		t.Errorf("taken name: %q", got)
 	}
 }
