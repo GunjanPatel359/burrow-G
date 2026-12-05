@@ -1,8 +1,10 @@
 package tui
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -45,13 +47,14 @@ func bookmark(store *db.DB, s session.Session, on bool) tea.Cmd {
 	}
 }
 
-// export writes a session in the portable format to <dir>/<title>.jsonl
-// (titledFile).
+// export writes a session in the portable format to a new file in dir,
+// named by exportName. An earlier file is never replaced (writeNew).
 func export(src session.Source, s session.Session, dir, version string) tea.Cmd {
 	return func() tea.Msg {
-		path, err := titledFile(dir, s, ".jsonl")
+		name, err := exportName(s)
+		path := ""
 		if err == nil {
-			_, err = exportSession(src, s, path, version)
+			path, err = writeNew(dir, name, ".jsonl", exportTo(src, s, version))
 		}
 		return exportedMsg{agent: s.Agent, title: s.Title, path: path, err: err}
 	}
@@ -69,36 +72,21 @@ func fileFor(dir string, s session.Session, ext string) (string, error) {
 }
 
 // maxTitleBytes keeps a file name made from a title well under the 255-byte
-// limit, with room for the " (<agent>-<id>)" a clash adds.
+// limit, with room for the " (<agent>-<id>)" exportName adds and a counter.
 const maxTitleBytes = 100
 
-// titledFile is <dir>/<title><ext>, so a saved session is found by its
-// name. A title that leaves nothing usable falls back to fileFor's
-// <agent>-<id>. A file of that name that holds another session, or isn't a
-// burrow-G export, is never overwritten: the agent and a short id are added.
-func titledFile(dir string, s session.Session, ext string) (string, error) {
-	fallback, err := fileFor(dir, s, ext)
-	if err != nil {
+// exportName is "<title> (<agent>-<id>)", or "(<agent>-<id>)" when the
+// title leaves nothing usable. Agent and full id name one session, so two
+// sessions never share a name.
+func exportName(s session.Session) (string, error) {
+	if _, err := fileFor("", s, ""); err != nil {
 		return "", err
 	}
-	name := fileTitle(s.Title)
-	if name == "" {
-		return fallback, nil
+	tag := "(" + s.Agent + "-" + s.ID + ")"
+	if title := fileTitle(s.Title); title != "" {
+		return title + " " + tag, nil
 	}
-	path := filepath.Join(dir, name+ext)
-	if !holdsOther(path, s) {
-		return path, nil
-	}
-	id := s.ID
-	if len(id) > 8 {
-		id = id[:8]
-	}
-	short := filepath.Join(dir, fmt.Sprintf("%s (%s-%s)%s", name, s.Agent, id, ext))
-	if !holdsOther(short, s) {
-		return short, nil
-	}
-	// Ids that share a prefix clash; the full id doesn't.
-	return filepath.Join(dir, fmt.Sprintf("%s (%s-%s)%s", name, s.Agent, s.ID, ext)), nil
+	return tag, nil
 }
 
 // fileTitle makes a title safe as a file name: path separators and control
@@ -119,62 +107,78 @@ func fileTitle(title string) string {
 	return strings.TrimRight(name, ". ")
 }
 
-// holdsOther reports whether path is there and is anything but an earlier
-// export of s.
-func holdsOther(path string, s session.Session) bool {
-	f, err := os.Open(path)
-	if os.IsNotExist(err) {
-		return false
-	}
-	if err != nil {
-		return true
-	}
-	defer f.Close()
-	r, err := portable.NewReader(f)
-	return err != nil || r.Header().Agent != s.Agent || r.Header().ID != s.ID
-}
-
-// exportSession writes the export of s to path.
-func exportSession(src session.Source, s session.Session, path, version string) (portable.End, error) {
-	var end portable.End
-	err := writePrivate(path, func(f io.Writer) error {
+// exportTo returns a write func that exports s in the portable format.
+func exportTo(src session.Source, s session.Session, version string) func(io.Writer) error {
+	return func(f io.Writer) error {
 		w := portable.NewWriter(f, version)
 		if err := src.Export(s, w); err != nil {
 			return err
 		}
-		var err error
-		end, err = w.Close()
+		_, err := w.Close()
 		return err
-	})
-	return end, err
+	}
 }
 
 // writePrivate writes path, readable only by its owner, in its folder
-// (mode 700). It writes a hidden temp file beside it and renames it into
-// place only once write succeeded, so path is always whole: a failure,
-// a quit midway or two writes at once never leave half a file, and a
-// failed rewrite keeps the old one.
+// (mode 700). It renames a whole temp file into place, so path is never half
+// written and a failed rewrite keeps the old one.
 func writePrivate(path string, write func(io.Writer) error) error {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	if err := os.Chmod(dir, 0o700); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, "."+filepath.Base(path)+".*") // mode 600
+	tmp, err := writeTemp(filepath.Dir(path), filepath.Base(path), write)
 	if err != nil {
 		return err
 	}
-	defer os.Remove(tmp.Name()) // a no-op once renamed
+	defer os.Remove(tmp) // a no-op once renamed
+	return os.Rename(tmp, path)
+}
+
+// writeNew writes <dir>/<name><ext>, or "<name> (1)<ext>", "(2)" and on when
+// that is taken, and returns the path. A hard link puts the file in place
+// only if the name is free, so nothing is replaced, even by two saves at
+// once.
+func writeNew(dir, name, ext string, write func(io.Writer) error) (string, error) {
+	tmp, err := writeTemp(dir, name+ext, write)
+	if err != nil {
+		return "", err
+	}
+	defer os.Remove(tmp)
+	for n := 0; ; n++ {
+		path := filepath.Join(dir, name+ext)
+		if n > 0 {
+			path = filepath.Join(dir, fmt.Sprintf("%s (%d)%s", name, n, ext))
+		}
+		err := os.Link(tmp, path)
+		if err == nil {
+			return path, nil
+		}
+		if !errors.Is(err, fs.ErrExist) {
+			return "", err
+		}
+	}
+}
+
+// writeTemp writes a hidden temp file (mode 600) named after base in dir,
+// which it makes mode 700, and returns its path for the caller to move into
+// place.
+func writeTemp(dir, base string, write func(io.Writer) error) (string, error) {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		return "", err
+	}
+	tmp, err := os.CreateTemp(dir, "."+base+".*")
+	if err != nil {
+		return "", err
+	}
 	err = write(tmp)
 	if cerr := tmp.Close(); err == nil {
 		err = cerr
 	}
 	if err != nil {
-		return err
+		os.Remove(tmp.Name())
+		return "", err
 	}
-	return os.Rename(tmp.Name(), path)
+	return tmp.Name(), nil
 }
 
 // findAgents looks up which agents can be started: the first word of each
@@ -204,7 +208,7 @@ func prepareHandoff(src, target session.Source, s session.Session, exports, hand
 		if err != nil {
 			return fail(err)
 		}
-		if _, err := exportSession(src, s, export, version); err != nil {
+		if err := writePrivate(export, exportTo(src, s, version)); err != nil {
 			return fail(err)
 		}
 		path, err := fileFor(handoffs, s, ".md")

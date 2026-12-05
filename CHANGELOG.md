@@ -4,10 +4,11 @@
 
 ### Changed
 
-- Save to file now writes to `~/burrow-g/exports/<title>.jsonl`, named after the session's
-  title, so a saved session is easy to find. A file of that name that holds another session
-  is never overwritten; the agent and a short id are added instead. The status line shows
-  where the file went. Exports made while continuing in another agent stay in
+- Save to file now writes to `~/burrow-g/exports/<title> (<agent>-<id>).jsonl`, named after
+  the session's title, so a saved session is easy to find, and its agent and full id, so two
+  sessions never share a name. A session with no title is saved as `(<agent>-<id>).jsonl`.
+  No file is ever overwritten: saving again writes `<name> (1).jsonl`, then `(2)`, and so on.
+  The status line shows where the file went. Exports made while continuing in another agent stay in
   `~/.local/share/burrow-g/exports/`.
 
 ### Fixed
