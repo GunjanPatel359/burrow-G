@@ -17,7 +17,8 @@ import (
 
 // meta holds the file's version. sessions is an index of the agents' files
 // and can always be rebuilt. bookmarks only exists here, so refreshing never
-// touches it.
+// touches it. trash lists deleted sessions (spec 0006); being IF NOT EXISTS,
+// it reaches older files without a patch.
 const schema = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (
@@ -33,7 +34,16 @@ CREATE TABLE IF NOT EXISTS bookmarks (
 	id    TEXT NOT NULL,
 	PRIMARY KEY (agent, id)
 );
-CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);`
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS trash (
+	agent      TEXT NOT NULL,
+	id         TEXT NOT NULL,
+	title      TEXT NOT NULL,
+	dir        TEXT NOT NULL,
+	last_used  INTEGER NOT NULL,
+	deleted_at INTEGER NOT NULL,
+	PRIMARY KEY (agent, id)
+);`
 
 type DB struct {
 	sql *sql.DB

@@ -11,6 +11,7 @@ burrow-G's own SQLite file at `~/.local/share/burrow-g/sessions.db` (root's home
 | `db.go` | `Open`, schema, `prepare` (version check, backup, patches, create tables) |
 | `sessions.go` | `Save`, `List`, `Find`, `Counts`, `SetBookmark`, `Remove`, `Refresh` |
 | `settings.go` | small key/value settings (e.g. the saved theme) |
+| `trash.go` | `Trashed`, `Trash`, `Untrash`, `Purge`: rows for deleted sessions; their files live in the trash folder (spec 0006) |
 | `patches/patches.go` | `Patch` interface, the `chain`, `Run`, `GetPatchVersion`, `VersionCheck` |
 | `patches/patch002.go` | 0.0.1 → 0.0.2: drops rebuildable tables |
 
@@ -18,6 +19,7 @@ burrow-G's own SQLite file at `~/.local/share/burrow-g/sessions.db` (root's home
 
 - `sessions` is a rebuildable index; `Save` replaces one agent's rows in a transaction. `bookmarks` and `settings` live in their own tables so a refresh never touches them.
 - `Save` keeps bookmarks of sessions missing from a refresh (readers skip unreadable files); `Remove` drops a session and its bookmark together.
+- `trash` is not rebuildable: it is the only record of what's in the trash folder. `Trash` keeps the bookmark (a restore brings the ★ back); `Purge`, at expiry, drops it. A new table added with `CREATE TABLE IF NOT EXISTS` needs no patch; a change to an existing table does.
 - Every storage change in a release gets exactly one new numbered patch file (`patch003.go`, …) with `Version()` and `Invoke(ctx, pct)`, plus one line appended to `chain`. Also update `schema` in `db.go` so new files get the final shape.
 - A patch runs inside `pct.Tx`; `executePatch` commits it together with its version.
 - Tests open real files under `t.TempDir()`; `patches_test.go` uses `rawDB` to build old shaped files.

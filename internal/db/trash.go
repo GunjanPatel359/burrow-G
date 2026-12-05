@@ -1,0 +1,81 @@
+package db
+
+import (
+	"time"
+
+	"github.com/GunjanPatel359/burrow-G/internal/session"
+)
+
+// Trashed is a session in the trash (spec 0006). Its files are in burrow-G's
+// trash folder; this row is what lists it and dates it.
+type Trashed struct {
+	session.Session
+	DeletedAt time.Time
+}
+
+// Trash records s as deleted at the given time and drops it from the
+// sessions list, together. The bookmark stays, so a restore brings it back.
+func (d *DB) Trash(s session.Session, at time.Time) error {
+	tx, err := d.sql.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.Exec(`INSERT INTO trash (agent, id, title, dir, last_used, deleted_at) VALUES (?, ?, ?, ?, ?, ?)`,
+		s.Agent, s.ID, s.Title, s.Dir, s.LastUsed.UnixMilli(), at.UnixMilli()); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM sessions WHERE agent = ? AND id = ?`, s.Agent, s.ID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// Trashed lists the trash, most recently deleted first.
+func (d *DB) Trashed() ([]Trashed, error) {
+	rows, err := d.sql.Query(`
+		SELECT t.agent, t.id, t.title, t.dir, t.last_used, b.id IS NOT NULL, t.deleted_at
+		FROM trash t LEFT JOIN bookmarks b ON b.agent = t.agent AND b.id = t.id
+		ORDER BY t.deleted_at DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var list []Trashed
+	for rows.Next() {
+		var t Trashed
+		var lastUsed, deletedAt int64
+		if err := rows.Scan(&t.Agent, &t.ID, &t.Title, &t.Dir, &lastUsed, &t.Bookmarked, &deletedAt); err != nil {
+			return nil, err
+		}
+		t.LastUsed, t.DeletedAt = time.UnixMilli(lastUsed), time.UnixMilli(deletedAt)
+		list = append(list, t)
+	}
+	return list, rows.Err()
+}
+
+// Untrash forgets s's trash row after a restore. The next refresh lists the
+// session again.
+func (d *DB) Untrash(s session.Session) error {
+	_, err := d.sql.Exec(`DELETE FROM trash WHERE agent = ? AND id = ?`, s.Agent, s.ID)
+	return err
+}
+
+// Purge forgets s for good once its files are gone: the trash row and the
+// bookmark.
+func (d *DB) Purge(s session.Session) error {
+	tx, err := d.sql.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.Exec(`DELETE FROM trash WHERE agent = ? AND id = ?`, s.Agent, s.ID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM bookmarks WHERE agent = ? AND id = ?`, s.Agent, s.ID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
