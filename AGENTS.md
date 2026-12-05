@@ -33,8 +33,8 @@ Stored in `docs/specs/`. Format: `docs/specs/NNNN-title.md`.
 - Agents' files are only ever read, never changed. Open their SQLite files with `?mode=ro`.
 - `gofmt` clean is enforced in CI; run `make check` before pushing.
 - Tests use the standard `testing` package only: real temp files (`t.TempDir()`), real SQLite, fixtures in `testdata/`, no mocking library.
-- Make side effects injectable for tests: pass funcs like `getenv`, `run`, `current` instead of calling `os`/`exec` directly (see `launch.Detect`, `homeDir`).
-- One thing per file where the code is a list: one agent per `internal/agents/<agent>/`, one command per `internal/command/commands/<name>.go`, one terminal per `internal/launch/<terminal>.go` (its detection, arguments and `OpenTab`, tested in `<terminal>_test.go`, listed in `detectors` in `launch.go`).
+- Make side effects injectable for tests: pass funcs like `getenv`, `run`, `current` instead of calling `os`/`exec` directly (see `Terminal.Detect`, `homeDir`).
+- One thing per file where the code is a list: one agent per `internal/agents/<agent>/`, one command per `internal/command/commands/<name>.go`, one terminal per `internal/terminal/<terminal>/` (its detection, arguments and `OpenTab`, listed in `terminals` in `cmd/burrow-g/main.go`).
 - Comments are short plain English and explain why, not what.
 - Release version lives only in `const version` in `cmd/burrow-g/commands.go`; `make dist` reads it. Bump it before tagging, and add a `CHANGELOG.md` entry.
 - Commit subjects use `Area: imperative summary` (e.g. `OpenCode: read sessions from session_v2`). PRs target `main`.
@@ -57,6 +57,7 @@ MCP servers: gopls (recommended; `claude mcp add gopls -- gopls mcp`, needs gopl
 - [internal/agents/AGENTS.md](internal/agents/AGENTS.md): one read only reader per agent; how to add an agent and keep refresh safe
 - [internal/db/AGENTS.md](internal/db/AGENTS.md): burrow-G's own SQLite index, bookmarks, and the versioned patch chain
 - [internal/command/AGENTS.md](internal/command/AGENTS.md): command bar engine, one file per command, events back to the TUI
+- [internal/terminal/AGENTS.md](internal/terminal/AGENTS.md): the terminal burrow-G runs in, how each is detected and opens a tab
 - [internal/tui/AGENTS.md](internal/tui/AGENTS.md): Bubble Tea app, components, themes, background jobs
 - [docs/bubbletea-cheatsheet.md](docs/bubbletea-cheatsheet.md): Bubble Tea from scratch, walked through this codebase
 

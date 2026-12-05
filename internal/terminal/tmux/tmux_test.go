@@ -1,34 +1,35 @@
-package launch
+package tmux
 
 import (
 	"slices"
 	"testing"
 )
 
-func TestDetectTmux(t *testing.T) {
+const socket = "/tmp/tmux-1000/default,123,0"
+
+func TestDetect(t *testing.T) {
 	tests := []struct {
 		name string
 		vars map[string]string
-		want string
+		want bool
 	}{
-		{"tmux pane", map[string]string{"TMUX": tmuxSocket, "TERM": "tmux-256color"}, "tmux"},
-		{"screen TERM", map[string]string{"TMUX": tmuxSocket, "TERM": "screen-256color"}, "tmux"},
+		{"tmux pane", map[string]string{"TMUX": socket, "TERM": "tmux-256color"}, true},
+		{"screen TERM", map[string]string{"TMUX": socket, "TERM": "screen-256color"}, true},
 		// Inherited by a program started from tmux, which set its own TERM.
-		{"inherited TMUX", map[string]string{"TMUX": tmuxSocket, "TERM": "xterm-256color"}, ""},
-		{"TMUX without TERM", map[string]string{"TMUX": tmuxSocket}, ""},
-		{"no TMUX", map[string]string{"TERM": "tmux-256color"}, ""},
+		{"inherited TMUX", map[string]string{"TMUX": socket, "TERM": "xterm-256color"}, false},
+		{"TMUX without TERM", map[string]string{"TMUX": socket}, false},
+		{"no TMUX", map[string]string{"TERM": "tmux-256color"}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			term, ok := detectTmux(env(tt.vars))
-			if got := name(term); got != tt.want || ok != (tt.want != "") {
-				t.Errorf("got %q, %v; want %q", got, ok, tt.want)
+			if got := (Terminal{}).Detect(func(k string) string { return tt.vars[k] }); got != tt.want {
+				t.Errorf("got %v, want %v", got, tt.want)
 			}
 		})
 	}
 }
 
-func TestTmuxArgs(t *testing.T) {
+func TestArgs(t *testing.T) {
 	tests := []struct {
 		name string
 		argv []string
@@ -48,7 +49,7 @@ func TestTmuxArgs(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := tmuxArgs("/home/u/my proj", "-Fix auth", tt.argv)
+			got := args("/home/u/my proj", "-Fix auth", tt.argv)
 			if !slices.Equal(got, tt.want) {
 				t.Errorf("got  %q\nwant %q", got, tt.want)
 			}
@@ -58,7 +59,7 @@ func TestTmuxArgs(t *testing.T) {
 
 // tmux expands #-formats in the folder and window name, and reads an argument
 // ending in ; as the end of a command.
-func TestTmuxArgs_Escapes(t *testing.T) {
+func TestArgs_Escapes(t *testing.T) {
 	tests := []struct {
 		name       string
 		dir, title string
@@ -78,7 +79,7 @@ func TestTmuxArgs_Escapes(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := tmuxArgs(tt.dir, tt.title, tt.argv)
+			got := args(tt.dir, tt.title, tt.argv)
 			if !slices.Equal(got, tt.want) {
 				t.Errorf("got  %q\nwant %q", got, tt.want)
 			}
@@ -86,10 +87,10 @@ func TestTmuxArgs_Escapes(t *testing.T) {
 	}
 }
 
-func TestTmuxOpenTab_RunsTmux(t *testing.T) {
+func TestOpenTab_RunsTmux(t *testing.T) {
 	var gotName string
 	var gotArgs []string
-	tm := tmux{run: func(name string, args ...string) error {
+	tm := Terminal{Run: func(name string, args ...string) error {
 		gotName, gotArgs = name, args
 		return nil
 	}}
@@ -97,7 +98,7 @@ func TestTmuxOpenTab_RunsTmux(t *testing.T) {
 	if err := tm.OpenTab("/tmp", "T", []string{"codex", "resume", "x"}); err != nil {
 		t.Fatal(err)
 	}
-	if gotName != "tmux" || !slices.Equal(gotArgs, tmuxArgs("/tmp", "T", []string{"codex", "resume", "x"})) {
+	if gotName != "tmux" || !slices.Equal(gotArgs, args("/tmp", "T", []string{"codex", "resume", "x"})) {
 		t.Errorf("ran %q %q", gotName, gotArgs)
 	}
 }

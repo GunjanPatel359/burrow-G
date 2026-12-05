@@ -1,30 +1,31 @@
-package launch
+// Package tmux opens sessions in new tmux windows.
+package tmux
 
 import "strings"
 
-// tmux opens a new window in the tmux session burrow-G runs in.
-type tmux struct {
-	run func(name string, args ...string) error
+// Terminal opens a new window in the tmux session burrow-G runs in. Run runs
+// tmux and waits for it (terminal.Run); tests fake it.
+type Terminal struct {
+	Run func(name string, args ...string) error
 }
 
-// detectTmux matches a tmux pane. tmux sets TERM to tmux* or screen* there; a
+func (Terminal) Name() string { return "tmux" }
+
+// Detect matches a tmux pane. tmux sets TERM to tmux* or screen* there; a
 // program started from tmux (an IDE) inherits TMUX but sets its own TERM, and
 // must not open windows in that hidden tmux.
-func detectTmux(getenv func(string) string) (Terminal, bool) {
+func (Terminal) Detect(getenv func(string) string) bool {
 	term := getenv("TERM")
-	if getenv("TMUX") != "" && (strings.HasPrefix(term, "tmux") || strings.HasPrefix(term, "screen")) {
-		return tmux{run: run}, true
-	}
-	return nil, false
+	return getenv("TMUX") != "" && (strings.HasPrefix(term, "tmux") || strings.HasPrefix(term, "screen"))
 }
 
-func (tmux) Name() string { return "tmux" }
+func (Terminal) NewTabs() bool { return true }
 
-func (t tmux) OpenTab(dir, title string, argv []string) error {
-	return t.run("tmux", tmuxArgs(dir, title, argv)...)
+func (t Terminal) OpenTab(dir, title string, argv []string) error {
+	return t.Run("tmux", args(dir, title, argv)...)
 }
 
-func tmuxArgs(dir, title string, argv []string) []string {
+func args(dir, title string, argv []string) []string {
 	// tmux expands #-formats in the folder and the window name: ## is a plain #.
 	args := []string{"new-window", "-c", strings.ReplaceAll(dir, "#", "##"), "-n", strings.ReplaceAll(title, "#", "##"), "--"}
 	if len(argv) == 1 {

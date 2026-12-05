@@ -230,7 +230,7 @@ internal/
   command/             command bar engine: read a line, check arguments, run, suggest
     commands/          every command (theme.go, help.go, …) and the list in commands.go
     event/             what a command asks the screen to do
-  launch/              open a command in a new terminal tab (gnome.go, tmux.go, …)
+  terminal/            the terminal burrow-G runs in (terminal.go), one folder each (gnome/, tmux/)
   helpers/             small text/time/file helpers
   tui/                 Bubble Tea UI
     app.go layout.go keys.go messages.go commands.go

@@ -1,4 +1,4 @@
-package launch
+package terminal
 
 import (
 	"bytes"
@@ -10,11 +10,12 @@ import (
 	"time"
 )
 
-// How terminals run their command: start for one that keeps running (gnome-terminal),
-// run for one that returns at once and may print an error (tmux).
+// How terminals run their command: Start for one that keeps running
+// (gnome-terminal), Run for one that returns at once and may print an error
+// (tmux).
 
-// start launches a program without waiting for it to finish.
-func start(name string, args ...string) error {
+// Start launches a program without waiting for it to finish.
+func Start(name string, args ...string) error {
 	cmd := exec.Command(name, args...)
 	cmd.Stdout, cmd.Stderr = nil, nil
 	cmd.Env = os.Environ()
@@ -24,12 +25,12 @@ func start(name string, args ...string) error {
 	return cmd.Process.Release()
 }
 
-// runLimit bounds run: a stuck tmux server must not leave "opening…" on screen forever.
+// runLimit bounds Run: a stuck tmux server must not leave "opening…" on screen forever.
 const runLimit = 5 * time.Second
 
-// run waits for a program that returns at once (tmux), so its error message
+// Run waits for a program that returns at once (tmux), so its error message
 // reaches the status line instead of being lost.
-func run(name string, args ...string) error {
+func Run(name string, args ...string) error {
 	return runWithin(runLimit, name, args...)
 }
 
