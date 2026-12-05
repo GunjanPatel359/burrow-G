@@ -109,17 +109,19 @@ func TestSetBookmark_OnAndOff(t *testing.T) {
 	}
 }
 
-func TestSave_DropsBookmarksOfGoneSessions(t *testing.T) {
+func TestSave_KeepsBookmarksOfMissingSessions(t *testing.T) {
 	d := openTest(t)
 	d.Save("claude", []session.Session{older, newer})
 	d.SetBookmark(older, true)
-	d.SetBookmark(session.Session{Agent: "codex", ID: "other"}, true)
 
 	d.Save("claude", []session.Session{newer})
-	var n int
-	d.sql.QueryRow(`SELECT COUNT(*) FROM bookmarks`).Scan(&n)
-	if n != 1 {
-		t.Errorf("bookmarks = %d, want only codex's left", n)
+	if list, _ := d.List("claude"); len(list) != 1 || list[0].Bookmarked {
+		t.Errorf("missing session should be hidden: %+v", list)
+	}
+
+	d.Save("claude", []session.Session{older, newer})
+	if list, _ := d.List("claude"); !list[0].Bookmarked || list[0].ID != older.ID {
+		t.Errorf("bookmark lost after session returned: %+v", list)
 	}
 }
 
