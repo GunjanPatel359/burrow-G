@@ -15,10 +15,19 @@ import (
 	"github.com/GunjanPatel359/burrow-G/internal/agents/qoder"
 	"github.com/GunjanPatel359/burrow-G/internal/db"
 	"github.com/GunjanPatel359/burrow-G/internal/helpers"
-	"github.com/GunjanPatel359/burrow-G/internal/launch"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
+	"github.com/GunjanPatel359/burrow-G/internal/terminal"
+	"github.com/GunjanPatel359/burrow-G/internal/terminal/gnome"
+	"github.com/GunjanPatel359/burrow-G/internal/terminal/tmux"
 	"github.com/GunjanPatel359/burrow-G/internal/tui"
 )
+
+// terminals in the order terminal.Detect tries them.
+var terminals = []terminal.Terminal{
+	tmux.Terminal{Run: terminal.Run}, // first: tmux runs inside the other terminals and IDEs
+	terminal.Plain{},                 // ssh, screen, IDEs: they inherit GNOME's variables
+	gnome.Terminal{Run: terminal.Start},
+}
 
 func main() {
 	cmd := ""
@@ -89,9 +98,9 @@ func main() {
 		fail(sudoHint(session.Resume(s, src.ResumeCommand(s)), sudoUser))
 
 	default:
-		term := launch.Detect(os.Getenv)
+		term := terminal.Detect(terminals, os.Getenv)
 		if sudoUser != "" {
-			term = nil // a root terminal can't open tabs in the user's desktop
+			term = terminal.Plain{} // a root terminal can't open tabs in the user's desktop
 		}
 		l, err := tui.Run(store, sources, home, term, version)
 		if err != nil {

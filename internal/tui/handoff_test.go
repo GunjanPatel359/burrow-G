@@ -12,8 +12,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/GunjanPatel359/burrow-G/internal/db"
-	"github.com/GunjanPatel359/burrow-G/internal/launch"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
+	"github.com/GunjanPatel359/burrow-G/internal/terminal"
 	"github.com/GunjanPatel359/burrow-G/internal/tui/theme"
 )
 
@@ -21,7 +21,7 @@ var keyO = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("o")}
 
 // handoffModel opens the sessions pane on one Claude session in a real temp
 // folder, with only the agents in found on PATH.
-func handoffModel(t *testing.T, term launch.Terminal, src fakeSource, found ...string) (model, string) {
+func handoffModel(t *testing.T, term terminal.Terminal, src fakeSource, found ...string) (model, string) {
 	t.Helper()
 	store, err := db.Open(filepath.Join(t.TempDir(), "sessions.db"), "0.0.2")
 	if err != nil {

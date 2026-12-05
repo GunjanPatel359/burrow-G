@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added
+
+- New tabs in tmux: inside tmux, `enter` opens the session in a new tmux window in its folder,
+  named after the session, even when tmux runs in GNOME Terminal or an IDE terminal. If tmux
+  can't open it, its error shows in the status line (#2).
+- Over ssh and inside screen, `enter` resumes in place, like in IDE terminals, instead of
+  opening a GNOME Terminal tab in a window you can't see. GNOME Terminal's variables are
+  inherited there, so they no longer count as being in GNOME Terminal (#60).
+
 ### Changed
 
 - Save to file now writes to `~/burrow-g/exports/<title> (<agent>-<id>).jsonl`, named after

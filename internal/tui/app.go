@@ -20,8 +20,8 @@ import (
 	"github.com/GunjanPatel359/burrow-G/internal/command/event"
 	"github.com/GunjanPatel359/burrow-G/internal/db"
 	"github.com/GunjanPatel359/burrow-G/internal/helpers"
-	"github.com/GunjanPatel359/burrow-G/internal/launch"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
+	"github.com/GunjanPatel359/burrow-G/internal/terminal"
 	"github.com/GunjanPatel359/burrow-G/internal/tui/components/agentlist"
 	"github.com/GunjanPatel359/burrow-G/internal/tui/components/commandbar"
 	"github.com/GunjanPatel359/burrow-G/internal/tui/components/details"
@@ -54,7 +54,7 @@ type model struct {
 	focus    pane
 	agent    session.Source
 	launch   *Launch
-	terminal launch.Terminal      // nil when new tabs aren't supported
+	terminal terminal.Terminal    // NewTabs false: enter resumes in place
 	paint    func(lipgloss.Color) // sets the terminal background; nil in tests
 
 	width, height int
@@ -76,7 +76,10 @@ type model struct {
 
 // newModel builds the app. dark reports the terminal's background and picks
 // the first theme when none is saved.
-func newModel(store *db.DB, sources []session.Source, home string, term launch.Terminal, env theme.Env, dark func() bool) model {
+func newModel(store *db.DB, sources []session.Source, home string, term terminal.Terminal, env theme.Env, dark func() bool) model {
+	if term == nil {
+		term = terminal.Plain{}
+	}
 	current := func() string {
 		name, _ := store.Setting("theme")
 		return theme.Initial(name, dark)
@@ -88,7 +91,7 @@ func newModel(store *db.DB, sources []session.Source, home string, term launch.T
 		Current: current,
 		Sources: sources,
 		Home:    home,
-		Keys:    keyLines(term != nil, t.Glyph),
+		Keys:    keyLines(term.NewTabs(), t.Glyph),
 	})
 	m := model{
 		store:    store,
@@ -132,7 +135,7 @@ type Launch struct {
 
 // Run shows the TUI and returns what to start in this terminal, or nil.
 // version is stamped into exports.
-func Run(store *db.DB, sources []session.Source, home string, term launch.Terminal, version string) (*Launch, error) {
+func Run(store *db.DB, sources []session.Source, home string, term terminal.Terminal, version string) (*Launch, error) {
 	env := theme.DetectEnv(lipgloss.DefaultRenderer().Output().EnvColorProfile(), os.Getenv)
 	lipgloss.SetColorProfile(env.Depth.Profile())
 	bg := newBackground()
@@ -229,7 +232,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.status.Error(fmt.Errorf("export isn't supported for %s yet", agentlist.DisplayName(msg.s.Agent)))
 		case msg.err != nil:
 			m.status.Error(msg.err)
-		case msg.here || m.terminal == nil:
+		case msg.here || !m.terminal.NewTabs():
 			m.status.Clear()
 			m.launch = &Launch{Dir: msg.s.Dir, Argv: msg.argv, Title: msg.s.Title}
 			return m, tea.Quit
@@ -310,7 +313,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case m.focus == agentPane && (key.Matches(msg, keys.Enter) || key.Matches(msg, keys.Right)):
 			m.setFocus(sessionPane)
 			return m, nil
-		case m.focus == sessionPane && key.Matches(msg, keys.Enter) && m.terminal != nil:
+		case m.focus == sessionPane && key.Matches(msg, keys.Enter) && m.terminal.NewTabs():
 			if s, ok := m.sessions.Selected(); ok {
 				busy := m.status.Busy("opening" + m.theme.Glyph.Ellipsis)
 				return m, tea.Batch(busy, openTab(m.terminal, s, m.agent.ResumeCommand(s), m.lookPath))
@@ -436,7 +439,7 @@ func (m *model) setFocus(p pane) {
 	if p == agentPane {
 		m.status.SetHelp(agentHints()...)
 	} else {
-		m.status.SetHelp(sessionHints(m.terminal != nil)...)
+		m.status.SetHelp(sessionHints(m.terminal.NewTabs())...)
 	}
 }
 
@@ -480,7 +483,7 @@ func (m *model) openPicker(s session.Session) {
 	}
 	m.moving = s
 	lead := fmt.Sprintf("%q %s %s", s.Title, m.theme.Glyph.Sep, agentlist.DisplayName(s.Agent))
-	m.picker.Open("Move session", lead, items, m.terminal != nil)
+	m.picker.Open("Move session", lead, items, m.terminal.NewTabs())
 }
 
 // move carries out the picker's choice for m.moving.
