@@ -69,24 +69,37 @@ func (Source) StartCommand(prompt string) []string {
 	return []string{"codebuff", prompt}
 }
 
-func (Source) Delete(s session.Session, trashDir string) error {
-	return errors.New("delete not supported for freebuff yet")
+// Files is the whole chat folder. log.jsonl inside it is moved, never opened.
+func (f Source) Files(s session.Session) (string, []string, error) {
+	dir, _, err := f.chat(s)
+	if err != nil {
+		return "", nil, err
+	}
+	return agents.Own(f.Home, dir)
 }
 
 // Export reads the chat's files itself: Freebuff's /export asks the model
 // for a Markdown summary, not data. The reader is in export.go.
 func (f Source) Export(s session.Session, w *portable.Writer) error {
-	// List only shows a chat whose folder is named like its project folder,
-	// so that names where it is. The id is part of a path: refuse one that
-	// could leave chats/.
+	dir, found, err := f.chat(s)
+	if err != nil {
+		return err
+	}
+	return writeMessages(dir, found, w)
+}
+
+// chat finds s's chat folder. List only shows a chat whose folder is named
+// like its project folder, so that names where it is. The id is part of a
+// path: refuse one that could leave chats/.
+func (f Source) chat(s session.Session) (string, session.Session, error) {
 	project := filepath.Base(s.Dir)
 	if s.ID == "" || s.ID == "." || s.ID == ".." || strings.ContainsAny(s.ID, `/\`) || s.Dir == "" {
-		return fmt.Errorf("invalid freebuff chat id %q", s.ID)
+		return "", session.Session{}, fmt.Errorf("invalid freebuff chat id %q", s.ID)
 	}
 	dir := filepath.Join(f.Home, "projects", project, "chats", s.ID)
 	found, ok := readChat(dir, project)
 	if !ok {
-		return fmt.Errorf("freebuff chat %q not found", s.ID)
+		return "", session.Session{}, fmt.Errorf("freebuff chat %q not found", s.ID)
 	}
-	return writeMessages(dir, found, w)
+	return dir, found, nil
 }

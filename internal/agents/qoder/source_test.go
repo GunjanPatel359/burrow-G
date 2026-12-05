@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -79,5 +80,39 @@ func copyFile(t *testing.T, from, to string) {
 func TestList_MissingFolder(t *testing.T) {
 	if _, err := (Source{Home: filepath.Join(t.TempDir(), "nope")}).List(); !errors.Is(err, agents.ErrMissing) {
 		t.Errorf("err = %v, want agents.ErrMissing", err)
+	}
+}
+
+// Files names the session's own files, never another session's or a
+// shared one, and skips the optional folders it doesn't have.
+func TestFiles(t *testing.T) {
+	home := t.TempDir()
+	for _, p := range []string{
+		"projects/p/abc.jsonl", "projects/p/abc/subagents/x.jsonl", "file-history/abc/1",
+		"tasks/abc/1", "session-env/abc/env",
+		"projects/p/other.jsonl", "projects/p/other/x", "file-history/other/1", "history.jsonl",
+	} {
+		touch(t, filepath.Join(home, p))
+	}
+	root, paths, err := Source{Home: home}.Files(session.Session{ID: "abc"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"projects/p/abc.jsonl", "projects/p/abc", "file-history/abc", "session-env/abc", "tasks/abc"}
+	if root != home || !slices.Equal(paths, want) {
+		t.Errorf("Files() = %q, %q; want %q, %q", root, paths, home, want)
+	}
+	if _, _, err := (Source{Home: home}).Files(session.Session{ID: "nope"}); err == nil {
+		t.Error("want an error for a session that isn't there")
+	}
+}
+
+func touch(t *testing.T, path string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, nil, 0o644); err != nil {
+		t.Fatal(err)
 	}
 }

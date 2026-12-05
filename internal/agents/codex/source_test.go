@@ -51,15 +51,24 @@ func TestResumeCommand(t *testing.T) {
 	}
 }
 
-func TestDelete_NotSupported(t *testing.T) {
-	if err := (Source{}).Delete(session.Session{ID: "c1"}, t.TempDir()); err == nil {
-		t.Error("want an error: delete is not supported for codex yet")
-	}
-}
-
 // The command each CLI's --help documents for a first prompt (spec 0004).
 func TestStartCommand(t *testing.T) {
 	if got, want := (Source{}).StartCommand("hi"), []string{"codex", "hi"}; !slices.Equal(got, want) {
 		t.Errorf("StartCommand() = %q, want %q", got, want)
+	}
+}
+
+// Files is the rollout alone: session_index.jsonl is every thread's.
+func TestFiles(t *testing.T) {
+	root, paths, err := Source{Home: "testdata"}.Files(session.Session{ID: "c1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"sessions/2026/11/01/rollout-a.jsonl"}
+	if root != "testdata" || !slices.Equal(paths, want) {
+		t.Errorf("Files() = %q, %q; want testdata, %q", root, paths, want)
+	}
+	if _, _, err := (Source{Home: "testdata"}).Files(session.Session{ID: "nope"}); err == nil {
+		t.Error("want an error for a session that isn't there")
 	}
 }

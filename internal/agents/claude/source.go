@@ -1,7 +1,6 @@
 package claude
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -56,8 +55,16 @@ func (Source) StartCommand(prompt string) []string {
 	return []string{"claude", prompt}
 }
 
-func (Source) Delete(s session.Session, trashDir string) error {
-	return errors.New("not implemented")
+func (c Source) Files(s session.Session) (string, []string, error) {
+	path, err := c.sessionFile(s.ID)
+	if err != nil {
+		return "", nil, err
+	}
+	return agents.Own(c.Home, path,
+		strings.TrimSuffix(path, ".jsonl"),          // subagents, tool results, /rename title
+		filepath.Join(c.Home, "file-history", s.ID), // rewind checkpoints
+		filepath.Join(c.Home, "session-env", s.ID),
+	)
 }
 
 // Export reads the session's JSONL file itself: Claude has no structured

@@ -3,7 +3,6 @@ package copilot
 
 import (
 	"database/sql"
-	"errors"
 	"os"
 	"time"
 
@@ -72,8 +71,10 @@ func (Source) StartCommand(prompt string) []string {
 	return []string{"copilot", "-i", prompt}
 }
 
-func (Source) Delete(s session.Session, trashDir string) error {
-	return errors.New("delete not supported for copilot yet")
+// Files: sessions are rows in the agent's database, which burrow-G never
+// writes.
+func (Source) Files(session.Session) (string, []string, error) {
+	return "", nil, agents.ErrUnsupported
 }
 
 // Export reads the session's event log itself: Copilot has no export

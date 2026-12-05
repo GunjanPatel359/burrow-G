@@ -82,15 +82,16 @@ func TestResumeCommand(t *testing.T) {
 	}
 }
 
-func TestDelete_NotSupported(t *testing.T) {
-	if err := (Source{}).Delete(session.Session{ID: "a1"}, t.TempDir()); err == nil {
-		t.Error("want an error: delete is not supported for copilot yet")
-	}
-}
-
 // The command each CLI's --help documents for a first prompt (spec 0004).
 func TestStartCommand(t *testing.T) {
 	if got, want := (Source{}).StartCommand("hi"), []string{"copilot", "-i", "hi"}; !slices.Equal(got, want) {
 		t.Errorf("StartCommand() = %q, want %q", got, want)
+	}
+}
+
+// Files: sessions live in the agent's database, never written.
+func TestFiles_Unsupported(t *testing.T) {
+	if _, _, err := (Source{}).Files(session.Session{ID: "a1"}); !errors.Is(err, agents.ErrUnsupported) {
+		t.Errorf("Files() = %v, want agents.ErrUnsupported", err)
 	}
 }

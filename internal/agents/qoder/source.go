@@ -1,7 +1,6 @@
 package qoder
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -56,8 +55,17 @@ func (Source) StartCommand(prompt string) []string {
 	return []string{"qodercli", "-i", prompt}
 }
 
-func (Source) Delete(s session.Session, trashDir string) error {
-	return errors.New("not implemented")
+func (q Source) Files(s session.Session) (string, []string, error) {
+	path, err := q.sessionFile(s.ID)
+	if err != nil {
+		return "", nil, err
+	}
+	return agents.Own(q.Home, path,
+		strings.TrimSuffix(path, ".jsonl"),          // subagents, tool results, /rename title
+		filepath.Join(q.Home, "file-history", s.ID), // rewind checkpoints
+		filepath.Join(q.Home, "session-env", s.ID),
+		filepath.Join(q.Home, "tasks", s.ID),
+	)
 }
 
 // Export reads the session's JSONL file itself: Qoder has no export

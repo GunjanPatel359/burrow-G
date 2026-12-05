@@ -80,8 +80,10 @@ func (Source) StartCommand(prompt string) []string {
 	return []string{"opencode", "--prompt", prompt}
 }
 
-func (Source) Delete(s session.Session, trashDir string) error {
-	return errors.New("not implemented")
+// Files: sessions are rows in the agent's database, which burrow-G never
+// writes.
+func (Source) Files(session.Session) (string, []string, error) {
+	return "", nil, agents.ErrUnsupported
 }
 
 // Export uses OpenCode's own structured export (export.go).
