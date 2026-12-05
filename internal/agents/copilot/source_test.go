@@ -24,6 +24,8 @@ func TestList(t *testing.T) {
 		CREATE TABLE sessions (id TEXT, cwd TEXT, summary TEXT, updated_at TEXT);
 		INSERT INTO sessions VALUES ('a1', '/tmp/x', 'Review App', '2026-08-20T11:45:47.227Z');
 		INSERT INTO sessions VALUES ('a2', '/tmp/y', NULL, '2026-07-07T14:59:47.556Z');
+		INSERT INTO sessions VALUES ('a3', NULL, 'No cwd', '2026-07-07T14:59:47.556Z');
+		INSERT INTO sessions VALUES ('a4', '/tmp/z', 'No time', NULL);
 	`)
 	db.Close()
 	if err != nil {
@@ -51,6 +53,12 @@ func TestList(t *testing.T) {
 	}
 	if byID["a2"].Title != "(untitled)" {
 		t.Errorf("a2 title = %q, want (untitled)", byID["a2"].Title)
+	}
+	if _, ok := byID["a3"]; ok {
+		t.Error("row with NULL cwd should be skipped")
+	}
+	if a4, ok := byID["a4"]; !ok || !a4.LastUsed.IsZero() {
+		t.Errorf("a4 = %+v, want kept with zero time", a4)
 	}
 }
 

@@ -76,6 +76,15 @@ func TestList(t *testing.T) {
 				INSERT INTO session_v2 VALUES ('ses_3', NULL, '/tmp/p', NULL, 1794402177784);`,
 			want: []session.Session{{Agent: "opencode", ID: "ses_3", Title: "(untitled)", Dir: "/tmp/p", LastUsed: time.UnixMilli(1794402177784)}},
 		},
+		{
+			// A NULL directory or time must not fail the whole list.
+			name: "NULL directory row skipped, NULL time kept",
+			script: `CREATE TABLE session_v2 ` + columns + `;
+				INSERT INTO session_v2 VALUES ('ses_bad', 'No dir', NULL, NULL, 1794402177999);
+				INSERT INTO session_v2 VALUES ('ses_1', 'Fix auth', '/tmp/p', NULL, 1794402177784);
+				INSERT INTO session_v2 VALUES ('ses_4', 'No time', '/tmp/q', NULL, NULL);`,
+			want: []session.Session{fixAuth, {Agent: "opencode", ID: "ses_4", Title: "No time", Dir: "/tmp/q", LastUsed: time.UnixMilli(0)}},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

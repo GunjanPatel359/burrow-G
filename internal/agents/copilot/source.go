@@ -33,7 +33,9 @@ func (c Source) List() ([]session.Session, error) {
 	}
 	defer db.Close()
 
-	rows, err := db.Query(`SELECT id, cwd, summary, updated_at FROM sessions`)
+	// A row with no folder can't be resumed, so it is skipped, not the
+	// whole list; other NULLs read as empty.
+	rows, err := db.Query(`SELECT id, cwd, COALESCE(summary, ''), COALESCE(updated_at, '') FROM sessions WHERE cwd != ''`)
 	if err != nil {
 		return nil, err
 	}
@@ -41,13 +43,10 @@ func (c Source) List() ([]session.Session, error) {
 
 	var list []session.Session
 	for rows.Next() {
-		var id, cwd, updated string
-		var summary sql.NullString
-		if err := rows.Scan(&id, &cwd, &summary, &updated); err != nil {
+		var id, cwd, title, updated string
+		if err := rows.Scan(&id, &cwd, &title, &updated); err != nil {
 			return nil, err
 		}
-
-		title := summary.String
 		if title == "" {
 			title = "(untitled)"
 		}
