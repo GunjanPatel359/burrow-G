@@ -8,8 +8,9 @@ import (
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 )
 
-// Save replaces one agent's sessions and drops the bookmarks of sessions that
-// are gone.
+// Save replaces one agent's sessions. Bookmarks are kept even when a session
+// is missing from the list: readers skip unreadable files silently, and the
+// bookmark stays hidden until the session comes back.
 func (d *DB) Save(agent string, list []session.Session) error {
 	tx, err := d.sql.Begin()
 	if err != nil {
@@ -20,18 +21,17 @@ func (d *DB) Save(agent string, list []session.Session) error {
 	if _, err := tx.Exec(`DELETE FROM sessions WHERE agent = ?`, agent); err != nil {
 		return err
 	}
+	// A reader may return one id twice; keep the newest copy.
 	for _, s := range list {
 		_, err := tx.Exec(
-			`INSERT INTO sessions (agent, id, title, dir, last_used) VALUES (?, ?, ?, ?, ?)`,
+			`INSERT INTO sessions (agent, id, title, dir, last_used) VALUES (?, ?, ?, ?, ?)
+			 ON CONFLICT (agent, id) DO UPDATE SET title = excluded.title, dir = excluded.dir, last_used = excluded.last_used
+			 WHERE excluded.last_used > sessions.last_used`,
 			agent, s.ID, s.Title, s.Dir, s.LastUsed.UnixMilli(),
 		)
 		if err != nil {
 			return err
 		}
-	}
-	_, err = tx.Exec(`DELETE FROM bookmarks WHERE agent = ? AND id NOT IN (SELECT id FROM sessions WHERE agent = ?)`, agent, agent)
-	if err != nil {
-		return err
 	}
 	return tx.Commit()
 }

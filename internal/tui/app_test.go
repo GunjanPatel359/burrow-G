@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -62,7 +63,9 @@ func testModelWith(t *testing.T, term launch.Terminal, dir string) (model, *db.D
 	qoder := fakeSource{name: "qoder", list: []session.Session{
 		{Agent: "qoder", ID: "qqq", Title: "Qoder work", Dir: "/tmp", LastUsed: time.Now()},
 	}}
-	return newModel(store, []session.Source{claude, qoder}, "/home/u", term, theme.Env{}, alwaysDark), store
+	m := newModel(store, []session.Source{claude, qoder}, "/home/u", term, theme.Env{}, alwaysDark)
+	m.lookPath = func(name string) (string, error) { return "/bin/" + name, nil } // every agent installed
+	return m, store
 }
 
 var (
@@ -249,6 +252,53 @@ func TestOResumesHere(t *testing.T) {
 	m, cmd := press(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("o")})
 	if l := m.launch; l == nil || l.Dir != "/tmp" || !slices.Equal(l.Argv, []string{"claude", "--resume", "aaa"}) || !quits(cmd) {
 		t.Errorf("o should resume here; launch = %+v", m.launch)
+	}
+}
+
+// A session that can't be resumed keeps the TUI open with the reason, in
+// place and in a new tab, instead of failing after the TUI is gone.
+func TestResumeChecksFirst(t *testing.T) {
+	noClaude := func(name string) (string, error) {
+		if name == "claude" {
+			return "", errors.New("not found")
+		}
+		return "/bin/" + name, nil
+	}
+	for _, tt := range []struct {
+		name     string
+		term     *fakeTerminal
+		dir      string
+		lookPath func(string) (string, error)
+		want     string
+	}{
+		{"here, folder gone", nil, "/nonexistent/dir", nil, "folder no longer exists"},
+		{"here, program missing", nil, "/tmp", noClaude, "claude not found on PATH"},
+		{"new tab, program missing", &fakeTerminal{}, "/tmp", noClaude, "claude not found on PATH"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var term launch.Terminal
+			if tt.term != nil {
+				term = tt.term
+			}
+			m, _ := testModelWith(t, term, tt.dir)
+			if tt.lookPath != nil {
+				m.lookPath = tt.lookPath
+			}
+			m = deliver(m, m.Init())
+
+			m, _ = press(m, enter)
+			m, cmd := press(m, enter)
+			if quits(cmd) {
+				t.Fatal("the TUI quit")
+			}
+			m = deliver(m, cmd)
+			if m.launch != nil || (tt.term != nil && len(tt.term.opened) != 0) {
+				t.Errorf("resumed anyway: launch %+v", m.launch)
+			}
+			if !strings.Contains(m.status.View(), tt.want) {
+				t.Errorf("status = %q, want %q", m.status.View(), tt.want)
+			}
+		})
 	}
 }
 
@@ -782,5 +832,50 @@ func TestThemeWithoutColorsSaysWhy(t *testing.T) {
 		if got, _ := store.Setting("theme"); got != "nord" {
 			t.Errorf("depth %v: the choice should still be saved, got %q", d, got)
 		}
+	}
+}
+
+// refreshed lists the agents cmd re-reads.
+func refreshed(cmd tea.Cmd) []string {
+	var names []string
+	for _, msg := range run(cmd) {
+		if r, ok := msg.(refreshedMsg); ok {
+			names = append(names, r.agent)
+		}
+	}
+	slices.Sort(names)
+	return names
+}
+
+// Startup and r refresh every agent, so every count is current; moving
+// between agents only reads the saved index (#28).
+func TestRefreshOnlyAtStartAndR(t *testing.T) {
+	m, store := testModel(t)
+	if got := refreshed(m.Init()); !slices.Equal(got, []string{"claude", "qoder"}) {
+		t.Errorf("startup refreshed %v, want every agent", got)
+	}
+	m = deliver(m, m.Init())
+	if counts, _ := store.Counts(); counts["qoder"] != 1 {
+		t.Errorf("qoder count = %d before visiting it, want 1", counts["qoder"])
+	}
+
+	m, cmd := press(m, down)
+	for _, msg := range run(cmd) {
+		if _, ok := msg.(agentlist.SelectedMsg); !ok {
+			continue
+		}
+		next, more := m.Update(msg)
+		m = next.(model)
+		if got := refreshed(more); len(got) != 0 {
+			t.Errorf("moving to an agent refreshed %v, want none", got)
+		}
+	}
+	if m.agent.Name() != "qoder" {
+		t.Fatalf("agent = %s, want qoder", m.agent.Name())
+	}
+
+	_, cmd = press(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	if got := refreshed(cmd); !slices.Equal(got, []string{"claude", "qoder"}) {
+		t.Errorf("r refreshed %v, want every agent", got)
 	}
 }

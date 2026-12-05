@@ -23,6 +23,7 @@ Each folder here reads one agent CLI's sessions and turns them into the shared `
 - `Export` writes the portable format (spec 0003): the agent's own structured export if it has one, else an inline reader in the agent's package. Return `session.ErrUnsupported` until then. Every `Source` method, `Export` included, lives in the agent's `source.go`; a long reader behind it goes in one `export.go` (Claude), like `parse.go` behind `List`.
 - Parsers stop reading a file as soon as they have title and folder. Title order: the agent's own title (Claude `/rename` sidecar, ai-title, thread name), then the first prompt, then `(untitled)`.
 - Skip unreadable or folderless files instead of failing the whole list.
+- Don't de-duplicate ids in a reader: `db.Save` keeps the newest session of a repeated id.
 - Tests build fixtures in `testdata/` or a temp SQLite file with only the columns `List` reads.
 
 ## Gotchas

@@ -67,6 +67,33 @@ func TestSaveAndList(t *testing.T) {
 	}
 }
 
+// A reader may return one id twice (a copied file, Freebuff chat ids that
+// repeat across projects); Save keeps the newest, and the first on a tie.
+func TestSave_DuplicateIDKeepsNewest(t *testing.T) {
+	d := openTest(t)
+	stale := session.Session{Agent: "claude", ID: "dup", Title: "stale", Dir: "/tmp/a", LastUsed: now.Add(-48 * time.Hour)}
+	fresh := session.Session{Agent: "claude", ID: "dup", Title: "fresh", Dir: "/tmp/b", LastUsed: now}
+	for _, list := range [][]session.Session{{stale, fresh}, {fresh, stale}} {
+		if err := d.Save("claude", list); err != nil {
+			t.Fatalf("Save: %v", err)
+		}
+		got, err := d.List("claude")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != 1 || got[0] != fresh {
+			t.Errorf("got %+v, want only fresh", got)
+		}
+	}
+
+	twin := fresh
+	twin.Title = "twin"
+	d.Save("claude", []session.Session{fresh, twin})
+	if got, _ := d.List("claude"); len(got) != 1 || got[0].Title != "fresh" {
+		t.Errorf("tie: got %+v, want the first", got)
+	}
+}
+
 func TestSetBookmark_OnAndOff(t *testing.T) {
 	d := openTest(t)
 	d.Save("claude", []session.Session{older, newer})
@@ -91,17 +118,19 @@ func TestSetBookmark_OnAndOff(t *testing.T) {
 	}
 }
 
-func TestSave_DropsBookmarksOfGoneSessions(t *testing.T) {
+func TestSave_KeepsBookmarksOfMissingSessions(t *testing.T) {
 	d := openTest(t)
 	d.Save("claude", []session.Session{older, newer})
 	d.SetBookmark(older, true)
-	d.SetBookmark(session.Session{Agent: "codex", ID: "other"}, true)
 
 	d.Save("claude", []session.Session{newer})
-	var n int
-	d.sql.QueryRow(`SELECT COUNT(*) FROM bookmarks`).Scan(&n)
-	if n != 1 {
-		t.Errorf("bookmarks = %d, want only codex's left", n)
+	if list, _ := d.List("claude"); len(list) != 1 || list[0].Bookmarked {
+		t.Errorf("missing session should be hidden: %+v", list)
+	}
+
+	d.Save("claude", []session.Session{older, newer})
+	if list, _ := d.List("claude"); !list[0].Bookmarked || list[0].ID != older.ID {
+		t.Errorf("bookmark lost after session returned: %+v", list)
 	}
 }
 

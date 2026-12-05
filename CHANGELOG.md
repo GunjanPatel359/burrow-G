@@ -10,14 +10,22 @@
 
 ### Changed
 
-- Save to file now writes to `~/burrow-g/exports/<title>.jsonl`, named after the session's
-  title, so a saved session is easy to find. A file of that name that holds another session
-  is never overwritten; the agent and a short id are added instead. The status line shows
-  where the file went. Exports made while continuing in another agent stay in
+- Save to file now writes to `~/burrow-g/exports/<title> (<agent>-<id>).jsonl`, named after
+  the session's title, so a saved session is easy to find, and its agent and full id, so two
+  sessions never share a name. A session with no title is saved as `(<agent>-<id>).jsonl`.
+  No file is ever overwritten: saving again writes `<name> (1).jsonl`, then `(2)`, and so on.
+  The status line shows where the file went. Exports made while continuing in another agent stay in
   `~/.local/share/burrow-g/exports/`.
 
 ### Fixed
 
+- The agents pane shows the right session count for every agent from the start: burrow-G
+  refreshes every agent in the background when it starts and when you press `r`, not only the
+  first one. Moving between agents now just shows the saved list, without re-reading it (#28).
+- Resuming a session whose folder is gone, or whose agent isn't on your `PATH`, now keeps the
+  TUI open with the reason in the status line (`folder no longer exists: …`,
+  `freebuff not found on PATH`). Before, resuming in place closed the TUI first and failed in
+  the bare terminal, and a new tab opened only to say the command wasn't found.
 - Session titles with skin-tone emoji, ZWJ emoji (families, professions) or Indic scripts no
   longer break the TUI: rows stay inside their pane in GNOME Terminal, Ptyxis and the
   JetBrains terminal, the `e` dialog keeps its frame, and long CJK or emoji titles are cut so
