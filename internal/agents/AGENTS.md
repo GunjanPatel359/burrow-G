@@ -8,7 +8,7 @@ Each folder here reads one agent CLI's sessions and turns them into the shared `
 
 | File | Owns |
 |---|---|
-| `agents.go` | `Source` interface, `ErrMissing`, `ErrUnsupported` |
+| `agents.go` | `Source` interface, `ErrMissing`, `ErrUnsupported`, `Move` (renames a session's paths, undoes a half done move) |
 | `internal/session/session.go` | `Session`, `Sort` (shared data, not agent code) |
 | `claude/`, `qoder/` | JSONL files under `~/.claude/projects/*/` and `~/.qoder/projects/*/`; `parse.go` reads title and folder |
 | `opencode/source.go` | `~/.local/share/opencode/opencode.db`, table `session_v2` or `session` |
@@ -18,9 +18,10 @@ Each folder here reads one agent CLI's sessions and turns them into the shared `
 
 ## Conventions
 
-- Adding an agent: new folder with `source.go` (`Name`, `List`, `ResumeCommand`, `StartCommand`, `Delete`, `Export`), a test file with `var _ agents.Source = Source{}`, then add it to `sources` in `cmd/burrow-g/main.go` and the README table.
+- Adding an agent: new folder with `source.go` (`Name`, `List`, `ResumeCommand`, `StartCommand`, `Trash`, `Restore`, `Export`), a test file with `var _ agents.Source = Source{}`, then add it to `sources` in `cmd/burrow-g/main.go` and the README table.
 - `Name()` is the stable key stored in the index (`claude`, `qoder`, …). Never rename it.
-- Read only, always. SQLite opens as `file:<path>?mode=ro`. `Delete` returns a "not implemented" error for now.
+- Read only, except `Trash` and `Restore` (spec 0006). SQLite opens as `file:<path>?mode=ro`.
+- `Trash(s, dir)` moves one session into `dir` in the agent's own layout; `Restore(s, dir)` finds it there with the same lookup (`Source{Home: dir}`) and moves it back. Each works out the session's paths itself (the main file first, optional folders only if present) and calls `agents.Move`; no helper between them. Leave out files other sessions share (Claude's `history.jsonl`, Codex's `session_index.jsonl`). Agents that keep sessions in their database (OpenCode, Copilot) return `agents.ErrUnsupported` until they get their own.
 - `Export` writes the portable format (spec 0003): the agent's own structured export if it has one, else an inline reader in the agent's package. Return `agents.ErrUnsupported` until then. Every `Source` method, `Export` included, lives in the agent's `source.go`; a long reader behind it goes in one `export.go` (Claude), like `parse.go` behind `List`.
 - Parsers stop reading a file as soon as they have title and folder. Title order: the agent's own title (Claude `/rename` sidecar, ai-title, thread name), then the first prompt, then `(untitled)`.
 - Skip unreadable or folderless files instead of failing the whole list.

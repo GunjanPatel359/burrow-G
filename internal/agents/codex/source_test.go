@@ -2,6 +2,8 @@ package codex
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -51,15 +53,45 @@ func TestResumeCommand(t *testing.T) {
 	}
 }
 
-func TestDelete_NotSupported(t *testing.T) {
-	if err := (Source{}).Delete(session.Session{ID: "c1"}, t.TempDir()); err == nil {
-		t.Error("want an error: delete is not supported for codex yet")
-	}
-}
-
 // The command each CLI's --help documents for a first prompt (spec 0004).
 func TestStartCommand(t *testing.T) {
 	if got, want := (Source{}).StartCommand("hi"), []string{"codex", "hi"}; !slices.Equal(got, want) {
 		t.Errorf("StartCommand() = %q, want %q", got, want)
+	}
+}
+
+// Trash moves the rollout into dir and Restore brings it back; the shared
+// thread index stays.
+func TestTrashRestore(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	rollout := "sessions/2026/11/01/rollout-a.jsonl"
+	for _, p := range []string{rollout, "session_index.jsonl"} {
+		data, err := os.ReadFile(filepath.Join("testdata", p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(home, p)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(home, p), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	src, s := Source{Home: home}, session.Session{ID: "c1"}
+
+	if err := src.Trash(s, dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, rollout)); err != nil {
+		t.Errorf("rollout not in the trash: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(home, "session_index.jsonl")); err != nil {
+		t.Errorf("shared index moved: %v", err)
+	}
+	if err := src.Restore(s, dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(home, rollout)); err != nil {
+		t.Errorf("rollout not restored: %v", err)
 	}
 }
