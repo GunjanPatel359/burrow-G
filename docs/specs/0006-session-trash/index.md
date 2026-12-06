@@ -108,3 +108,4 @@ Not in this PR. Trash commands arrive with the Cobra move (#71).
 
 - Deleting a session that is open in its agent: if the agent writes again, it recreates a partial file. Nothing is lost: the trash copy stays whole, and restore refuses to overwrite until that file is removed. A check on recent changes was considered and dropped: a time window only guesses, and the confirm step plus refuse to overwrite already keep data safe.
 - Never open Freebuff's `log.jsonl`; a rename doesn't read it.
+- A record that fails after files moved (index locked by another burrow-G, disk full) puts the files back: `Delete` moves them home, `Restore` moves them back to the trash, so the action can just be tried again (#77). If that undo fails too, deleting again replaces the stale row, and expiry keeps the bookmark of a session that is listed again.

@@ -1,6 +1,7 @@
 package trash
 
 import (
+	"database/sql"
 	"errors"
 	"os"
 	"path/filepath"
@@ -44,16 +45,18 @@ type fixture struct {
 	src   fileSource
 	dir   string // the trash folder
 	s     session.Session
+	path  string // the index file
 }
 
 func setup(t *testing.T) fixture {
 	t.Helper()
-	store, err := db.Open(filepath.Join(t.TempDir(), "sessions.db"), "0.0.3")
+	path := filepath.Join(t.TempDir(), "sessions.db")
+	store, err := db.Open(path, "0.0.3")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { store.Close() })
-	f := fixture{store: store, src: fileSource{home: t.TempDir()}, dir: filepath.Join(t.TempDir(), "trash"),
+	f := fixture{store: store, path: path, src: fileSource{home: t.TempDir()}, dir: filepath.Join(t.TempDir(), "trash"),
 		s: session.Session{Agent: "claude", ID: "abc", Title: "Fix login", Dir: "/tmp/p", LastUsed: now.Add(-time.Hour)}}
 	if err := os.WriteFile(filepath.Join(f.src.home, "abc.jsonl"), []byte("hello"), 0o644); err != nil {
 		t.Fatal(err)
@@ -129,9 +132,7 @@ func TestDelete_UnsupportedChangesNothing(t *testing.T) {
 // If the record can't be written, the files go back home.
 func TestDelete_RecordFailsPutsFilesBack(t *testing.T) {
 	f := setup(t)
-	if err := f.store.Trash(f.s, now); err != nil { // a row already there: the insert fails
-		t.Fatal(err)
-	}
+	defer lock(t, f.path)()
 	if err := Delete(f.store, f.dir, f.src, f.s, now); err == nil {
 		t.Fatal("want an error")
 	}
@@ -227,5 +228,46 @@ func TestExpire_KeepsRecordIfFolderStays(t *testing.T) {
 	}
 	if len(trashed(t, f.store)) != 1 {
 		t.Error("record dropped while the folder is still there")
+	}
+}
+
+// lock holds the index's write lock, as another burrow-G writing would,
+// until the returned func is called.
+func lock(t *testing.T, path string) func() {
+	t.Helper()
+	other, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := other.Exec("BEGIN IMMEDIATE"); err != nil {
+		t.Fatal(err)
+	}
+	return func() { other.Close() }
+}
+
+// Another burrow-G writing locks the index while this one restores (#77):
+// the files go back to the trash, the row stays, and a second u works.
+func TestRestore_RecordFailsPutsFilesBack(t *testing.T) {
+	f := setup(t)
+	if err := Delete(f.store, f.dir, f.src, f.s, now); err != nil {
+		t.Fatal(err)
+	}
+	unlock := lock(t, f.path)
+	if err := Restore(f.store, f.dir, f.src, trashed(t, f.store)[0]); err == nil {
+		t.Fatal("Restore with the index locked: want an error")
+	}
+	if exists(filepath.Join(f.src.home, "abc.jsonl")) || !exists(filepath.Join(f.dir, "claude-abc", "abc.jsonl")) {
+		t.Error("files not back in the trash after a failed restore")
+	}
+	if len(trashed(t, f.store)) != 1 {
+		t.Error("trash row lost after a failed restore")
+	}
+
+	unlock()
+	if err := Restore(f.store, f.dir, f.src, trashed(t, f.store)[0]); err != nil {
+		t.Fatalf("second restore: %v", err)
+	}
+	if !exists(filepath.Join(f.src.home, "abc.jsonl")) || listed(t, f.store) != 1 {
+		t.Error("session not back after the second restore")
 	}
 }
