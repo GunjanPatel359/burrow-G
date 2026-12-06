@@ -46,9 +46,10 @@ func Delete(store *db.DB, dir string, src agents.Source, s session.Session, now 
 	return nil
 }
 
-// Restore moves t back into its agent and lists it again. The emptied
-// folder is removed; anything still in it stays, named in the error, so a
-// file the agent didn't take back is never lost.
+// Restore moves t back into its agent and lists it again. If the record
+// fails, the files go back to the trash, so u can be tried again (#77). The
+// emptied folder is removed; anything still in it stays, named in the error,
+// so a file the agent didn't take back is never lost.
 func Restore(store *db.DB, dir string, src agents.Source, t db.Trashed) error {
 	folder, err := Folder(dir, t.Session)
 	if err != nil {
@@ -58,7 +59,7 @@ func Restore(store *db.DB, dir string, src agents.Source, t db.Trashed) error {
 		return err
 	}
 	if err := store.Untrash(t.Session); err != nil {
-		return err
+		return errors.Join(err, src.Trash(t.Session, folder))
 	}
 	return removeEmpty(folder)
 }

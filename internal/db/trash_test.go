@@ -108,6 +108,37 @@ func TestUntrashAndPurge(t *testing.T) {
 	}
 }
 
+// A failed restore can leave a row while the session is listed again (#77):
+// deleting it again replaces the row, and Purge keeps its bookmark.
+func TestTrash_StaleRow(t *testing.T) {
+	d := openTest(t)
+	if err := d.SetBookmark(older, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Trash(older, now.Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Save("claude", []session.Session{older}); err != nil { // listed again
+		t.Fatal(err)
+	}
+	if err := d.Purge(older); err != nil {
+		t.Fatal(err)
+	}
+	if !bookmarked(t, d, older) {
+		t.Error("Purge dropped the bookmark of a session that is listed again")
+	}
+
+	if err := d.Trash(older, now.Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Trash(older, now); err != nil {
+		t.Fatalf("Trash over a stale row: %v", err)
+	}
+	if list, err := d.Trashed(); err != nil || len(list) != 1 || !list[0].DeletedAt.Equal(now.Truncate(time.Millisecond)) {
+		t.Errorf("Trashed() = %+v, %v; want one row deleted now", list, err)
+	}
+}
+
 // A file made before the trash existed (0.0.2, the latest patch) gains the
 // table on Open, with no patch: schema runs on every start.
 func TestOpen_AddsTrashToOlderFile(t *testing.T) {
