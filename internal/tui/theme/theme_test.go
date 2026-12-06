@@ -28,9 +28,11 @@ func TestNames(t *testing.T) {
 
 func TestNames_AllThemes(t *testing.T) {
 	want := []string{
-		"ayu-mirage", "catppuccin-latte", "catppuccin-mocha", "dracula", "everforest-dark",
-		"github-dark", "github-light", "gruvbox-dark", "kanagawa", "monokai", "nord", "one-dark",
-		"rose-pine", "rose-pine-dawn", "solarized-dark", "solarized-light", "tokyo-night",
+		"ayu-mirage", "catppuccin-latte", "catppuccin-mocha", "cheesecake", "cocoa", "dracula",
+		"everblush", "everforest-dark", "github-dark", "github-light", "gruvbox-dark", "hanok",
+		"iceberg-dark", "iceberg-light", "kanagawa", "lavender", "lil-dragon", "lilac-mist", "luna",
+		"monokai", "moonlight", "nord", "nord-light", "olivia", "one-dark", "rose-pine",
+		"rose-pine-dawn", "serika-dark", "solarized-dark", "solarized-light", "tokyo-night",
 	}
 	if got := Names(); !slices.Equal(got, want) {
 		t.Errorf("Names() = %v, want %v", got, want)
@@ -118,8 +120,8 @@ func TestGlyphSetsAreComplete(t *testing.T) {
 				t.Errorf("%s.%s is empty", name, v.Type().Field(i).Name)
 			}
 		}
-		if len(g.Spinner.Frames) == 0 || g.Spinner.FPS <= 0 || slices.Contains(g.Corners[:], "") {
-			t.Errorf("%s spinner or corners incomplete: %+v", name, g)
+		if len(g.Spinner.Frames) == 0 || g.Spinner.FPS <= 0 || slices.Contains(g.Corners[:], "") || slices.Contains(g.Box[:], "") {
+			t.Errorf("%s spinner, corners or box incomplete: %+v", name, g)
 		}
 	}
 }

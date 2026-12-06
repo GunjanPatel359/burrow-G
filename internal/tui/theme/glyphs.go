@@ -13,9 +13,10 @@ type GlyphSet struct {
 	Down     string
 	Left     string
 	Right    string
-	Ellipsis string // cut text, in progress
-	Times    string // sizes, as in 40×8
-	Corners  [4]string
+	Ellipsis string    // cut text, in progress
+	Times    string    // sizes, as in 40×8
+	Corners  [4]string // dialog frame
+	Box      [6]string // panel frame: four corners, edge, side
 	Spinner  Spinner
 }
 
@@ -27,7 +28,7 @@ type Spinner struct {
 
 var Unicode = GlyphSet{
 	Marker:   "▌",
-	Star:     "★",
+	Star:     "✸",
 	Dot:      "●",
 	VLine:    "│",
 	HLine:    "─",
@@ -39,6 +40,7 @@ var Unicode = GlyphSet{
 	Ellipsis: "…",
 	Times:    "×",
 	Corners:  [4]string{"╭", "╮", "╰", "╯"},
+	Box:      [6]string{"┏", "┓", "┗", "┛", "━", "┃"},
 	Spinner:  Spinner{Frames: []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}, FPS: 12},
 }
 
@@ -56,5 +58,6 @@ var ASCII = GlyphSet{
 	Ellipsis: "...",
 	Times:    "x",
 	Corners:  [4]string{"+", "+", "+", "+"},
+	Box:      [6]string{"+", "+", "+", "+", "-", "|"},
 	Spinner:  Spinner{Frames: []string{"|", "/", "-", `\`}, FPS: 10},
 }

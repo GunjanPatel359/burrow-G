@@ -15,8 +15,9 @@ import (
 //
 //	Agents │ Claude Code · 59
 //	list   │ sessions list
-//	       │ ──────────
-//	       │ details
+//	       │ ┏━ session ━━┓
+//	       │ ┃ details    ┃
+//	       │ ┗━━━━━━━━━━━━┛
 //	─────────────────────────
 //	status line
 //
@@ -46,13 +47,13 @@ func (m model) listHeight() int {
 	if m.short() {
 		return max(m.bodyHeight()-1, 1)
 	}
-	return max(m.bodyHeight()-2-theme.DetailsHeight, 1)
+	return max(m.bodyHeight()-3-theme.DetailsHeight, 1) // header, details and the two rows of its frame
 }
 
 func (m *model) resize() {
 	m.agents.SetSize(m.leftWidth(), m.bodyHeight()-1)
 	m.sessions.SetSize(m.rightWidth(), m.listHeight())
-	m.details.SetWidth(m.rightWidth())
+	m.details.SetWidth(m.rightWidth() - 3) // inside the frame and the gap before it
 	m.bar.SetWidth(m.width)
 	m.status.SetWidth(m.width)
 	m.helpTop = min(m.helpTop, max(len(m.help)-m.bodyHeight(), 0))
@@ -116,7 +117,9 @@ func (m model) rightView() string {
 	}
 	out := ui.PaneHeader(t, m.sessionsTitle(), m.focus == sessionPane) + "\n" + m.listView()
 	if !m.short() {
-		out += "\n" + ui.Divider(t, m.rightWidth()) + "\n" + m.details.View()
+		// A cell of space keeps the frame off the pane's rule.
+		box := ui.Panel(t, "session", strings.Split(m.details.View(), "\n"), m.rightWidth()-1, false)
+		out += "\n " + strings.Join(box, "\n ")
 	}
 	return out
 }

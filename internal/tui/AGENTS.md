@@ -14,7 +14,7 @@ The Bubble Tea app: an agents pane, a sessions pane with search, a details box, 
 | `keys.go`, `layout.go` | key bindings, sizing of panes |
 | `background.go` | sets the terminal background for the theme, restores it on exit |
 | `components/<name>/model.go` | agentlist, sessionlist, details, statusbar, commandbar, picker (the `e` dialog); each its own model |
-| `theme/palettes.go`, `theme/theme.go` | 17 palettes; `theme.Get` turns one into styles |
+| `theme/palettes.go`, `theme/theme.go` | 31 palettes; `theme.Get` turns one into styles |
 | `theme/env.go`, `theme/looks.go`, `theme/glyphs.go`, `theme/layout.go` | color depth and locale (`theme.Env`), the shared 16 color and no color looks, Unicode and ASCII glyph sets, layout sizes |
 | `ui/` | shared drawing pieces (`Row`, `PaneHeader`, `KeyHints`, `StatusDot`, `Dialog`, `EmptyState`, …), each drawn from a `theme.Theme` |
 
@@ -26,7 +26,7 @@ The Bubble Tea app: an agents pane, a sessions pane with search, a details box, 
 - The open command bar, and the open `e` dialog (picker), take every key first; `ctrl+c` always quits.
 - Errors go to the status bar (`m.status.Error`), never panics or prints.
 - Tests drive the real model: `testModel`/`testModelWith` with a `fakeSource` and a temp database, then `press`, `pressAll`, `deliver` to feed keys and messages.
-- Adding a theme: a palette in `theme/palettes.go` filling all 14 slots (each a `Tone` with hex and 256 index) that passes `go test ./internal/tui/theme` (contrast included), then the README theme list.
+- Adding a theme: a palette in `theme/palettes.go` filling all 11 slots (each a `Tone` with hex and 256 index) that passes `go test ./internal/tui/theme` (contrast and calm included), then the README theme list.
 - Status work: batch the `tea.Cmd` that `m.status.Busy` returns with the job, or the spinner never ticks.
 
 ## Gotchas

@@ -150,7 +150,7 @@ func (m Model) View() string {
 	return strings.Repeat(" ", theme.Gutter) + ui.KeyHints(m.theme, searchKey) + "\n" + m.list.View()
 }
 
-// delegate draws one row: "★ Title ......... 2 hours ago".
+// delegate draws one row: "✸ Title ......... 2 hours ago".
 type delegate struct {
 	theme  theme.Theme
 	active bool

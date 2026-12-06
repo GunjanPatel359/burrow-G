@@ -60,11 +60,19 @@ var (
 	keyCtrlK = tea.KeyMsg{Type: tea.KeyCtrlK}
 )
 
+// inside is the suggestions without the panel's frame.
+func inside(m Model) []string {
+	rows := m.Rows()
+	if len(rows) < 2 {
+		return nil
+	}
+	return rows[1 : len(rows)-1]
+}
+
 func TestTypingShowsSuggestions(t *testing.T) {
 	m := typeText(newBar(t), "th")
-	rows := m.Rows()
-	if len(rows) != 1 || !strings.Contains(rows[0], "theme") {
-		t.Errorf("rows = %q", rows)
+	if rows := m.Rows(); len(rows) != 3 || !strings.Contains(rows[0], "commands") || !strings.Contains(rows[1], "theme") {
+		t.Errorf("rows = %q, want theme in the commands panel", rows)
 	}
 }
 
@@ -170,7 +178,7 @@ func TestEnterOnCommandNeedingValueShowsChoices(t *testing.T) {
 	if !m.Opened() || m.err != nil || m.input.Value() != "theme " {
 		t.Fatalf("opened = %v, err = %v, input = %q", m.Opened(), m.err, m.input.Value())
 	}
-	if rows := m.Rows(); len(rows) != 2 || !strings.Contains(rows[0], "dracula") {
+	if rows := inside(m); len(rows) != 2 || !strings.Contains(rows[0], "dracula") {
 		t.Errorf("rows = %q, want the themes", rows)
 	}
 }
@@ -211,13 +219,13 @@ func TestTabPreviewsCompletedValue(t *testing.T) {
 func TestListScrollsPastSixRows(t *testing.T) {
 	themes := []string{"t01", "t02", "t03", "t04", "t05", "t06", "t07", "t08", "t09", "t10"}
 	m := typeText(newBarWith(t, themes), "theme ")
-	if rows := m.Rows(); len(rows) != 6 || !strings.Contains(rows[0], "t01") {
+	if rows := inside(m); len(rows) != 6 || !strings.Contains(rows[0], "t01") {
 		t.Fatalf("rows = %q, want the first six", rows)
 	}
 	for range 9 {
 		m, _ = press(m, keyDown)
 	}
-	rows := m.Rows()
+	rows := inside(m)
 	if len(rows) != 6 || !strings.Contains(rows[5], "t10") || !strings.Contains(rows[0], "t05") {
 		t.Errorf("after 9 downs rows = %q, want t05..t10", rows)
 	}

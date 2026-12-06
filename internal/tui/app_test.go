@@ -356,8 +356,8 @@ func TestBookmarkMovesToTopAndBack(t *testing.T) {
 	if s, _ := m.sessions.Selected(); s.ID != "old" || !s.Bookmarked {
 		t.Errorf("cursor should stay on Older, now bookmarked; got %+v", s)
 	}
-	if row := firstRow(m); !strings.Contains(row, "★") || !strings.Contains(row, "Older") {
-		t.Errorf("Older should be on top with ★: %q", row)
+	if row := firstRow(m); !strings.Contains(row, "✸") || !strings.Contains(row, "Older") {
+		t.Errorf("Older should be on top with ✸: %q", row)
 	}
 	if !strings.Contains(m.View(), "bookmarked") {
 		t.Errorf("status should say it was bookmarked:\n%s", m.View())
@@ -368,7 +368,7 @@ func TestBookmarkMovesToTopAndBack(t *testing.T) {
 	if s, _ := m.sessions.Selected(); s.ID != "old" || s.Bookmarked {
 		t.Errorf("cursor should stay on Older, no longer bookmarked; got %+v", s)
 	}
-	if row := firstRow(m); strings.Contains(row, "★") || !strings.Contains(row, "Newer") {
+	if row := firstRow(m); strings.Contains(row, "✸") || !strings.Contains(row, "Newer") {
 		t.Errorf("Newer should be back on top: %q", row)
 	}
 }
@@ -381,12 +381,12 @@ func TestBookmarkSurvivesRefreshAndRestart(t *testing.T) {
 
 	m, cmd = press(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
 	m = deliver(m, cmd)
-	if row := firstRow(m); !strings.Contains(row, "★") || !strings.Contains(row, "Older") {
+	if row := firstRow(m); !strings.Contains(row, "✸") || !strings.Contains(row, "Older") {
 		t.Errorf("after refresh: %q", row)
 	}
 
 	again := newModel(store, m.sources, "/home/u", nil, theme.Env{}, alwaysDark)
-	if row := firstRow(again); !strings.Contains(row, "★") || !strings.Contains(row, "Older") {
+	if row := firstRow(again); !strings.Contains(row, "✸") || !strings.Contains(row, "Older") {
 		t.Errorf("after restart: %q", row)
 	}
 }
