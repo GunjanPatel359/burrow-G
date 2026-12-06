@@ -26,8 +26,8 @@ func Row(t theme.Theme, left, right []theme.Part, width int, selected, active bo
 	return marker + line(base, left, right, width) + " "
 }
 
-// SurfaceRow is a Row on the Surface background, for the command bar
-// suggestions. The fill runs through the gap and the padding too.
+// SurfaceRow is a Row on the Surface background, for dialog choices. The fill
+// runs through the gap and the padding too.
 func SurfaceRow(t theme.Theme, left, right []theme.Part, width int, selected bool) string {
 	base := t.Surface.Inherit(t.Text)
 	marker := base.Render(" ")

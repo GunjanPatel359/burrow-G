@@ -40,8 +40,11 @@ type Model struct {
 
 func New(t theme.Theme, svc *command.Service) Model {
 	in := textinput.New()
-	in.Prompt = "> "
-	return Model{theme: t, svc: svc, input: in}
+	in.Prompt = " > "
+	in.Placeholder = "type a command"
+	m := Model{svc: svc, input: in}
+	m.SetTheme(t)
+	return m
 }
 
 func (m *Model) Open() {
@@ -54,7 +57,15 @@ func (m *Model) Open() {
 
 func (m Model) Opened() bool { return m.opened }
 
-func (m *Model) SetTheme(t theme.Theme) { m.theme = t }
+func (m *Model) SetTheme(t theme.Theme) {
+	m.theme = t
+	// Unset, the input draws in the terminal's own colors, which no theme changes.
+	m.input.PromptStyle = t.Accent
+	m.input.TextStyle = t.Text
+	m.input.PlaceholderStyle = t.Muted
+	m.input.Cursor.Style = t.Accent
+	m.input.Cursor.TextStyle = t.Text
+}
 
 func (m *Model) SetWidth(w int) {
 	m.width = w
@@ -196,6 +207,11 @@ func (m Model) Rows() []string {
 		return nil
 	}
 	end := min(m.top+maxRows, len(m.sugg))
+	// Names share one column so the hints line up, unless one is too long.
+	nameW := 0
+	for _, s := range m.sugg[m.top:end] {
+		nameW = min(max(nameW, ui.Width(s.Text)), 20)
+	}
 	rows := make([]string, 0, end-m.top)
 	for i := m.top; i < end; i++ {
 		s := m.sugg[i]
@@ -203,7 +219,8 @@ func (m Model) Rows() []string {
 		if strings.HasPrefix(s.Text, "@") {
 			textStyle = m.theme.Folder
 		}
-		left := []theme.Part{{Text: s.Text, Style: textStyle}}
+		name := " " + s.Text + strings.Repeat(" ", max(nameW-ui.Width(s.Text), 0))
+		left := []theme.Part{{Text: name, Style: textStyle}}
 		if s.Hint != "" {
 			left = append(left, theme.Part{Text: "  " + s.Hint, Style: m.theme.Muted})
 		}
@@ -211,7 +228,7 @@ func (m Model) Rows() []string {
 		if s.Key != "" {
 			right = []theme.Part{{Text: s.Key, Style: m.theme.Muted}}
 		}
-		rows = append(rows, ui.SurfaceRow(m.theme, left, right, m.width, i == m.selected))
+		rows = append(rows, " "+ui.Row(m.theme, left, right, m.width-4, i == m.selected, true)) // a space inside each side
 	}
-	return rows
+	return ui.Panel(m.theme, "commands", rows, m.width, true)
 }

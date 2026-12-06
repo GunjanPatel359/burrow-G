@@ -156,5 +156,9 @@ func (d delegate) Render(w io.Writer, m list.Model, index int, item list.Item) {
 	a := item.(Agent)
 	count := fmt.Sprint(a.Count)
 	name := helpers.Truncate(DisplayName(a.Name), m.Width()-len(count)-3, d.theme.Glyph.Ellipsis)
-	fmt.Fprint(w, ui.Row(d.theme, theme.Plain(name), theme.Plain(count), m.Width(), index == m.Index() && !d.onTrash, d.active))
+	left, right := theme.Plain(name), theme.Plain(count)
+	if a.Count == 0 { // grey, so the agents in use stand out
+		left, right = []theme.Part{{Text: name, Style: d.theme.Muted}}, []theme.Part{{Text: count, Style: d.theme.Muted}}
+	}
+	fmt.Fprint(w, ui.Row(d.theme, left, right, m.Width(), index == m.Index() && !d.onTrash, d.active))
 }

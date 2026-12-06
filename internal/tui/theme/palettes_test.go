@@ -52,10 +52,10 @@ func TestLooksCoverEverySlot(t *testing.T) {
 
 // drawnOn lists, per background, the foregrounds actually drawn on it.
 var drawnOn = map[string][]string{
-	"Background":       {"Text", "Muted", "Border", "Accent", "Info", "Label", "Success", "Warning", "Error", "Match"},
-	"Selected":         {"Text", "Muted", "Warning", "Accent", "Info", "Match"},
-	"SelectedInactive": {"Text", "Muted", "Warning", "Info", "Match"},
-	"Surface":          {"Text", "Muted", "Accent", "Info", "Border"},
+	"Background":       {"Text", "Muted", "Border", "Accent", "Success", "Warning", "Error"},
+	"Selected":         {"Text", "Muted", "Accent"},
+	"SelectedInactive": {"Text", "Muted", "Accent"},
+	"Surface":          {"Text", "Muted", "Accent", "Border"},
 }
 
 // minContrast is 4.5:1 for text and 3:1 for secondary text and rules.
@@ -82,12 +82,36 @@ func TestPaletteContrast(t *testing.T) {
 	}
 }
 
+// Calm: the large areas stay near grey, a light window isn't pure white nor a
+// dark one pure black, and the accent isn't neon. Vivid fields tire the eyes.
+func TestPalettesAreCalm(t *testing.T) {
+	for name, p := range palettes {
+		for _, slot := range []string{"Background", "Surface", "Selected", "SelectedInactive"} {
+			if _, c := oklch(tone(p, slot).Hex); c > 0.06 {
+				t.Errorf("%s: %s chroma is %.3f, want at most 0.06", name, slot, c)
+			}
+		}
+		if l, _ := oklch(p.Background.Hex); l < 0.17 || l > 0.97 {
+			t.Errorf("%s: Background lightness is %.3f, want 0.17 to 0.97", name, l)
+		}
+		if _, c := oklch(p.Accent.Hex); c > 0.17 {
+			t.Errorf("%s: Accent chroma is %.3f, want at most 0.17", name, c)
+		}
+	}
+}
+
 func TestContrastMath(t *testing.T) {
 	if r := contrast(hexRGB("#000000"), hexRGB("#ffffff")); math.Abs(r-21) > 0.01 {
 		t.Errorf("black on white = %.2f, want 21", r)
 	}
 	if got := fmt.Sprint(xterm(16), xterm(231), xterm(232)); got != "[0 0 0] [255 255 255] [8 8 8]" {
 		t.Errorf("xterm table = %s", got)
+	}
+	if l, c := oklch("#ffffff"); math.Abs(l-1) > 0.001 || c > 0.001 {
+		t.Errorf("white = L %.3f C %.3f, want 1 and 0", l, c)
+	}
+	if _, c := oklch("#ff0000"); math.Abs(c-0.258) > 0.002 {
+		t.Errorf("red chroma = %.3f, want 0.258", c)
 	}
 }
 
@@ -98,14 +122,30 @@ func contrast(a, b [3]float64) float64 {
 }
 
 func luminance(c [3]float64) float64 {
-	lin := func(v float64) float64 {
-		v /= 255
-		if v <= 0.04045 {
-			return v / 12.92
-		}
-		return math.Pow((v+0.055)/1.055, 2.4)
+	return 0.2126*linear(c[0]) + 0.7152*linear(c[1]) + 0.0722*linear(c[2])
+}
+
+// linear undoes the sRGB curve of one 0..255 channel.
+func linear(v float64) float64 {
+	v /= 255
+	if v <= 0.04045 {
+		return v / 12.92
 	}
-	return 0.2126*lin(c[0]) + 0.7152*lin(c[1]) + 0.0722*lin(c[2])
+	return math.Pow((v+0.055)/1.055, 2.4)
+}
+
+// oklch is a color's OKLCH lightness (0..1) and chroma: how light and how
+// vivid it looks to the eye.
+func oklch(h string) (l, c float64) {
+	rgb := hexRGB(h)
+	r, g, b := linear(rgb[0]), linear(rgb[1]), linear(rgb[2])
+	x := math.Cbrt(0.4122214708*r + 0.5363325363*g + 0.0514459929*b)
+	y := math.Cbrt(0.2119034982*r + 0.6806995451*g + 0.1073969566*b)
+	z := math.Cbrt(0.0883024619*r + 0.2817188376*g + 0.6299787005*b)
+	l = 0.2104542553*x + 0.7936177850*y - 0.0040720468*z
+	a := 1.9779984951*x - 2.4285922050*y + 0.4505937099*z
+	bb := 0.0259040371*x + 0.7827717662*y - 0.8086757660*z
+	return l, math.Hypot(a, bb)
 }
 
 func hexRGB(h string) [3]float64 {

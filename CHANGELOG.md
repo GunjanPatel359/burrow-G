@@ -4,6 +4,10 @@
 
 ### Added
 
+- 14 new themes, all easy on the eyes: dark `serika-dark`, `everblush`, `iceberg-dark`,
+  `moonlight`, `olivia`, `luna` (pink), `lavender` (violet) and `cocoa` (brown); light
+  `iceberg-light`, `nord-light`, `lilac-mist` (pink), `lil-dragon` (purple), `cheesecake` and
+  `hanok` (cream). Most start from monkeytype themes; `cocoa` is made for burrow-G.
 - Delete and restore sessions (#30): `d` asks, then moves the session's own files into
   burrow-G's trash (`~/.local/share/burrow-g/trash/`), so the agent no longer lists it. A
   **Trash** row under the agents lists what's there and when it expires; `u` puts a session
@@ -22,6 +26,13 @@
 
 ### Changed
 
+- A calmer look: each theme uses one accent color (headers, marker, bookmarks, search matches,
+  keys); folders, labels and agents with no sessions are grey; the selected row is a soft tint
+  of the accent instead of a solid bar. The details box and the `ctrl+k` command panel sit in
+  heavy frames with a title, the command panel's in the accent color, and its commands line up
+  in a column. The bookmark star is the bolder `✸`. The light themes are softer: GitHub Light
+  is no longer pure white, Solarized Light's text and labels are darker, and Catppuccin Latte's
+  blue is less bright.
 - Save to file now writes to `~/burrow-g/exports/<title> (<agent>-<id>).jsonl`, named after
   the session's title, so a saved session is easy to find, and its agent and full id, so two
   sessions never share a name. A session with no title is saved as `(<agent>-<id>).jsonl`.
@@ -31,6 +42,9 @@
 
 ### Fixed
 
+- On light themes in a dark terminal, the details box's values (id, resume command, time) and
+  the text typed into the command bar used the terminal's own color, so they were faint or
+  never changed with the theme. They now follow the theme, cursor included.
 - The agents pane shows the right session count for every agent from the start: burrow-G
   refreshes every agent in the background when it starts and when you press `r`, not only the
   first one. Moving between agents now just shows the saved list, without re-reading it (#28).
