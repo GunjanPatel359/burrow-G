@@ -12,7 +12,7 @@ import (
 // Every key the app itself handles. Help keys name arrows ("up", "left");
 // ui.KeyName draws them from the glyph set.
 var keys = struct {
-	Quit, Enter, Here, Right, Left, Refresh, Bookmark, Export, Delete, Restore, Yes, Command key.Binding
+	Quit, Enter, Here, Right, Left, Refresh, Bookmark, Export, Delete, Restore, Purge, Yes, Command key.Binding
 }{
 	Quit:     key.NewBinding(key.WithKeys("q", "ctrl+c"), key.WithHelp("q", "quit")),
 	Enter:    key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "resume")),
@@ -24,6 +24,7 @@ var keys = struct {
 	Export:   key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "export")),
 	Delete:   key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "delete")),
 	Restore:  key.NewBinding(key.WithKeys("u"), key.WithHelp("u", "restore")),
+	Purge:    key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "delete forever")),
 	Yes:      key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "yes")),
 	Command:  key.NewBinding(key.WithKeys("ctrl+k"), key.WithHelp("ctrl+k", "commands")),
 }
@@ -62,7 +63,7 @@ func sessionHints(tabs bool) []key.Binding {
 
 // trashHints are the trash's keys: its sessions can only be restored.
 func trashHints() []key.Binding {
-	return []key.Binding{hints.Move, keys.Restore, keys.Left, hints.Search, keys.Command, keys.Quit}
+	return []key.Binding{hints.Move, keys.Restore, keys.Purge, keys.Left, hints.Search, keys.Command, keys.Quit}
 }
 
 func helpViewHints() []key.Binding {

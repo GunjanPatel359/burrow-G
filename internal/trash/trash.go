@@ -68,13 +68,20 @@ func Restore(store *db.DB, dir string, src agents.Source, t db.Trashed) error {
 // then the record and bookmark. A folder that can't be removed keeps its
 // record, to try again next start.
 func Expire(store *db.DB, dir string, now time.Time) error {
+	return Empty(store, dir, func(t db.Trashed) bool { return now.Sub(t.DeletedAt) >= Keep })
+}
+
+// Empty removes the trashed items that which accepts for good (nil: all):
+// folder first, then the record and bookmark. A folder that can't be removed
+// keeps its record.
+func Empty(store *db.DB, dir string, which func(db.Trashed) bool) error {
 	list, err := store.Trashed()
 	if err != nil {
 		return err
 	}
 	var errs []error
 	for _, t := range list {
-		if now.Sub(t.DeletedAt) < Keep {
+		if which != nil && !which(t) {
 			continue
 		}
 		folder, err := Folder(dir, t.Session)

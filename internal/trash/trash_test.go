@@ -206,6 +206,35 @@ func TestExpire(t *testing.T) {
 	}
 }
 
+func TestEmpty_PicksWhatItRemoves(t *testing.T) {
+	f := setup(t)
+	a, b := f.s, f.s
+	a.ID, b.ID = "a", "b"
+	for _, s := range []session.Session{a, b} {
+		if err := os.MkdirAll(filepath.Join(f.dir, "claude-"+s.ID), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.store.Trash(s, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := Empty(f.store, f.dir, func(x db.Trashed) bool { return x.ID == "a" }); err != nil {
+		t.Fatal(err)
+	}
+	if exists(filepath.Join(f.dir, "claude-a")) || !exists(filepath.Join(f.dir, "claude-b")) {
+		t.Error("wrong folders removed")
+	}
+	if list := trashed(t, f.store); len(list) != 1 || list[0].ID != "b" {
+		t.Errorf("trash = %+v, want only b", list)
+	}
+	if err := Empty(f.store, f.dir, nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(trashed(t, f.store)) != 0 || exists(filepath.Join(f.dir, "claude-b")) {
+		t.Error("nil should remove everything")
+	}
+}
+
 // A folder that can't be removed keeps its record, to try again next start.
 func TestExpire_KeepsRecordIfFolderStays(t *testing.T) {
 	if os.Geteuid() == 0 {

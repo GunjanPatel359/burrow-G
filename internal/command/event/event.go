@@ -16,8 +16,11 @@ type Refresh struct{}
 // ShowHelp asks the TUI to show help text.
 type ShowHelp struct{ Text string }
 
+// EmptyTrash asks the TUI to delete everything in the trash, after a confirm.
+type EmptyTrash struct{}
+
 // Quit asks the TUI to exit.
 type Quit struct{}
 
 // All lists every event type, for tests.
-var All = []Event{ThemeChanged{}, Refresh{}, ShowHelp{}, Quit{}}
+var All = []Event{ThemeChanged{}, Refresh{}, ShowHelp{}, EmptyTrash{}, Quit{}}
