@@ -9,7 +9,7 @@
 
 ```
  Agents             │ Claude Code · 60
-▌Claude Code     60 │ ★ Refactor auth middleware                             5 minutes ago
+▌Claude Code     60 │ ✸ Refactor auth middleware                             5 minutes ago
  Qoder            7 │▌  Fix flaky integration test                          18 minutes ago
  OpenCode        12 │   Add dark mode toggle                                    1 day ago
  Copilot CLI      4 │   Investigate memory leak in worker                      3 days ago
@@ -123,7 +123,7 @@ burrow-g resume "$(burrow-g list --json | jq -r '"\(.id)\t\(.agent)\t\(.title)"'
 | `pgup` / `pgdn` | — | previous / next page of sessions |
 | `enter` / `→` / `tab` | go to its sessions | open in a new tab (or here, see below) |
 | `o` | — | resume in this terminal |
-| `b` | — | bookmark (★) — bookmarked sessions stay at the top |
+| `b` | — | bookmark (✸) — bookmarked sessions stay at the top |
 | `e` | — | save the session to a file, or continue it in another agent (see below) |
 | `d` | — | delete: move the session to the trash (asks first) |
 | `u` | — | in **Trash**: restore the session |
@@ -187,11 +187,14 @@ line (and closes the bar when it is empty), and `ctrl+k` closes it too.
 
 Syntax: `command [value] [@tag:value …]`. Use quotes for values with spaces.
 
-Themes (17): `tokyo-night` (default), `ayu-mirage`, `catppuccin-mocha`, `catppuccin-latte`,
-`dracula`, `everforest-dark`, `github-dark`, `github-light`, `gruvbox-dark`, `kanagawa`,
-`monokai`, `nord`, `one-dark`, `rose-pine`, `rose-pine-dawn`, `solarized-dark`,
-`solarized-light`. `catppuccin-latte`, `github-light`, `rose-pine-dawn` and `solarized-light`
-are light. A theme also sets the terminal's background while burrow-G runs, and the original
+Themes (31): `tokyo-night` (default), `ayu-mirage`, `catppuccin-mocha`, `catppuccin-latte`,
+`cheesecake`, `cocoa`, `dracula`, `everblush`, `everforest-dark`, `github-dark`,
+`github-light`, `gruvbox-dark`, `hanok`, `iceberg-dark`, `iceberg-light`, `kanagawa`,
+`lavender`, `lil-dragon`, `lilac-mist`, `luna`, `monokai`, `moonlight`, `nord`, `nord-light`,
+`olivia`, `one-dark`, `rose-pine`, `rose-pine-dawn`, `serika-dark`, `solarized-dark`,
+`solarized-light`. `catppuccin-latte`, `cheesecake`, `github-light`, `hanok`, `iceberg-light`,
+`lil-dragon`, `lilac-mist`, `nord-light`, `rose-pine-dawn` and `solarized-light` are light.
+Every theme uses one accent color and soft backgrounds that are easy on the eyes. A theme also sets the terminal's background while burrow-G runs, and the original
 comes back when it quits (terminals that don't support this keep their own background).
 
 ### Sessions started with sudo

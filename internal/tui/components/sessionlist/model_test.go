@@ -49,7 +49,7 @@ func TestRow(t *testing.T) {
 	s := session.Session{Title: "New title", LastUsed: now.Add(-2 * time.Hour), Bookmarked: true}
 	first := strings.Split(newTest(60, s).View(), "\n")[1]
 
-	for _, want := range []string{"★", "New title", "2 hours ago"} {
+	for _, want := range []string{"✸", "New title", "2 hours ago"} {
 		if !strings.Contains(first, want) {
 			t.Errorf("row %q is missing %q", first, want)
 		}
@@ -230,10 +230,10 @@ func TestSearchHighlightsTitle(t *testing.T) {
 	}
 	m = send(m, tea.KeyMsg{Type: tea.KeyEnter})
 
-	var r, g, b int
-	fmt.Sscanf(string(m.theme.Match.GetForeground().(lipgloss.Color)), "#%02x%02x%02x", &r, &g, &b)
+	// The renderer's own code for the color: it rounds some channels down.
+	seq := termenv.TrueColor.Color(string(m.theme.Match.GetForeground().(lipgloss.Color))).Sequence(false)
 	drawn := func(text string) *regexp.Regexp {
-		return regexp.MustCompile(fmt.Sprintf(`38;2;%d;%d;%d[;0-9]*m%s`, r, g, b, text))
+		return regexp.MustCompile(seq + `[;0-9]*m` + text)
 	}
 	row := strings.Split(m.View(), "\n")[1]
 	if !drawn("auth").MatchString(row) {
