@@ -62,6 +62,12 @@ type deletedMsg struct {
 	err error
 }
 
+// purgedMsg arrives when trashed items were deleted for good, or couldn't be.
+type purgedMsg struct {
+	n   int
+	err error
+}
+
 // restoredMsg arrives when a session was moved back from the trash.
 type restoredMsg struct {
 	t   db.Trashed
