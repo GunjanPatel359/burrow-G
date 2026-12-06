@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/GunjanPatel359/burrow-G/internal/agents"
+	"github.com/GunjanPatel359/burrow-G/internal/command/event"
 	"github.com/GunjanPatel359/burrow-G/internal/db"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 	"github.com/GunjanPatel359/burrow-G/internal/tui/theme"
@@ -163,6 +164,35 @@ func TestTrashView_ListsAndRestores(t *testing.T) {
 	}
 	if !strings.Contains(screen(m), `restored "From files"`) {
 		t.Errorf("no confirmation:\n%s", screen(m))
+	}
+}
+
+func TestTrashView_PurgeAsksThenDeletes(t *testing.T) {
+	m, store, _ := toTrash(t)
+	m = pressDeliver(m, runes("x"))
+	if m.purging == nil {
+		t.Fatal("x did not ask")
+	}
+	m = pressDeliver(m, runes("n"))
+	if m.purging != nil || trashCount(t, store) != 1 {
+		t.Fatalf("n should keep it: %d in the trash", trashCount(t, store))
+	}
+	m = pressDeliver(m, runes("x"))
+	m = pressDeliver(m, runes("y"))
+	if trashCount(t, store) != 0 || m.sessions.Len() != 0 {
+		t.Errorf("after y: %d in the trash, %d listed", trashCount(t, store), m.sessions.Len())
+	}
+}
+
+func TestEmptyTrashEvent_AsksThenDeletes(t *testing.T) {
+	m, store, _ := toTrash(t)
+	cmd := m.apply(event.EmptyTrash{})
+	if m.purging == nil || cmd != nil {
+		t.Fatal("empty-trash did not ask")
+	}
+	m = pressDeliver(m, runes("y"))
+	if trashCount(t, store) != 0 {
+		t.Errorf("%d left in the trash", trashCount(t, store))
 	}
 }
 

@@ -76,6 +76,7 @@ type model struct {
 	inTrash  bool             // the sessions pane shows the trash
 	trashed  []db.Trashed     // what the trash view lists
 	deleting *session.Session // asked "move to the trash?", waiting for y
+	purging  []db.Trashed     // asked "delete for good?", waiting for y
 
 	saved   string   // theme to go back to when a preview ends
 	help    []string // help text lines; nil when hidden
@@ -309,6 +310,17 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, m.status.OK(fmt.Sprintf("restored %q", msg.t.Title))
 
+	case purgedMsg:
+		m.loadAgents()
+		if m.inTrash {
+			m.loadTrash()
+		}
+		if msg.err != nil {
+			m.status.Error(msg.err)
+			return m, nil
+		}
+		return m, m.status.OK(fmt.Sprintf("deleted %d from the trash for good", msg.n))
+
 	case agentlist.SelectedMsg:
 		return m, m.selectAgent(msg.Name)
 
@@ -336,6 +348,17 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.help != nil {
 			m.helpKey(msg)
 			return m, nil
+		}
+		if m.purging != nil {
+			items := m.purging
+			m.purging = nil
+			m.setFocus(m.focus)
+			if !key.Matches(msg, keys.Yes) {
+				m.status.Clear()
+				return m, nil
+			}
+			busy := m.status.Busy("deleting" + m.theme.Glyph.Ellipsis)
+			return m, tea.Batch(busy, purgeTrashed(m.store, m.trash, items))
 		}
 		if m.deleting != nil {
 			s := *m.deleting
@@ -368,6 +391,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 				busy := m.status.Busy("restoring" + m.theme.Glyph.Ellipsis)
 				return m, tea.Batch(busy, restoreSession(m.store, m.trash, src, t))
+			}
+			return m, nil
+		case m.focus == sessionPane && m.inTrash && key.Matches(msg, keys.Purge):
+			if t, ok := m.selectedTrashed(); ok {
+				m.askPurge([]db.Trashed{t}, fmt.Sprintf("delete %q for good?", t.Title))
 			}
 			return m, nil
 		case m.focus == sessionPane && m.inTrash && key.Matches(msg, keys.Enter, keys.Here, keys.Bookmark, keys.Export, keys.Delete):
@@ -444,12 +472,29 @@ func (m *model) apply(e event.Event) tea.Cmd {
 		m.help = strings.Split(strings.TrimSuffix(e.Text, "\n"), "\n")
 		m.helpTop = 0
 		m.status.SetHelp(helpViewHints()...)
+	case event.EmptyTrash:
+		list, err := m.store.Trashed()
+		switch {
+		case err != nil:
+			m.status.Error(err)
+		case len(list) == 0:
+			return m.status.OK("the trash is empty")
+		default:
+			m.askPurge(list, fmt.Sprintf("delete all %d in the trash for good?", len(list)))
+		}
 	case event.Quit:
 		return tea.Quit
 	default:
 		m.status.Error(fmt.Errorf("unknown event %T", e))
 	}
 	return nil
+}
+
+// askPurge asks to delete items for good and waits for y.
+func (m *model) askPurge(items []db.Trashed, question string) {
+	m.purging = items
+	m.status.Ask(question)
+	m.status.SetHelp(keys.Yes, hints.No)
 }
 
 // helpKey handles a key while help is shown; other keys are ignored.

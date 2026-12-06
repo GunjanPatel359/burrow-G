@@ -108,7 +108,7 @@ func deliver(m model, cmd tea.Cmd) model {
 func ours(msg tea.Msg) bool {
 	switch msg.(type) {
 	case refreshedMsg, openedMsg, bookmarkedMsg, exportedMsg, agentsFoundMsg, handedOffMsg, continuedMsg,
-		deletedMsg, restoredMsg,
+		deletedMsg, restoredMsg, purgedMsg,
 		picker.ChoseMsg, picker.ClosedMsg, agentlist.SelectedMsg,
 		commandbar.RanMsg, commandbar.PreviewMsg, commandbar.ClosedMsg:
 		return true
