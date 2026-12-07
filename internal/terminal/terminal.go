@@ -1,6 +1,6 @@
 // Package terminal is the terminal burrow-G runs in: whether it can open a
 // session in a new tab, and how. Each terminal lives in its own folder
-// (gnome/, tmux/); cmd/burrow-g/main.go lists them in the order Detect tries.
+// (tmux/, kitty/, …); cmd/burrow-g/main.go lists them in the order Detect tries.
 package terminal
 
 import "errors"

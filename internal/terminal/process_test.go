@@ -26,7 +26,7 @@ func TestRun_ReturnsErrorOutput(t *testing.T) {
 // A stuck tmux server never answers; Run must give up instead of leaving the status line waiting.
 func TestRunWithin_GivesUp(t *testing.T) {
 	begin := time.Now()
-	err := runWithin(100*time.Millisecond, "sleep", "5")
+	_, err := runWithin(100*time.Millisecond, "sleep", "5")
 	if err == nil || err.Error() != "sleep: no answer after 100ms" {
 		t.Errorf("got %v, want sleep: no answer after 100ms", err)
 	}
@@ -35,8 +35,19 @@ func TestRunWithin_GivesUp(t *testing.T) {
 	}
 }
 
-// Closing burrow-G's terminal hangs up its process group. A terminal window it
-// started must not be in it, or it closes with burrow-G.
+// WezTerm prints the new pane's id; Output hands it back.
+func TestOutput_ReturnsStdout(t *testing.T) {
+	out, err := Output("sh", "-c", "echo 42; echo ignored >&2")
+	if err != nil || out != "42\n" {
+		t.Errorf("got %q, %v; want \"42\\n\", nil", out, err)
+	}
+	if _, err := Output("sh", "-c", "echo 'no running instance' >&2; exit 1"); err == nil || err.Error() != "sh: no running instance" {
+		t.Errorf("got %v, want the program's error output", err)
+	}
+}
+
+// Closing burrow-G's terminal hangs up its process group. A Konsole that became
+// a new window (single process off) must not be in it, or it closes with burrow-G.
 func TestStart_OwnProcessGroup(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "pgid")
 	if err := Start("sh", "-c", `ps -o pgid= -p $$ > "$0.tmp" && mv "$0.tmp" "$0"`, file); err != nil {
