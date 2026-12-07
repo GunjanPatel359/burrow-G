@@ -9,19 +9,25 @@ The terminal burrow-G runs in decides what `enter` does: open the session in a n
 | File | Owns |
 |---|---|
 | `terminal.go` | `Terminal` (`Name`, `Detect`, `NewTabs`, `OpenTab`), `Detect`, `Plain` |
-| `process.go` | `Start` (keeps running: gnome-terminal), `Run` (waits, 5 s limit, returns the program's error: tmux) |
+| `process.go` | `Start` (keeps running, in a session of its own: gnome-terminal, konsole), `Run` (waits, 5 s limit, returns the program's error: tmux, kitty), `Output` (`Run` that also returns what was printed: wezterm) |
 | `gnome/` | GNOME Terminal tabs: `gnome-terminal --tab` |
 | `tmux/` | tmux windows: `tmux new-window`, with `#` and trailing `;` escaped |
+| `kitty/` | kitty tabs: `kitty @ --to $KITTY_LISTEN_ON launch --type=tab`; an error without a socket |
+| `wezterm/` | WezTerm tabs: `wezterm cli spawn`, then `cli set-tab-title` on the pane it printed |
+| `konsole/` | Konsole tabs: `konsole --new-tab -p tabtitle=…`, with `%` and `;` kept literal |
 
 ## Conventions
 
 - Adding a terminal: a new folder with `<name>.go` (a `Terminal` struct with `Name`, `Detect`, `NewTabs`, `OpenTab`) and its test, then one line in `terminals` in `cmd/burrow-g/main.go` and a row in `TestTerminalsOrder` (`cmd/burrow-g/main_test.go`).
-- The process call is a `Run` field set in main.go (`terminal.Start` or `terminal.Run`), so tests fake it. Terminal folders never import each other, and `terminal` never imports them.
+- The process call is a `Run` field set in main.go (`terminal.Start` or `terminal.Run`; `Output` for wezterm), so tests fake it. A terminal that needs its variables in `OpenTab` (kitty's socket, WezTerm's folder) gets a `Getenv` field too. Terminal folders never import each other, and `terminal` never imports them.
 - The terminal is never nil: `Plain` means no tabs. Check `NewTabs()`, not nil.
 - Only terminal behaviour lives here. Files, folders and resuming in place (`session.Resume`: `chdir` + `exec`) depend on the operating system, not the terminal.
 
 ## Gotchas
 
-- Order matters. tmux comes first: it runs inside other terminals and IDEs, and its window opens inside tmux. `Plain` comes before GNOME: ssh, screen and IDE terminals inherit GNOME Terminal's variables, and a tab would open in a window the user can't see.
+- Order matters. tmux comes first: it runs inside other terminals and IDEs, and its window opens inside tmux. `Plain` comes before the other terminals: ssh, screen and IDE terminals inherit their variables, and a tab would open in a window the user can't see. GNOME comes last: terminals started from GNOME Terminal inherit its variables.
+- A terminal started from kitty keeps `KITTY_WINDOW_ID`, so kitty is only detected with `TERM=xterm-kitty`. WezTerm and Konsole both use `xterm-256color`: a Konsole started from WezTerm counts as WezTerm.
+- kitty: without `KITTY_LISTEN_ON`, `kitty @` talks through the terminal and the TUI would swallow its answer, so `OpenTab` returns an error instead (remote control is off by default).
+- Konsole opens a tab only with "single process" on (off by default), otherwise a new window that keeps running; hence `Start`, and its own session so closing burrow-G's terminal doesn't close it. Its D-Bus `runCommand` needs a security-sensitive setting, so it isn't used.
 - A program started from a tmux pane inherits `TMUX` but sets its own `TERM`, so tmux is only detected when `TERM` starts with `tmux` or `screen`. A `default-terminal` like `xterm-256color` is therefore not detected as tmux.
 - A tmux command with several arguments needs tmux 3.0 or newer.

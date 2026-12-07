@@ -141,9 +141,23 @@ starts. Claude Code, Qoder, Codex and Freebuff/Codebuff can delete; OpenCode and
 sessions in their own databases, which burrow-G never writes, so they say it isn't supported.
 Files several sessions share (Claude's `history.jsonl`, Codex's thread names) are never moved.
 
-**New tabs** work in **tmux** (a new window in the current session) and **GNOME Terminal**.
+**New tabs** work in these terminals; the tab opens in the session's folder, titled after it:
+
+| Terminal | Opens | Needs |
+|---|---|---|
+| **tmux** | a new window in the current session | — |
+| **kitty** | a new tab in burrow-G's window | remote control over a socket: `allow_remote_control socket-only` and `listen_on unix:/tmp/kitty` in `kitty.conf`, then restart kitty |
+| **WezTerm** | a new tab in burrow-G's window | — |
+| **Konsole** | a new tab in a Konsole window | "Run all Konsole windows in a single process" on (Settings → Configure Konsole → General); off, a new window |
+| **GNOME Terminal** | a new tab | — |
+
 Inside tmux, a tmux window wins over the outer terminal's tabs, even in an IDE terminal
-(tmux is recognised by its `TERM`, `tmux-*` or `screen-*`, as tmux requires). In other
+(tmux is recognised by its `TERM`, `tmux-*` or `screen-*`, as tmux requires). kitty is
+recognised by its default `TERM`, `xterm-kitty`; with another `term` in `kitty.conf`, `enter`
+resumes in place. A Konsole started from WezTerm opens its tabs in WezTerm: nothing in the
+environment tells the two apart. Konsole panels in other apps (Yakuake, Dolphin, Kate) set
+Konsole's variables too, so there the session opens in Konsole. If the terminal
+can't open the tab (kitty without remote control, say), the status line says why. In other
 terminals (and IDE terminals such as GoLand's), `enter` resumes in the current terminal instead.
 
 ### Save or continue a session elsewhere
@@ -255,7 +269,7 @@ internal/
   command/             command bar engine: read a line, check arguments, run, suggest
     commands/          every command (theme.go, help.go, …) and the list in commands.go
     event/             what a command asks the screen to do
-  terminal/            the terminal burrow-G runs in (terminal.go), one folder each (gnome/, tmux/)
+  terminal/            the terminal burrow-G runs in (terminal.go), one folder each (tmux/, kitty/, wezterm/, konsole/, gnome/)
   helpers/             small text/time/file helpers
   tui/                 Bubble Tea UI
     app.go layout.go keys.go messages.go commands.go
@@ -308,7 +322,7 @@ the model/update/view idea from scratch and walks through this codebase.
 
 - Delete sessions safely (to a trash folder, with restore)
 - More agents: Gemini CLI, Qwen Code, Cursor CLI
-- More terminals for new tabs: kitty, WezTerm, Konsole, macOS Terminal and iTerm2
+- More terminals for new tabs: macOS Terminal and iTerm2
 
 ## License
 
