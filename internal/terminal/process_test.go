@@ -1,6 +1,11 @@
 package terminal
 
 import (
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -27,5 +32,26 @@ func TestRunWithin_GivesUp(t *testing.T) {
 	}
 	if took := time.Since(begin); took > 2*time.Second {
 		t.Errorf("took %v, want it to stop at the limit", took)
+	}
+}
+
+// Closing burrow-G's terminal hangs up its process group. A terminal window it
+// started must not be in it, or it closes with burrow-G.
+func TestStart_OwnProcessGroup(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "pgid")
+	if err := Start("sh", "-c", `ps -o pgid= -p $$ > "$0.tmp" && mv "$0.tmp" "$0"`, file); err != nil {
+		t.Fatal(err)
+	}
+	var out []byte
+	for i := 0; i < 100 && len(out) == 0; i++ {
+		time.Sleep(20 * time.Millisecond)
+		out, _ = os.ReadFile(file)
+	}
+	pgid, err := strconv.Atoi(strings.TrimSpace(string(out)))
+	if err != nil {
+		t.Fatalf("child's process group: %q", out)
+	}
+	if pgid == syscall.Getpgrp() {
+		t.Errorf("child shares our process group %d", pgid)
 	}
 }
