@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -34,6 +35,29 @@ func TestMove_UndoesOnFailure(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(to, "a/one")); err == nil {
 		t.Error("a/one left in the target")
+	}
+}
+
+// Across disks the files are copied, then the source goes.
+func TestMove_CopiesAcrossDisks(t *testing.T) {
+	old := renameFn
+	renameFn = func(string, string) error { return &os.LinkError{Op: "rename", Err: syscall.EXDEV} }
+	t.Cleanup(func() { renameFn = old })
+
+	from, to := t.TempDir(), t.TempDir()
+	write(t, filepath.Join(from, "a/one"))
+	write(t, filepath.Join(from, "d/sub/two"))
+
+	if err := Move(from, to, []string{"a/one", "d"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"a/one", "d/sub/two"} {
+		if _, err := os.Stat(filepath.Join(to, p)); err != nil {
+			t.Errorf("%s not copied: %v", p, err)
+		}
+		if _, err := os.Stat(filepath.Join(from, p)); err == nil {
+			t.Errorf("%s left in the source", p)
+		}
 	}
 }
 
