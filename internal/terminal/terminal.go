@@ -28,14 +28,15 @@ func Detect(list []Terminal, getenv func(string) string) Terminal {
 // Plain is a terminal that can't open tabs: enter resumes in place. It is
 // what Detect returns when nothing matches, and it matches where a known
 // terminal's variables are only inherited: over ssh, in screen and in IDE
-// terminals (GoLand: JetBrains-JediTerm), where a tab would open somewhere
-// the user can't see.
+// terminals (GoLand: JetBrains-JediTerm; VS Code and its forks:
+// TERM_PROGRAM=vscode), where a tab would open somewhere the user can't see.
 type Plain struct{}
 
 func (Plain) Name() string { return "plain" }
 
 func (Plain) Detect(getenv func(string) string) bool {
-	return getenv("SSH_CONNECTION") != "" || getenv("STY") != "" || getenv("TERMINAL_EMULATOR") != ""
+	return getenv("SSH_CONNECTION") != "" || getenv("STY") != "" || getenv("TERMINAL_EMULATOR") != "" ||
+		getenv("TERM_PROGRAM") == "vscode"
 }
 
 func (Plain) NewTabs() bool { return false }

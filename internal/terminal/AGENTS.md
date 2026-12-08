@@ -25,7 +25,7 @@ The terminal burrow-G runs in decides what `enter` does: open the session in a n
 
 ## Gotchas
 
-- Order matters. tmux comes first: it runs inside other terminals and IDEs, and its window opens inside tmux. `Plain` comes before the other terminals: ssh, screen and IDE terminals inherit their variables, and a tab would open in a window the user can't see. GNOME comes last: terminals started from GNOME Terminal inherit its variables.
+- Order matters. tmux comes first: it runs inside other terminals and IDEs, and its window opens inside tmux. `Plain` comes before the other terminals: ssh, screen and IDE terminals (JetBrains, VS Code) inherit their variables, and a tab would open in a window the user can't see. GNOME comes last: terminals started from GNOME Terminal inherit its variables.
 - A terminal started from kitty keeps `KITTY_WINDOW_ID`, so kitty is only detected with `TERM=xterm-kitty`. WezTerm and Konsole both use `xterm-256color`: a Konsole started from WezTerm counts as WezTerm.
 - kitty: without `KITTY_LISTEN_ON`, `kitty @` talks through the terminal and the TUI would swallow its answer, so `OpenTab` returns an error instead (remote control is off by default).
 - Konsole opens a tab only with "single process" on (off by default), otherwise a new window that keeps running; hence `Start`, and its own session so closing burrow-G's terminal doesn't close it. Its D-Bus `runCommand` needs a security-sensitive setting, so it isn't used.

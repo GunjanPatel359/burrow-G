@@ -50,6 +50,14 @@ func TestTerminalsOrder(t *testing.T) {
 		{"GoLand started from kitty", map[string]string{"KITTY_WINDOW_ID": "1", "TERM": "xterm-kitty", "TERMINAL_EMULATOR": jetbrains}, "plain"},
 		{"ssh from kitty", map[string]string{"KITTY_WINDOW_ID": "1", "TERM": "xterm-kitty", "SSH_CONNECTION": "10.0.0.2 5 10.0.0.1 22"}, "plain"},
 		{"ssh from WezTerm", map[string]string{"WEZTERM_PANE": "0", "SSH_CONNECTION": "10.0.0.2 5 10.0.0.1 22"}, "plain"},
+		{"VS Code started from GNOME Terminal", map[string]string{"GNOME_TERMINAL_SCREEN": gnomeScreen, "TERM_PROGRAM": "vscode"}, "plain"},
+		{"VS Code started from WezTerm", map[string]string{"WEZTERM_PANE": "0", "TERM_PROGRAM": "vscode"}, "plain"},
+		{"VS Code started from Konsole", map[string]string{"KONSOLE_DBUS_SESSION": konsoleSession, "TERM_PROGRAM": "vscode"}, "plain"},
+		// kitty sets TERM=xterm-kitty, so it wins over what it inherited.
+		{"kitty started from WezTerm", map[string]string{"KITTY_WINDOW_ID": "1", "TERM": "xterm-kitty", "WEZTERM_PANE": "0"}, "kitty"},
+		{"kitty started from Konsole", map[string]string{"KITTY_WINDOW_ID": "1", "TERM": "xterm-kitty", "KONSOLE_DBUS_SESSION": konsoleSession}, "kitty"},
+		// gnome-terminal passes KONSOLE_DBUS_SESSION on to its tabs: Konsole wins (a known limit, in the README).
+		{"GNOME Terminal started from Konsole", map[string]string{"KONSOLE_DBUS_SESSION": konsoleSession, "GNOME_TERMINAL_SCREEN": gnomeScreen}, "konsole"},
 		{"screen in Konsole", map[string]string{"KONSOLE_DBUS_SESSION": konsoleSession, "STY": "1234.pts-0.host"}, "plain"},
 	}
 	for _, tt := range tests {

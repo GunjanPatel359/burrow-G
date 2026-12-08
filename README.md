@@ -154,11 +154,13 @@ Files several sessions share (Claude's `history.jsonl`, Codex's thread names) ar
 Inside tmux, a tmux window wins over the outer terminal's tabs, even in an IDE terminal
 (tmux is recognised by its `TERM`, `tmux-*` or `screen-*`, as tmux requires). kitty is
 recognised by its default `TERM`, `xterm-kitty`; with another `term` in `kitty.conf`, `enter`
-resumes in place. A Konsole started from WezTerm opens its tabs in WezTerm: nothing in the
-environment tells the two apart. Konsole panels in other apps (Yakuake, Dolphin, Kate) set
+resumes in place. A Konsole started from WezTerm opens its tabs in WezTerm, and a GNOME
+Terminal started from Konsole opens them in Konsole: nothing in the environment tells them
+apart. Konsole panels in other apps (Yakuake, Dolphin, Kate) set
 Konsole's variables too, so there the session opens in Konsole. If the terminal
 can't open the tab (kitty without remote control, say), the status line says why. In other
-terminals (and IDE terminals such as GoLand's), `enter` resumes in the current terminal instead.
+terminals (and IDE terminals such as GoLand's and VS Code's), `enter` resumes in the current
+terminal instead.
 
 ### Save or continue a session elsewhere
 
