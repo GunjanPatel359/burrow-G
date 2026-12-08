@@ -26,8 +26,9 @@ func (t Terminal) OpenTab(dir, title string, argv []string) error {
 }
 
 // literal keeps a title as it is. Konsole expands %d, %n, … in it with no
-// escape, and -p ends its value at ;.
-var literal = strings.NewReplacer("%", "%⁠", ";", "；")
+// escape, so an invisible word joiner (U+2060) goes after each %; -p ends its
+// value at ;, so ; becomes the full-width ；.
+var literal = strings.NewReplacer("%", "%\u2060", ";", "；")
 
 func args(dir, title string, argv []string) []string {
 	// -e takes every argument after it as the command, so it goes last.

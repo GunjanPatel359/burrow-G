@@ -1,6 +1,7 @@
 package kitty
 
 import (
+	"errors"
 	"slices"
 	"testing"
 )
@@ -34,9 +35,9 @@ func TestDetect(t *testing.T) {
 }
 
 func TestArgs(t *testing.T) {
-	got := args(socket, "7", "/home/u/my proj", "-Fix auth", []string{"claude", "--resume", "abc"})
+	got := args(socket, "/home/u/.local/bin:/usr/bin", "/home/u/my proj", "-Fix auth", []string{"claude", "--resume", "abc"})
 	want := []string{
-		"@", "--to", socket, "launch", "--type=tab", "--next-to=id:7",
+		"@", "--to", socket, "launch", "--type=tab", "--env=PATH=/home/u/.local/bin:/usr/bin",
 		"--cwd=/home/u/my proj", "--tab-title=-Fix auth", "--", "claude", "--resume", "abc",
 	}
 	if !slices.Equal(got, want) {
@@ -50,7 +51,7 @@ func TestOpenTab(t *testing.T) {
 		var gotName string
 		var gotArgs []string
 		k := Terminal{
-			Getenv: env(map[string]string{"KITTY_WINDOW_ID": "7", "KITTY_LISTEN_ON": socket}),
+			Getenv: env(map[string]string{"KITTY_WINDOW_ID": "7", "KITTY_LISTEN_ON": socket, "PATH": "/usr/bin"}),
 			Run: func(name string, args ...string) error {
 				gotName, gotArgs = name, args
 				return nil
@@ -59,7 +60,7 @@ func TestOpenTab(t *testing.T) {
 		if err := k.OpenTab("/tmp", "T", argv); err != nil {
 			t.Fatal(err)
 		}
-		if gotName != "kitty" || !slices.Equal(gotArgs, args(socket, "7", "/tmp", "T", argv)) {
+		if gotName != "kitty" || !slices.Equal(gotArgs, args(socket, "/usr/bin", "/tmp", "T", argv)) {
 			t.Errorf("ran %q %q", gotName, gotArgs)
 		}
 	})
@@ -72,7 +73,7 @@ func TestOpenTab(t *testing.T) {
 				return nil
 			},
 		}
-		if err := k.OpenTab("/tmp", "T", argv); err != errRemoteOff {
+		if err := k.OpenTab("/tmp", "T", argv); !errors.Is(err, errRemoteOff) {
 			t.Errorf("got %v, want errRemoteOff", err)
 		}
 	})

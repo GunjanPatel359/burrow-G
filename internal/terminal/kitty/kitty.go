@@ -9,7 +9,7 @@ var errRemoteOff = errors.New("kitty: new tabs need remote control over a socket
 
 // Terminal opens a new tab in the kitty window burrow-G runs in, through
 // kitty's remote control socket. Run runs kitty and waits for it
-// (terminal.Run); Getenv finds the socket and window. Tests fake both.
+// (terminal.Run); Getenv finds the socket and PATH. Tests fake both.
 type Terminal struct {
 	Run    func(name string, args ...string) error
 	Getenv func(string) string
@@ -34,14 +34,15 @@ func (t Terminal) OpenTab(dir, title string, argv []string) error {
 	if socket == "" {
 		return errRemoteOff
 	}
-	return t.Run("kitty", args(socket, t.Getenv("KITTY_WINDOW_ID"), dir, title, argv)...)
+	return t.Run("kitty", args(socket, t.Getenv("PATH"), dir, title, argv)...)
 }
 
-func args(socket, window, dir, title string, argv []string) []string {
+// The tab opens in kitty's active window: burrow-G's, as enter was just
+// pressed there (--next-to would need kitty 0.40). It gets burrow-G's PATH,
+// where the agent was found, not kitty's own, which may lack it.
+func args(socket, path, dir, title string, argv []string) []string {
 	args := []string{
-		"@", "--to", socket, "launch", "--type=tab",
-		// The tab joins burrow-G's OS window, not whichever window is active.
-		"--next-to=id:" + window,
+		"@", "--to", socket, "launch", "--type=tab", "--env=PATH=" + path,
 		"--cwd=" + dir, "--tab-title=" + title, "--",
 	}
 	return append(args, argv...)

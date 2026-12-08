@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -49,6 +50,9 @@ func TestOutput_ReturnsStdout(t *testing.T) {
 // Closing burrow-G's terminal hangs up its process group. A Konsole that became
 // a new window (single process off) must not be in it, or it closes with burrow-G.
 func TestStart_OwnProcessGroup(t *testing.T) {
+	if _, err := exec.LookPath("ps"); err != nil {
+		t.Skip("needs ps")
+	}
 	file := filepath.Join(t.TempDir(), "pgid")
 	if err := Start("sh", "-c", `ps -o pgid= -p $$ > "$0.tmp" && mv "$0.tmp" "$0"`, file); err != nil {
 		t.Fatal(err)

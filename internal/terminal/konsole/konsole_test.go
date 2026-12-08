@@ -32,7 +32,7 @@ func TestArgs(t *testing.T) {
 		{"plain", "Fix auth", "tabtitle=Fix auth"},
 		// Konsole expands %d, %n, … in a tab title and has no escape; a word joiner
 		// after % hides the code without showing anything.
-		{"percent codes", "100% done %d", "tabtitle=100%⁠ done %⁠d"},
+		{"percent codes", "100% done %d", "tabtitle=100%\u2060 done %\u2060d"},
 		// -p reads ; as the end of the value; a full-width ; keeps the rest of the title.
 		{"semicolon", "fix a; b", "tabtitle=fix a； b"},
 	}
