@@ -23,9 +23,9 @@
  ● refreshed   ↑/↓ move · enter new tab · o resume here · b bookmark · / search · q quit
 ```
 
-> **Status: v0.0.3 — early preview.** Listing, searching, resuming, bookmarks, themes, the
-> `ctrl+k` command bar, exporting a session and continuing it in another agent work.
-> Deleting sessions is on the way. Expect rough edges and please [open an issue](../../issues).
+> **Status: v0.0.4 — early preview.** Listing, searching, resuming, bookmarks, themes, the
+> `ctrl+k` command bar, exporting a session, continuing it in another agent, and deleting and
+> restoring sessions work. Expect rough edges and please [open an issue](../../issues).
 
 ## Why
 
