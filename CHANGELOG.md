@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- New tabs in kitty, WezTerm and Konsole, in the session's folder and titled after it. kitty
+  needs remote control over a socket (`allow_remote_control socket-only` and `listen_on` in
+  `kitty.conf`); without it, `enter` says so in the status line. Konsole adds a tab when "Run
+  all Konsole windows in a single process" is on, and opens a new window otherwise (#2).
+
+### Fixed
+
+- In VS Code's terminal (and Cursor's), `enter` resumes in place, like in JetBrains IDEs,
+  instead of opening a tab in the terminal VS Code was started from.
+
 ## v0.0.4 — 2026-12-08
 
 ### Added

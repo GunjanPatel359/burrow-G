@@ -19,7 +19,10 @@ import (
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 	"github.com/GunjanPatel359/burrow-G/internal/terminal"
 	"github.com/GunjanPatel359/burrow-G/internal/terminal/gnome"
+	"github.com/GunjanPatel359/burrow-G/internal/terminal/kitty"
+	"github.com/GunjanPatel359/burrow-G/internal/terminal/konsole"
 	"github.com/GunjanPatel359/burrow-G/internal/terminal/tmux"
+	"github.com/GunjanPatel359/burrow-G/internal/terminal/wezterm"
 	"github.com/GunjanPatel359/burrow-G/internal/trash"
 	"github.com/GunjanPatel359/burrow-G/internal/tui"
 )
@@ -27,8 +30,11 @@ import (
 // terminals in the order terminal.Detect tries them.
 var terminals = []terminal.Terminal{
 	tmux.Terminal{Run: terminal.Run}, // first: tmux runs inside the other terminals and IDEs
-	terminal.Plain{},                 // ssh, screen, IDEs: they inherit GNOME's variables
-	gnome.Terminal{Run: terminal.Start},
+	terminal.Plain{},                 // ssh, screen, IDEs: they inherit the terminal's variables
+	kitty.Terminal{Run: terminal.Run, Getenv: os.Getenv},
+	wezterm.Terminal{Output: terminal.Output, Getenv: os.Getenv},
+	konsole.Terminal{Run: terminal.Start},
+	gnome.Terminal{Run: terminal.Start}, // last: terminals started from GNOME Terminal inherit its variables
 }
 
 func main() {
