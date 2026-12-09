@@ -5,10 +5,12 @@ package agents
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
+	"syscall"
 
 	"github.com/GunjanPatel359/burrow-G/internal/portable"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
@@ -44,8 +46,7 @@ type Source interface {
 // Move renames each path under from to the same path under to, making
 // parent folders. It overwrites nothing: if a target exists, nothing moves.
 // If a rename fails, the paths already moved go back, and any that can't are
-// named in the error. A rename across disks
-// fails rather than copying.
+// named in the error. Across disks it copies, then removes the source.
 func Move(from, to string, paths []string) error {
 	for _, p := range paths {
 		_, err := os.Lstat(filepath.Join(to, p))
@@ -59,7 +60,7 @@ func Move(from, to string, paths []string) error {
 	for i, p := range paths {
 		if err := rename(filepath.Join(from, p), filepath.Join(to, p)); err != nil {
 			for _, q := range slices.Backward(paths[:i]) {
-				err = errors.Join(err, os.Rename(filepath.Join(to, q), filepath.Join(from, q)))
+				err = errors.Join(err, move(filepath.Join(to, q), filepath.Join(from, q)))
 			}
 			return err
 		}
@@ -67,9 +68,70 @@ func Move(from, to string, paths []string) error {
 	return nil
 }
 
+// renameFn is swapped in tests to fake a cross-disk move.
+var renameFn = os.Rename
+
 func rename(from, to string) error {
 	if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
 		return err
 	}
-	return os.Rename(from, to)
+	return move(from, to)
+}
+
+// move renames, and on a cross-disk error copies then removes the source,
+// so the source only goes once the copy is whole.
+func move(from, to string) error {
+	err := renameFn(from, to)
+	if !errors.Is(err, syscall.EXDEV) {
+		return err
+	}
+	if err := copyTree(from, to); err != nil {
+		return errors.Join(err, os.RemoveAll(to))
+	}
+	return os.RemoveAll(from)
+}
+
+func copyTree(from, to string) error {
+	return filepath.WalkDir(from, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(from, p)
+		if err != nil {
+			return err
+		}
+		dst := filepath.Join(to, rel)
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		switch {
+		case d.IsDir():
+			return os.MkdirAll(dst, info.Mode().Perm())
+		case info.Mode()&fs.ModeSymlink != 0:
+			target, err := os.Readlink(p)
+			if err != nil {
+				return err
+			}
+			return os.Symlink(target, dst)
+		case info.Mode().IsRegular():
+			return copyFile(p, dst, info.Mode().Perm())
+		}
+		return fmt.Errorf("%s: unsupported file type", p)
+	})
+}
+
+func copyFile(from, to string, mode fs.FileMode) (err error) {
+	in, err := os.Open(from)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, out.Close()) }()
+	_, err = io.Copy(out, in)
+	return err
 }
