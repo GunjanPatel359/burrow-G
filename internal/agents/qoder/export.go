@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/helpers"
 	"github.com/GunjanPatel359/burrow-G/internal/portable"
 )
@@ -78,7 +79,7 @@ func (q Source) sessionCopies(id string) ([]string, error) {
 	if id == "" || id == "." || id == ".." || strings.ContainsAny(id, `/\*?[`) {
 		return nil, fmt.Errorf("invalid qoder session id %q", id)
 	}
-	matches, err := filepath.Glob(filepath.Join(q.Home, "projects", "*", id+".jsonl"))
+	matches, err := filepath.Glob(filepath.Join(agents.GlobEscape(q.Home), "projects", "*", id+".jsonl"))
 	if err != nil {
 		return nil, err
 	}
