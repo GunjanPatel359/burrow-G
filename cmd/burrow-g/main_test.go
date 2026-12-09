@@ -3,11 +3,46 @@ package main
 import (
 	"testing"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents/claude"
+	"github.com/GunjanPatel359/burrow-G/internal/agents/codex"
+	"github.com/GunjanPatel359/burrow-G/internal/agents/opencode"
 	"github.com/GunjanPatel359/burrow-G/internal/terminal"
 )
 
 const gnomeScreen, tmuxSocket, jetbrains = "/org/gnome/x", "/tmp/tmux-1000/default,123,0", "JetBrains-JediTerm"
 const kittySocket, konsoleSession = "unix:/tmp/kitty-123", "/Sessions/1"
+
+func TestAgentSources(t *testing.T) {
+	tests := []struct {
+		name                     string
+		env                      map[string]string
+		claude, codex, opencodeP string
+	}{
+		{"defaults", nil, "/h/.claude", "/h/.codex", "/h/.local/share/opencode/opencode.db"},
+		{"relocated", map[string]string{"CLAUDE_CONFIG_DIR": "/c", "CODEX_HOME": "/x", "XDG_DATA_HOME": "/d"},
+			"/c", "/x", "/d/opencode/opencode.db"},
+		{"relative ignored", map[string]string{"CODEX_HOME": "rel", "XDG_DATA_HOME": "rel"},
+			"/h/.claude", "/h/.codex", "/h/.local/share/opencode/opencode.db"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var gotC, gotX, gotO string
+			for _, s := range agentSources(func(k string) string { return tt.env[k] }, "/h") {
+				switch s := s.(type) {
+				case claude.Source:
+					gotC = s.Home
+				case codex.Source:
+					gotX = s.Home
+				case opencode.Source:
+					gotO = s.DBPath
+				}
+			}
+			if gotC != tt.claude || gotX != tt.codex || gotO != tt.opencodeP {
+				t.Errorf("got claude=%q codex=%q opencode=%q", gotC, gotX, gotO)
+			}
+		})
+	}
+}
 
 // Which terminal wins when several match. Each terminal's own variables are
 // tested next to it (internal/terminal/<name>/).
