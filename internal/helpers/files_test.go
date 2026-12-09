@@ -11,6 +11,19 @@ func TestDataDir(t *testing.T) {
 	}
 }
 
+func TestDataDirFromXDG(t *testing.T) {
+	for _, c := range []struct{ xdg, want string }{
+		{"", "/home/u/.local/share/burrow-g"},
+		{"relative", "/home/u/.local/share/burrow-g"},
+		{"/x/data", "/x/data/burrow-g"},
+	} {
+		got := DataDirFrom(func(string) string { return c.xdg }, "/home/u")
+		if got != c.want {
+			t.Errorf("XDG_DATA_HOME=%q: DataDirFrom = %q, want %q", c.xdg, got, c.want)
+		}
+	}
+}
+
 func TestExists(t *testing.T) {
 	dir := t.TempDir()
 	if !Exists(dir) {
