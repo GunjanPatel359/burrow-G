@@ -21,7 +21,7 @@ func (c Source) List() ([]session.Session, error) {
 	if _, err := os.Stat(filepath.Join(c.Home, "projects")); os.IsNotExist(err) {
 		return nil, agents.ErrMissing
 	}
-	files, err := filepath.Glob(filepath.Join(c.Home, "projects", "*", "*.jsonl"))
+	files, err := filepath.Glob(filepath.Join(agents.GlobEscape(c.Home), "projects", "*", "*.jsonl"))
 	if err != nil {
 		return nil, err
 	}

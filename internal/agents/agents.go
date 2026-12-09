@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/GunjanPatel359/burrow-G/internal/portable"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
@@ -21,6 +22,22 @@ var ErrMissing = errors.New("agent files not found")
 // ErrUnsupported means this agent can't do that yet. Callers check it with
 // errors.Is and say so, like ErrMissing.
 var ErrUnsupported = errors.New("not supported for this agent")
+
+// GlobEscape makes a fixed folder safe to put in front of a glob pattern, so
+// a home like /home/a[1] isn't read as a character class.
+func GlobEscape(dir string) string {
+	if filepath.Separator == '\\' {
+		return dir // backslash is the separator, there is no escape
+	}
+	var b strings.Builder
+	for _, r := range dir {
+		if strings.ContainsRune("\\*?[", r) {
+			b.WriteByte('\\')
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
 
 // Source is implemented by each agent reader.
 type Source interface {

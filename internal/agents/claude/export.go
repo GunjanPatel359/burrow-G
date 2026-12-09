@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/helpers"
 	"github.com/GunjanPatel359/burrow-G/internal/portable"
 )
@@ -60,7 +61,7 @@ func (c Source) sessionCopies(id string) ([]string, error) {
 	if id == "" || id == "." || id == ".." || strings.ContainsAny(id, `/\*?[`) {
 		return nil, fmt.Errorf("invalid claude session id %q", id)
 	}
-	matches, err := filepath.Glob(filepath.Join(c.Home, "projects", "*", id+".jsonl"))
+	matches, err := filepath.Glob(filepath.Join(agents.GlobEscape(c.Home), "projects", "*", id+".jsonl"))
 	if err != nil {
 		return nil, err
 	}
