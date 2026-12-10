@@ -70,6 +70,18 @@ func (c Source) sessionCopies(id string) ([]string, error) {
 	return matches, nil
 }
 
+// newestCopy picks the copy List keeps (the newest mtime), so an export
+// matches what the list shows. Glob order is only alphabetical.
+func newestCopy(copies []string) string {
+	best, bestTime := copies[0], time.Time{}
+	for _, p := range copies {
+		if info, err := os.Stat(p); err == nil && info.ModTime().After(bestTime) {
+			best, bestTime = p, info.ModTime()
+		}
+	}
+	return best
+}
+
 // scanLines calls each for every line of path.
 func scanLines(path string, each func(raw []byte)) error {
 	f, err := os.Open(path)
