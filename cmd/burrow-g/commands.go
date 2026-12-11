@@ -2,8 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"text/tabwriter"
 	"time"
 
@@ -62,6 +64,10 @@ func refreshAll(store *db.DB, sources []agents.Source, warn io.Writer) []session
 
 // pickSession finds exactly one session by id prefix, plus its agent's source.
 func pickSession(store *db.DB, sources []agents.Source, prefix string) (session.Session, agents.Source, error) {
+	// An empty prefix would match every session.
+	if strings.TrimSpace(prefix) == "" {
+		return session.Session{}, nil, errors.New("usage: burrow-g resume <session-id-prefix> (the id prefix is empty)")
+	}
 	matches, err := store.Find(prefix)
 	if err != nil {
 		return session.Session{}, nil, err
