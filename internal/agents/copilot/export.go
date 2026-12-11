@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/portable"
 )
 
@@ -51,7 +52,7 @@ type toolRequest struct {
 // header reads the session's title and folder from session-store.db, the
 // row List shows.
 func (c Source) header(id string) (portable.Header, error) {
-	db, err := sql.Open("sqlite", "file:"+c.DBPath+"?mode=ro")
+	db, err := sql.Open("sqlite", agents.ReadOnlyDSN(c.DBPath))
 	if err != nil {
 		return portable.Header{}, err
 	}
