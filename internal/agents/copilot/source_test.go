@@ -15,6 +15,42 @@ import (
 
 var _ agents.Source = Source{}
 
+func TestListOddPath(t *testing.T) {
+	// Build the file under a plain name, then move it: the driver itself
+	// can't create a database whose path holds a ?.
+	root := t.TempDir()
+	plain := filepath.Join(root, "plain")
+	if err := os.MkdirAll(plain, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(plain, "session-store.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.Exec(`
+		CREATE TABLE sessions (id TEXT, cwd TEXT, summary TEXT, updated_at TEXT);
+		INSERT INTO sessions VALUES ('a1', '/tmp/x', 'Review App', '2026-08-20T11:45:47.227Z');
+	`)
+	db.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	odd := filepath.Join(root, "a?b#c%41")
+	if err := os.Rename(plain, odd); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Source{DBPath: filepath.Join(odd, "session-store.db")}.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].ID != "a1" {
+		t.Errorf("List() = %v, want session a1", got)
+	}
+}
+
 func TestList(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "session-store.db")
 	db, err := sql.Open("sqlite", path)

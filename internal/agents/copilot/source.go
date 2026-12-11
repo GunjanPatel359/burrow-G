@@ -27,7 +27,7 @@ func (c Source) List() ([]session.Session, error) {
 		return nil, err
 	}
 
-	db, err := sql.Open("sqlite", "file:"+c.DBPath+"?mode=ro")
+	db, err := sql.Open("sqlite", agents.ReadOnlyDSN(c.DBPath))
 	if err != nil {
 		return nil, err
 	}
