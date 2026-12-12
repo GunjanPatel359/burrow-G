@@ -52,27 +52,42 @@ type itemContent struct {
 // environment, AGENTS.md and user instructions.
 var injectedPrefixes = []string{"<environment_context>", "<user_instructions>", "# AGENTS.md instructions"}
 
-// rolloutFile finds the rollout whose session_meta has id. File names don't
-// always carry the id, so each file's meta is read, as List does.
-func (c Source) rolloutFile(id string) (string, error) {
-	var found string
+// rolloutFiles finds every rollout whose session_meta has id. File names
+// don't always carry the id, so each file's meta is read, as List does.
+// A copied or forked rollout repeats the id.
+func (c Source) rolloutFiles(id string) ([]string, error) {
+	var found []string
 	err := filepath.WalkDir(filepath.Join(c.Home, "sessions"), func(path string, d fs.DirEntry, err error) error {
-		if err != nil || found != "" || d.IsDir() || !strings.HasPrefix(d.Name(), "rollout-") || !strings.HasSuffix(d.Name(), ".jsonl") {
+		if err != nil || d.IsDir() || !strings.HasPrefix(d.Name(), "rollout-") || !strings.HasSuffix(d.Name(), ".jsonl") {
 			return err
 		}
 		if r, err := parseFile(path); err == nil && r.ID == id {
-			found = path
-			return fs.SkipAll
+			found = append(found, path)
 		}
 		return nil
 	})
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	if found == "" {
-		return "", fmt.Errorf("codex session %q not found", id)
+	if len(found) == 0 {
+		return nil, fmt.Errorf("codex session %q not found", id)
 	}
 	return found, nil
+}
+
+// rolloutFile is the newest rollout with id, the copy List shows.
+func (c Source) rolloutFile(id string) (string, error) {
+	files, err := c.rolloutFiles(id)
+	if err != nil {
+		return "", err
+	}
+	newest, newestTime := files[0], time.Time{}
+	for _, f := range files {
+		if info, err := os.Stat(f); err == nil && info.ModTime().After(newestTime) {
+			newest, newestTime = f, info.ModTime()
+		}
+	}
+	return newest, nil
 }
 
 // header is the portable header for the rollout at path, titled like List.
