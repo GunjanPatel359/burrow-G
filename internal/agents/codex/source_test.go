@@ -95,3 +95,42 @@ func TestTrashRestore(t *testing.T) {
 		t.Errorf("rollout not restored: %v", err)
 	}
 }
+
+// A copied rollout repeats the id; Trash and Restore move every copy.
+func TestTrashRestore_AllCopies(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	data, err := os.ReadFile(filepath.Join("testdata", "sessions", "2026", "11", "01", "rollout-a.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	copies := []string{"sessions/2026/11/01/rollout-a.jsonl", "sessions/2026/11/02/rollout-b.jsonl"}
+	for _, p := range copies {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(home, p)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(home, p), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	src, s := Source{Home: home}, session.Session{ID: "c1"}
+
+	if err := src.Trash(s, dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range copies {
+		if _, err := os.Stat(filepath.Join(home, p)); err == nil {
+			t.Errorf("%s left at home", p)
+		}
+		if _, err := os.Stat(filepath.Join(dir, p)); err != nil {
+			t.Errorf("%s not in the trash: %v", p, err)
+		}
+	}
+	if err := src.Restore(s, dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range copies {
+		if _, err := os.Stat(filepath.Join(home, p)); err != nil {
+			t.Errorf("%s not restored: %v", p, err)
+		}
+	}
+}
