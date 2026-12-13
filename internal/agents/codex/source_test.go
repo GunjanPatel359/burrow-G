@@ -45,6 +45,45 @@ func TestList_NoSessionsFolder(t *testing.T) {
 	}
 }
 
+func TestList_SkipsUnreadableFolder(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can read any folder")
+	}
+	home := t.TempDir()
+	good := filepath.Join(home, "sessions", "2025", "01", "02")
+	bad := filepath.Join(home, "sessions", "2025", "01", "03")
+	for _, d := range []string{good, bad} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	data, err := os.ReadFile(filepath.Join("testdata", "sessions", "2025", "01", "01", "rollout-c1.jsonl"))
+	if err != nil {
+		matches, _ := filepath.Glob("testdata/sessions/*/*/*/rollout-*.jsonl")
+		if len(matches) == 0 {
+			t.Fatal("no rollout fixture")
+		}
+		if data, err = os.ReadFile(matches[0]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(good, "rollout-x.jsonl"), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(bad, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(bad, 0o755) })
+
+	got, err := (Source{Home: home}).List()
+	if err != nil {
+		t.Fatalf("List failed on unreadable folder: %v", err)
+	}
+	if len(got) != 1 {
+		t.Errorf("got %d sessions, want 1", len(got))
+	}
+}
+
 func TestResumeCommand(t *testing.T) {
 	got := Source{}.ResumeCommand(session.Session{ID: "c1"})
 	want := []string{"codex", "resume", "c1"}

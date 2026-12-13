@@ -35,8 +35,15 @@ func (c Source) List() ([]session.Session, error) {
 
 	var list []session.Session
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasPrefix(d.Name(), "rollout-") || !strings.HasSuffix(d.Name(), ".jsonl") {
-			return err
+		if err != nil {
+			// One unreadable entry must not fail the whole list.
+			if d != nil && d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if d.IsDir() || !strings.HasPrefix(d.Name(), "rollout-") || !strings.HasSuffix(d.Name(), ".jsonl") {
+			return nil
 		}
 		info, err := d.Info()
 		if err != nil {
