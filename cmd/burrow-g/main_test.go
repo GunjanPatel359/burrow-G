@@ -14,14 +14,18 @@ const kittySocket, konsoleSession = "unix:/tmp/kitty-123", "/Sessions/1"
 
 func TestAgentSources(t *testing.T) {
 	tests := []struct {
-		name                     string
-		env                      map[string]string
-		claude, codex, opencodeP string
+		name                      string
+		env                       map[string]string
+		claude, codex, opencodeDB string
 	}{
 		{"defaults", nil, "/h/.claude", "/h/.codex", "/h/.local/share/opencode/opencode.db"},
 		{"relocated", map[string]string{"CLAUDE_CONFIG_DIR": "/c", "CODEX_HOME": "/x", "XDG_DATA_HOME": "/d"},
 			"/c", "/x", "/d/opencode/opencode.db"},
-		{"relative ignored", map[string]string{"CODEX_HOME": "rel", "XDG_DATA_HOME": "rel"},
+		// Each variable moves only its own agent.
+		{"claude only", map[string]string{"CLAUDE_CONFIG_DIR": "/c"}, "/c", "/h/.codex", "/h/.local/share/opencode/opencode.db"},
+		{"codex only", map[string]string{"CODEX_HOME": "/x"}, "/h/.claude", "/x", "/h/.local/share/opencode/opencode.db"},
+		{"opencode only", map[string]string{"XDG_DATA_HOME": "/d"}, "/h/.claude", "/h/.codex", "/d/opencode/opencode.db"},
+		{"relative ignored", map[string]string{"CLAUDE_CONFIG_DIR": "rel", "CODEX_HOME": "rel", "XDG_DATA_HOME": "rel"},
 			"/h/.claude", "/h/.codex", "/h/.local/share/opencode/opencode.db"},
 	}
 	for _, tt := range tests {
@@ -37,7 +41,7 @@ func TestAgentSources(t *testing.T) {
 					gotO = s.DBPath
 				}
 			}
-			if gotC != tt.claude || gotX != tt.codex || gotO != tt.opencodeP {
+			if gotC != tt.claude || gotX != tt.codex || gotO != tt.opencodeDB {
 				t.Errorf("got claude=%q codex=%q opencode=%q", gotC, gotX, gotO)
 			}
 		})

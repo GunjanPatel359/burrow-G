@@ -64,6 +64,12 @@ of them — in the right folder, with the right command.
 | Codex | `~/.codex/sessions/` | `codex resume <id>` |
 | Freebuff / Codebuff | `~/.config/manicode/projects/` | `freebuff --continue <id>` |
 
+If you moved an agent's folder the way the agent supports, burrow-G reads it from there:
+`$CLAUDE_CONFIG_DIR/projects/` for Claude Code, `$CODEX_HOME/sessions/` for Codex and
+`$XDG_DATA_HOME/opencode/opencode.db` for OpenCode (absolute paths only). burrow-G's own data
+stays in `~/.local/share/burrow-g/`. Under `sudo` these variables are ignored and root's default
+folders are read.
+
 Codex support follows Codex's documented session format but has not yet been tested
 against real Codex sessions — reports welcome.
 

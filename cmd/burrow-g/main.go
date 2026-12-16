@@ -141,7 +141,10 @@ func fail(err error) {
 }
 
 // agentSources lists the agents' folders, following the variables the agents
-// themselves read to relocate them.
+// themselves read to relocate them. A relative value is ignored: it would
+// depend on the folder burrow-G runs in. burrow-G's own data stays in
+// ~/.local/share/burrow-g whatever XDG_DATA_HOME says, so bookmarks and the
+// trash don't move.
 func agentSources(getenv func(string) string, home string) []agents.Source {
 	dir := func(env, def string) string {
 		if d := getenv(env); filepath.IsAbs(d) {
@@ -152,7 +155,7 @@ func agentSources(getenv func(string) string, home string) []agents.Source {
 	return []agents.Source{
 		claude.Source{Home: dir("CLAUDE_CONFIG_DIR", ".claude")},
 		qoder.Source{Home: filepath.Join(home, ".qoder")},
-		opencode.Source{DBPath: filepath.Join(helpers.XDGDataHome(getenv, home), "opencode", "opencode.db"), Run: opencode.Exec},
+		opencode.Source{DBPath: filepath.Join(dir("XDG_DATA_HOME", ".local/share"), "opencode", "opencode.db"), Run: opencode.Exec},
 		copilot.Source{DBPath: filepath.Join(home, ".copilot", "session-store.db")},
 		codex.Source{Home: dir("CODEX_HOME", ".codex")},
 		freebuff.Source{Home: filepath.Join(home, ".config", "manicode")},
