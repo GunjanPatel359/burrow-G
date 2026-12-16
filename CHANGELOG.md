@@ -13,6 +13,8 @@
 
 ### Fixed
 
+- Codex: a folder under `~/.codex/sessions` that can't be read is skipped, instead of
+  failing the whole refresh and leaving the list out of date (#103).
 - In VS Code's terminal (and Cursor's), `enter` resumes in place, like in JetBrains IDEs,
   instead of opening a tab in the terminal VS Code was started from.
 
