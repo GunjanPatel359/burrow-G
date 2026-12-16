@@ -231,6 +231,18 @@ func deleteSession(store *db.DB, dir string, src agents.Source, s session.Sessio
 	}
 }
 
+// purgeTrashed deletes the given trashed items for good.
+func purgeTrashed(store *db.DB, dir string, items []db.Trashed) tea.Cmd {
+	return func() tea.Msg {
+		pick := map[string]bool{}
+		for _, t := range items {
+			pick[t.Key()] = true
+		}
+		err := trash.Empty(store, dir, func(t db.Trashed) bool { return pick[t.Key()] })
+		return purgedMsg{n: len(items), err: err}
+	}
+}
+
 // restoreSession moves t back from the trash at dir into its agent.
 func restoreSession(store *db.DB, dir string, src agents.Source, t db.Trashed) tea.Cmd {
 	return func() tea.Msg {
