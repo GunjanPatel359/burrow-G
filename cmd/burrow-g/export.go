@@ -50,7 +50,17 @@ func exportTo(w io.Writer, src agents.Source, s session.Session) error {
 // exportToFile writes the export to path (mode 600). It goes through a temp
 // file so a failure never leaves half a file or loses an older one.
 func exportToFile(path string, src agents.Source, s session.Session) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*") // mode 600
+	// The rename would replace whatever path is: write through a symlink to
+	// the file it names, and refuse a device or FIFO (as root, -o /dev/null
+	// would otherwise replace /dev/null).
+	target := path
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		target = real
+	}
+	if info, err := os.Stat(target); err == nil && !info.Mode().IsRegular() {
+		return fmt.Errorf("%s is not a regular file", path)
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(target), "."+filepath.Base(target)+".*") // mode 600
 	if err != nil {
 		return fmt.Errorf("writing %s: %w", path, err)
 	}
@@ -62,7 +72,7 @@ func exportToFile(path string, src agents.Source, s session.Session) error {
 	if err != nil {
 		return err
 	}
-	if err := os.Rename(tmp.Name(), path); err != nil {
+	if err := os.Rename(tmp.Name(), target); err != nil {
 		return fmt.Errorf("writing %s: %w", path, err)
 	}
 	return nil

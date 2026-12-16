@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/GunjanPatel359/burrow-G/internal/portable"
@@ -101,5 +102,39 @@ func TestExportToFile_MissingFolder(t *testing.T) {
 	err := exportToFile(path, exportSource{fakeSource{name: "fake"}}, session.Session{ID: "s1"})
 	if err == nil || !strings.Contains(err.Error(), "writing "+path) {
 		t.Errorf("err = %v", err)
+	}
+}
+
+// -o writes through a symlink and leaves it a symlink, and refuses a FIFO
+// rather than replacing it.
+func TestExportToFile_NotRegular(t *testing.T) {
+	dir := t.TempDir()
+	file, link := filepath.Join(dir, "file.jsonl"), filepath.Join(dir, "link.jsonl")
+	if err := os.WriteFile(file, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(file, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := exportToFile(link, exportSource{fakeSource{name: "fake"}}, session.Session{ID: "s1"}); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("link replaced: %v, %v", info, err)
+	}
+	if data, _ := os.ReadFile(file); !strings.Contains(string(data), `"id":"s1"`) {
+		t.Errorf("file behind the link not written: %q", data)
+	}
+
+	fifo := filepath.Join(dir, "fifo")
+	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := exportToFile(fifo, exportSource{fakeSource{name: "fake"}}, session.Session{ID: "s1"})
+	if err == nil || !strings.Contains(err.Error(), "not a regular file") {
+		t.Errorf("err = %v", err)
+	}
+	if info, err := os.Lstat(fifo); err != nil || info.Mode()&os.ModeNamedPipe == 0 {
+		t.Errorf("fifo replaced: %v, %v", info, err)
 	}
 }
