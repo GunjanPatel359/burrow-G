@@ -22,23 +22,30 @@ func (exportSource) Export(s session.Session, w *portable.Writer) error {
 
 func TestParseExport(t *testing.T) {
 	tests := []struct {
+		name    string
 		args    []string
 		id, out string
 		ok      bool
 	}{
-		{[]string{"abc"}, "abc", "", true},
-		{[]string{"abc", "-o", "f"}, "abc", "f", true},
-		{[]string{"-o", "f", "abc"}, "abc", "f", true},
-		{nil, "", "", false},
-		{[]string{"-o", "f"}, "", "", false},
-		{[]string{"abc", "-o"}, "", "", false},
-		{[]string{"a", "b"}, "", "", false},
+		{"id", []string{"abc"}, "abc", "", true},
+		{"id then file", []string{"abc", "-o", "f"}, "abc", "f", true},
+		{"file then id", []string{"-o", "f", "abc"}, "abc", "f", true},
+		{"nothing", nil, "", "", false},
+		{"no id", []string{"-o", "f"}, "", "", false},
+		{"-o with no value", []string{"abc", "-o"}, "", "", false},
+		{"two ids", []string{"a", "b"}, "", "", false},
+		{"empty id", []string{""}, "", "", false},
+		{"id starting with -", []string{"-x"}, "", "", false},
+		{"empty -o value", []string{"abc", "-o", ""}, "", "", false},
+		{"-o twice", []string{"abc", "-o", "a", "-o", "b"}, "", "", false},
 	}
 	for _, tt := range tests {
-		id, out, ok := parseExport(tt.args)
-		if id != tt.id || out != tt.out || ok != tt.ok {
-			t.Errorf("%v: got %q %q %v", tt.args, id, out, ok)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			id, out, ok := parseExport(tt.args)
+			if id != tt.id || out != tt.out || ok != tt.ok {
+				t.Errorf("%q: got %q %q %v, want %q %q %v", tt.args, id, out, ok, tt.id, tt.out, tt.ok)
+			}
+		})
 	}
 }
 
@@ -70,12 +77,29 @@ func TestExportToFile(t *testing.T) {
 	if err != nil || info.Mode().Perm() != 0o600 {
 		t.Errorf("stat: %v, %v", info, err)
 	}
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
 	// A failed export keeps the old file and leaves no temp files.
 	if err := exportToFile(path, fakeSource{name: "fake"}, session.Session{}); err == nil {
 		t.Error("want an error")
 	}
+	if after, err := os.ReadFile(path); err != nil || string(after) != string(before) {
+		t.Errorf("old file changed: %v\n%s", err, after)
+	}
 	entries, _ := os.ReadDir(filepath.Dir(path))
 	if len(entries) != 1 {
 		t.Errorf("leftover files: %v", entries)
+	}
+}
+
+// A folder that doesn't exist is named as the user gave it, not as the
+// hidden temp file.
+func TestExportToFile_MissingFolder(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "nope", "out.jsonl")
+	err := exportToFile(path, exportSource{fakeSource{name: "fake"}}, session.Session{ID: "s1"})
+	if err == nil || !strings.Contains(err.Error(), "writing "+path) {
+		t.Errorf("err = %v", err)
 	}
 }

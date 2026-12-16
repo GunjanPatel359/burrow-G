@@ -12,13 +12,16 @@ import (
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 )
 
-// parseExport reads the arguments after "export": an id and an optional -o file.
+// parseExport reads the arguments after "export": an id and an optional -o
+// file. An empty or repeated -o is refused: with "-o $OUT" and OUT unset, the
+// session would otherwise go to stdout.
 func parseExport(args []string) (id, out string, ok bool) {
+	seen := false
 	for i := 0; i < len(args); i++ {
 		switch {
-		case args[i] == "-o" && i+1 < len(args) && out == "":
+		case args[i] == "-o" && i+1 < len(args) && !seen && args[i+1] != "":
 			i++
-			out = args[i]
+			seen, out = true, args[i]
 		case id == "" && args[i] != "" && args[i][0] != '-':
 			id = args[i]
 		default:
@@ -49,15 +52,18 @@ func exportTo(w io.Writer, src agents.Source, s session.Session) error {
 func exportToFile(path string, src agents.Source, s session.Session) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*") // mode 600
 	if err != nil {
-		return err
+		return fmt.Errorf("writing %s: %w", path, err)
 	}
 	defer os.Remove(tmp.Name()) // a no-op once renamed
 	err = exportTo(tmp, src, s)
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
+	if cerr := tmp.Close(); err == nil && cerr != nil {
+		err = fmt.Errorf("writing %s: %w", path, cerr)
 	}
 	if err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), path)
+	if err := os.Rename(tmp.Name(), path); err != nil {
+		return fmt.Errorf("writing %s: %w", path, err)
+	}
+	return nil
 }
