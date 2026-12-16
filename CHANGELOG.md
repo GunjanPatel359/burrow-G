@@ -4,6 +4,8 @@
 
 ### Added
 
+- Empty the trash now: `x` in **Trash** deletes one session for good, and the
+  `empty-trash` command deletes everything there. Both ask first (#78).
 - New tabs in kitty, WezTerm and Konsole, in the session's folder and titled after it. kitty
   needs remote control over a socket (`allow_remote_control socket-only` and `listen_on` in
   `kitty.conf`); without it, `enter` says so in the status line. Konsole adds a tab when "Run
@@ -11,6 +13,8 @@
 
 ### Fixed
 
+- Opening the command bar while `d` asks `move … to the trash?` now cancels the question.
+  Before, a command's output hid it, and a later `y` still moved the session.
 - In VS Code's terminal (and Cursor's), `enter` resumes in place, like in JetBrains IDEs,
   instead of opening a tab in the terminal VS Code was started from.
 

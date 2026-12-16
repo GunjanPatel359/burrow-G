@@ -341,6 +341,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case tea.KeyMsg:
 		if key.Matches(msg, keys.Command) {
+			// Opening the bar answers a pending question with no, like any
+			// other key. Left armed, the bar's own status would hide the
+			// question, and a later y would still delete.
+			if m.purging != nil || m.deleting != nil {
+				m.purging, m.deleting = nil, nil
+				m.setFocus(m.focus)
+				m.status.Clear()
+			}
 			m.saved = m.theme.Name
 			m.bar.Open()
 			return m, nil
@@ -492,6 +500,7 @@ func (m *model) apply(e event.Event) tea.Cmd {
 
 // askPurge asks to delete items for good and waits for y.
 func (m *model) askPurge(items []db.Trashed, question string) {
+	m.help = nil // help would take the y and hide the question
 	m.purging = items
 	m.status.Ask(question)
 	m.status.SetHelp(keys.Yes, hints.No)
