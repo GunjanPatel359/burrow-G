@@ -4,6 +4,8 @@
 
 ### Added
 
+- `burrow-g export <id> [-o file]` writes a session in the portable format from the
+  command line, to stdout or to a file, for archiving or scripts (#96).
 - New tabs in kitty, WezTerm and Konsole, in the session's folder and titled after it. kitty
   needs remote control over a socket (`allow_remote_control socket-only` and `listen_on` in
   `kitty.conf`); without it, `enter` says so in the status line. Konsole adds a tab when "Run

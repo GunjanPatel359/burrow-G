@@ -103,6 +103,7 @@ burrow-g                 open the terminal UI
 burrow-g list            print every session (refreshes all agents)
 burrow-g list --json     the same, one JSON object per line, for scripts
 burrow-g resume <id>     resume a session by id or id prefix
+burrow-g export <id>     print a session in the portable format (-o file to save it)
 burrow-g setup-sudo      let 'sudo burrow-g' work (once)
 burrow-g version         print the version
 burrow-g help            show help
@@ -113,6 +114,13 @@ pick a session with `fzf` and resume it:
 
 ```sh
 burrow-g resume "$(burrow-g list --json | jq -r '"\(.id)\t\(.agent)\t\(.title)"' | fzf | cut -f1)"
+```
+
+`export` writes the same portable format as `e` in the UI, to stdout or with `-o` to a file
+(mode 600, replaced only when the export is whole):
+
+```sh
+burrow-g export 3f2a -o session.jsonl
 ```
 
 ### Keys
