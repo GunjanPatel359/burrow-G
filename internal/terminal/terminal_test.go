@@ -32,7 +32,10 @@ func TestPlain(t *testing.T) {
 			t.Errorf("%s set: Plain should match", v)
 		}
 	}
-	if (Plain{}).Detect(env(map[string]string{"TERM": "xterm-256color"})) {
+	if !(Plain{}).Detect(env(map[string]string{"TERM_PROGRAM": "vscode"})) {
+		t.Error("VS Code's terminal: Plain should match")
+	}
+	if (Plain{}).Detect(env(map[string]string{"TERM": "xterm-256color", "TERM_PROGRAM": "WezTerm"})) {
 		t.Error("an ordinary terminal matched Plain")
 	}
 	if (Plain{}).NewTabs() || (Plain{}).OpenTab("/tmp", "t", []string{"x"}) == nil {

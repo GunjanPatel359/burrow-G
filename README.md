@@ -9,7 +9,7 @@
 
 ```
  Agents             │ Claude Code · 60
-▌Claude Code     60 │ ★ Refactor auth middleware                             5 minutes ago
+▌Claude Code     60 │ ✸ Refactor auth middleware                             5 minutes ago
  Qoder            7 │▌  Fix flaky integration test                          18 minutes ago
  OpenCode        12 │   Add dark mode toggle                                    1 day ago
  Copilot CLI      4 │   Investigate memory leak in worker                      3 days ago
@@ -23,9 +23,9 @@
  ● refreshed   ↑/↓ move · enter new tab · o resume here · b bookmark · / search · q quit
 ```
 
-> **Status: v0.0.3 — early preview.** Listing, searching, resuming, bookmarks, themes, the
-> `ctrl+k` command bar, exporting a session and continuing it in another agent work.
-> Deleting sessions is on the way. Expect rough edges and please [open an issue](../../issues).
+> **Status: v0.0.4 — early preview.** Listing, searching, resuming, bookmarks, themes, the
+> `ctrl+k` command bar, exporting a session, continuing it in another agent, and deleting and
+> restoring sessions work. Expect rough edges and please [open an issue](../../issues).
 
 ## Why
 
@@ -123,7 +123,7 @@ burrow-g resume "$(burrow-g list --json | jq -r '"\(.id)\t\(.agent)\t\(.title)"'
 | `pgup` / `pgdn` | — | previous / next page of sessions |
 | `enter` / `→` / `tab` | go to its sessions | open in a new tab (or here, see below) |
 | `o` | — | resume in this terminal |
-| `b` | — | bookmark (★) — bookmarked sessions stay at the top |
+| `b` | — | bookmark (✸) — bookmarked sessions stay at the top |
 | `e` | — | save the session to a file, or continue it in another agent (see below) |
 | `d` | — | delete: move the session to the trash (asks first) |
 | `u` | — | in **Trash**: restore the session |
@@ -141,10 +141,26 @@ starts. Claude Code, Qoder, Codex and Freebuff/Codebuff can delete; OpenCode and
 sessions in their own databases, which burrow-G never writes, so they say it isn't supported.
 Files several sessions share (Claude's `history.jsonl`, Codex's thread names) are never moved.
 
-**New tabs** work in **tmux** (a new window in the current session) and **GNOME Terminal**.
+**New tabs** work in these terminals; the tab opens in the session's folder, titled after it:
+
+| Terminal | Opens | Needs |
+|---|---|---|
+| **tmux** | a new window in the current session | — |
+| **kitty** | a new tab in burrow-G's window | remote control over a socket: `allow_remote_control socket-only` and `listen_on unix:/tmp/kitty` in `kitty.conf`, then restart kitty |
+| **WezTerm** | a new tab in burrow-G's window | — |
+| **Konsole** | a new tab in a Konsole window | "Run all Konsole windows in a single process" on (Settings → Configure Konsole → General); off, a new window |
+| **GNOME Terminal** | a new tab | — |
+
 Inside tmux, a tmux window wins over the outer terminal's tabs, even in an IDE terminal
-(tmux is recognised by its `TERM`, `tmux-*` or `screen-*`, as tmux requires). In other
-terminals (and IDE terminals such as GoLand's), `enter` resumes in the current terminal instead.
+(tmux is recognised by its `TERM`, `tmux-*` or `screen-*`, as tmux requires). kitty is
+recognised by its default `TERM`, `xterm-kitty`; with another `term` in `kitty.conf`, `enter`
+resumes in place. A Konsole started from WezTerm opens its tabs in WezTerm, and a GNOME
+Terminal started from Konsole opens them in Konsole: nothing in the environment tells them
+apart. Konsole panels in other apps (Yakuake, Dolphin, Kate) set
+Konsole's variables too, so there the session opens in Konsole. If the terminal
+can't open the tab (kitty without remote control, say), the status line says why. In other
+terminals (and IDE terminals such as GoLand's and VS Code's), `enter` resumes in the current
+terminal instead.
 
 ### Save or continue a session elsewhere
 
@@ -187,11 +203,14 @@ line (and closes the bar when it is empty), and `ctrl+k` closes it too.
 
 Syntax: `command [value] [@tag:value …]`. Use quotes for values with spaces.
 
-Themes (17): `tokyo-night` (default), `ayu-mirage`, `catppuccin-mocha`, `catppuccin-latte`,
-`dracula`, `everforest-dark`, `github-dark`, `github-light`, `gruvbox-dark`, `kanagawa`,
-`monokai`, `nord`, `one-dark`, `rose-pine`, `rose-pine-dawn`, `solarized-dark`,
-`solarized-light`. `catppuccin-latte`, `github-light`, `rose-pine-dawn` and `solarized-light`
-are light. A theme also sets the terminal's background while burrow-G runs, and the original
+Themes (31): `tokyo-night` (default), `ayu-mirage`, `catppuccin-mocha`, `catppuccin-latte`,
+`cheesecake`, `cocoa`, `dracula`, `everblush`, `everforest-dark`, `github-dark`,
+`github-light`, `gruvbox-dark`, `hanok`, `iceberg-dark`, `iceberg-light`, `kanagawa`,
+`lavender`, `lil-dragon`, `lilac-mist`, `luna`, `monokai`, `moonlight`, `nord`, `nord-light`,
+`olivia`, `one-dark`, `rose-pine`, `rose-pine-dawn`, `serika-dark`, `solarized-dark`,
+`solarized-light`. `catppuccin-latte`, `cheesecake`, `github-light`, `hanok`, `iceberg-light`,
+`lil-dragon`, `lilac-mist`, `nord-light`, `rose-pine-dawn` and `solarized-light` are light.
+Every theme uses one accent color and soft backgrounds that are easy on the eyes. A theme also sets the terminal's background while burrow-G runs, and the original
 comes back when it quits (terminals that don't support this keep their own background).
 
 ### Sessions started with sudo
@@ -252,7 +271,7 @@ internal/
   command/             command bar engine: read a line, check arguments, run, suggest
     commands/          every command (theme.go, help.go, …) and the list in commands.go
     event/             what a command asks the screen to do
-  terminal/            the terminal burrow-G runs in (terminal.go), one folder each (gnome/, tmux/)
+  terminal/            the terminal burrow-G runs in (terminal.go), one folder each (tmux/, kitty/, wezterm/, konsole/, gnome/)
   helpers/             small text/time/file helpers
   tui/                 Bubble Tea UI
     app.go layout.go keys.go messages.go commands.go
@@ -305,7 +324,7 @@ the model/update/view idea from scratch and walks through this codebase.
 
 - Delete sessions safely (to a trash folder, with restore)
 - More agents: Gemini CLI, Qwen Code, Cursor CLI
-- More terminals for new tabs: kitty, WezTerm, Konsole, macOS Terminal and iTerm2
+- More terminals for new tabs: macOS Terminal and iTerm2
 
 ## License
 

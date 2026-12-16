@@ -44,29 +44,29 @@ func (m Model) View() string {
 		return m.theme.Muted.Render(strings.Repeat(" ", theme.Gutter)+"no sessions") + strings.Repeat("\n", theme.DetailsHeight-1)
 	}
 	s := m.session
-	t := m.theme
-	pad := strings.Repeat(" ", theme.Gutter)
+	t := m.theme // values take Text too: the theme sets no default foreground
+	pad := strings.Repeat(" ", theme.Gutter+1)
 	fit := func(v string) string {
-		return ui.Fit(v, m.width-theme.Gutter-theme.LabelWidth-1, t.Glyph.Ellipsis)
+		return ui.Fit(v, m.width-theme.Gutter-2-theme.LabelWidth, t.Glyph.Ellipsis)
 	}
 
 	when := func(at time.Time, rel string) string {
-		return rel + t.Muted.Render(" "+t.Glyph.Sep+" "+at.Format("2006-01-02 15:04"))
+		return t.Text.Render(rel) + t.Muted.Render(" "+t.Glyph.Sep+" "+at.Format("2006-01-02 15:04"))
 	}
 	if !m.deleted.IsZero() {
 		now := time.Now()
 		return strings.Join([]string{
-			pad + t.Label.Render("agent") + fit(s.Agent),
+			pad + t.Label.Render("agent") + t.Text.Render(fit(s.Agent)),
 			pad + t.Label.Render("folder") + t.Folder.Render(fit(s.Dir)),
 			pad + t.Label.Render("deleted") + when(m.deleted, helpers.TimeAgo(m.deleted, now)),
 			pad + t.Label.Render("expires") + when(m.expires, helpers.TimeUntil(m.expires, now)),
 		}, "\n")
 	}
 	lines := []string{
-		pad + t.Label.Render("id") + fit(s.ID),
+		pad + t.Label.Render("id") + t.Text.Render(fit(s.ID)),
 		pad + t.Label.Render("folder") + t.Folder.Render(fit(s.Dir)),
-		pad + t.Label.Render("resume") + fit(strings.Join(m.resume, " ")),
-		pad + t.Label.Render("used") + helpers.TimeAgo(s.LastUsed, time.Now()) +
+		pad + t.Label.Render("resume") + t.Text.Render(fit(strings.Join(m.resume, " "))),
+		pad + t.Label.Render("used") + t.Text.Render(helpers.TimeAgo(s.LastUsed, time.Now())) +
 			t.Muted.Render(" "+t.Glyph.Sep+" "+s.LastUsed.Format("2006-01-02 15:04")),
 	}
 	return strings.Join(lines, "\n")
