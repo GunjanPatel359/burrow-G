@@ -11,6 +11,8 @@
 
 ### Fixed
 
+- Codex: deleting a session moves every rollout file that carries its id, so a copy left
+  behind no longer lists the session again; restore brings them all back (#100).
 - In VS Code's terminal (and Cursor's), `enter` resumes in place, like in JetBrains IDEs,
   instead of opening a tab in the terminal VS Code was started from.
 

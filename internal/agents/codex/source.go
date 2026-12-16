@@ -71,34 +71,41 @@ func (Source) StartCommand(prompt string) []string {
 	return []string{"codex", prompt}
 }
 
-// Trash moves every rollout of the session into dir, in the same layout.
-// session_index.jsonl holds every thread's name and stays, so the name is
-// back on restore.
+// Trash moves every rollout of the session into dir, in the same layout. A
+// copy left behind would list the session again. session_index.jsonl holds
+// every thread's name and stays, so the name is back on restore.
 func (c Source) Trash(s session.Session, dir string) error {
-	return c.moveRollouts(s.ID, c.Home, dir)
-}
-
-// Restore finds the session in dir the way it does at home, and moves it back.
-func (c Source) Restore(s session.Session, dir string) error {
-	return Source{Home: dir}.moveRollouts(s.ID, dir, c.Home)
-}
-
-// moveRollouts moves all rollouts with id, found under from, to the same
-// place under to. A copy left behind would list the session again.
-func (c Source) moveRollouts(id, from, to string) error {
-	files, err := c.rolloutFiles(id)
+	files, err := c.rolloutFiles(s.ID)
 	if err != nil {
 		return err
 	}
 	rels := make([]string, 0, len(files))
 	for _, path := range files {
-		rel, err := filepath.Rel(from, path)
+		rel, err := filepath.Rel(c.Home, path)
 		if err != nil {
 			return err
 		}
 		rels = append(rels, rel)
 	}
-	return agents.Move(from, to, rels)
+	return agents.Move(c.Home, dir, rels)
+}
+
+// Restore finds the session in dir the way it does at home, and moves every
+// copy back.
+func (c Source) Restore(s session.Session, dir string) error {
+	files, err := Source{Home: dir}.rolloutFiles(s.ID)
+	if err != nil {
+		return err
+	}
+	rels := make([]string, 0, len(files))
+	for _, path := range files {
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+		rels = append(rels, rel)
+	}
+	return agents.Move(dir, c.Home, rels)
 }
 
 type rollout struct {

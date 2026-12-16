@@ -134,3 +134,31 @@ func TestTrashRestore_AllCopies(t *testing.T) {
 		}
 	}
 }
+
+// Only the session's own rollouts move: another session in the same folders
+// stays.
+func TestTrash_LeavesOtherSessions(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	for p, id := range map[string]string{
+		"sessions/2026/11/01/rollout-a.jsonl": "c1",
+		"sessions/2026/11/01/rollout-o.jsonl": "other",
+	} {
+		path := filepath.Join(home, p)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		meta := `{"type":"session_meta","payload":{"id":"` + id + `","cwd":"/tmp/c","source":"cli"}}` + "\n"
+		if err := os.WriteFile(path, []byte(meta), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := (Source{Home: home}).Trash(session.Session{ID: "c1"}, dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(home, "sessions/2026/11/01/rollout-o.jsonl")); err != nil {
+		t.Errorf("the other session was moved: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "sessions/2026/11/01/rollout-a.jsonl")); err != nil {
+		t.Errorf("c1 not in the trash: %v", err)
+	}
+}

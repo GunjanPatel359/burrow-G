@@ -57,9 +57,22 @@ var injectedPrefixes = []string{"<environment_context>", "<user_instructions>", 
 // A copied or forked rollout repeats the id.
 func (c Source) rolloutFiles(id string) ([]string, error) {
 	var found []string
-	err := filepath.WalkDir(filepath.Join(c.Home, "sessions"), func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasPrefix(d.Name(), "rollout-") || !strings.HasSuffix(d.Name(), ".jsonl") {
-			return err
+	dir := filepath.Join(c.Home, "sessions")
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			// Every folder is read now, so an unreadable one elsewhere must
+			// not fail the session's Trash, Restore or Export. sessions/
+			// itself still must.
+			if path == dir {
+				return err
+			}
+			if d != nil && d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if d.IsDir() || !strings.HasPrefix(d.Name(), "rollout-") || !strings.HasSuffix(d.Name(), ".jsonl") {
+			return nil
 		}
 		if r, err := parseFile(path); err == nil && r.ID == id {
 			found = append(found, path)
