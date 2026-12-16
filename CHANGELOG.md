@@ -4,6 +4,8 @@
 
 ### Added
 
+- Agents moved with `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `XDG_DATA_HOME` (OpenCode) are read
+  from there. burrow-G's own data stays in `~/.local/share/burrow-g/` (#89).
 - Empty the trash now: `x` in **Trash** deletes one session for good, and the
   `empty-trash` command deletes everything there. Both ask first (#78).
 - `burrow-g export <id> [-o file]` writes a session in the portable format from the

@@ -84,16 +84,13 @@ func main() {
 	}
 	if sudoUser != "" {
 		os.Setenv("HOME", home) // agents we resume must use root's folders too
+		// The caller's relocated folders aren't root's.
+		for _, k := range []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_DATA_HOME"} {
+			os.Unsetenv(k)
+		}
 	}
 
-	sources := []agents.Source{
-		claude.Source{Home: filepath.Join(home, ".claude")},
-		qoder.Source{Home: filepath.Join(home, ".qoder")},
-		opencode.Source{DBPath: filepath.Join(home, ".local", "share", "opencode", "opencode.db"), Run: opencode.Exec},
-		copilot.Source{DBPath: filepath.Join(home, ".copilot", "session-store.db")},
-		codex.Source{Home: filepath.Join(home, ".codex")},
-		freebuff.Source{Home: filepath.Join(home, ".config", "manicode")},
-	}
+	sources := agentSources(os.Getenv, home)
 
 	store, err := db.Open(filepath.Join(helpers.DataDir(home), "sessions.db"), version)
 	if err != nil {
@@ -161,4 +158,26 @@ func main() {
 func fail(err error) {
 	fmt.Fprintln(os.Stderr, "burrow-g:", err)
 	os.Exit(1)
+}
+
+// agentSources lists the agents' folders, following the variables the agents
+// themselves read to relocate them. A relative value is ignored: it would
+// depend on the folder burrow-G runs in. burrow-G's own data stays in
+// ~/.local/share/burrow-g whatever XDG_DATA_HOME says, so bookmarks and the
+// trash don't move.
+func agentSources(getenv func(string) string, home string) []agents.Source {
+	dir := func(env, def string) string {
+		if d := getenv(env); filepath.IsAbs(d) {
+			return d
+		}
+		return filepath.Join(home, def)
+	}
+	return []agents.Source{
+		claude.Source{Home: dir("CLAUDE_CONFIG_DIR", ".claude")},
+		qoder.Source{Home: filepath.Join(home, ".qoder")},
+		opencode.Source{DBPath: filepath.Join(dir("XDG_DATA_HOME", ".local/share"), "opencode", "opencode.db"), Run: opencode.Exec},
+		copilot.Source{DBPath: filepath.Join(home, ".copilot", "session-store.db")},
+		codex.Source{Home: dir("CODEX_HOME", ".codex")},
+		freebuff.Source{Home: filepath.Join(home, ".config", "manicode")},
+	}
 }
