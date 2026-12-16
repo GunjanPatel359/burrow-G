@@ -45,6 +45,62 @@ func TestList_NoSessionsFolder(t *testing.T) {
 	}
 }
 
+func TestList_SkipsUnreadableFolder(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "sessions", "2026", "11", "01", "rollout-a.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The unreadable folder sorts before the good one in one case and after
+	// it in the other, so the walk must carry on past it either way.
+	for _, bad := range []string{"01", "03"} {
+		t.Run(bad, func(t *testing.T) {
+			home := t.TempDir()
+			good := filepath.Join(home, "sessions", "2026", "01", "02")
+			if err := os.MkdirAll(good, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(good, "rollout-a.jsonl"), data, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			unreadable(t, filepath.Join(home, "sessions", "2026", "01", bad))
+
+			got, err := Source{Home: home}.List()
+			if err != nil {
+				t.Fatalf("List failed on an unreadable folder: %v", err)
+			}
+			if len(got) != 1 || got[0].ID != "c1" {
+				t.Errorf("got %+v, want session c1", got)
+			}
+		})
+	}
+}
+
+// An unreadable sessions folder is an error, not an empty list: db.Refresh
+// would save an empty list over the sessions it has.
+func TestList_UnreadableSessionsFolder(t *testing.T) {
+	home := t.TempDir()
+	unreadable(t, filepath.Join(home, "sessions"))
+	if got, err := (Source{Home: home}).List(); err == nil {
+		t.Errorf("got %d sessions and no error", len(got))
+	}
+}
+
+// unreadable makes dir with no permissions, and skips the test when it can
+// still be read (root, or CAP_DAC_OVERRIDE).
+func unreadable(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(dir, 0o755) })
+	if _, err := os.ReadDir(dir); err == nil {
+		t.Skip("this user can read a folder with no permissions")
+	}
+}
+
 func TestResumeCommand(t *testing.T) {
 	got := Source{}.ResumeCommand(session.Session{ID: "c1"})
 	want := []string{"codex", "resume", "c1"}
