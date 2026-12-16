@@ -66,6 +66,11 @@ func main() {
 			fmt.Fprintln(os.Stderr, "usage: burrow-g resume <id>")
 			os.Exit(2)
 		}
+	case "export":
+		if _, _, ok := parseExport(os.Args[2:]); !ok {
+			fmt.Fprintln(os.Stderr, "usage: burrow-g export <id> [-o file]")
+			os.Exit(2)
+		}
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n\n", cmd)
 		printUsage(os.Stderr)
@@ -119,6 +124,21 @@ func main() {
 		}
 		store.Close()
 		fail(sudoHint(session.Resume(s, src.ResumeCommand(s)), sudoUser))
+
+	case "export":
+		id, out, _ := parseExport(os.Args[2:])
+		s, src, err := pickSession(store, sources, id)
+		if err != nil {
+			fail(err)
+		}
+		if out == "" {
+			err = exportTo(os.Stdout, src, s)
+		} else {
+			err = exportToFile(out, src, s)
+		}
+		if err != nil {
+			fail(err)
+		}
 
 	default:
 		term := terminal.Detect(terminals, os.Getenv)
