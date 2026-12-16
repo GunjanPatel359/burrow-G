@@ -112,7 +112,7 @@ func (q Source) Export(s session.Session, w *portable.Writer) error {
 	if err != nil {
 		return err
 	}
-	path := copies[0]
+	path := newestCopy(copies)
 	title, cwd, err := parseFile(path)
 	if err != nil {
 		return err
