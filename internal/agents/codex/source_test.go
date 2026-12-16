@@ -46,41 +46,58 @@ func TestList_NoSessionsFolder(t *testing.T) {
 }
 
 func TestList_SkipsUnreadableFolder(t *testing.T) {
-	if os.Geteuid() == 0 {
-		t.Skip("root can read any folder")
-	}
-	home := t.TempDir()
-	good := filepath.Join(home, "sessions", "2025", "01", "02")
-	bad := filepath.Join(home, "sessions", "2025", "01", "03")
-	for _, d := range []string{good, bad} {
-		if err := os.MkdirAll(d, 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	data, err := os.ReadFile(filepath.Join("testdata", "sessions", "2025", "01", "01", "rollout-c1.jsonl"))
+	data, err := os.ReadFile(filepath.Join("testdata", "sessions", "2026", "11", "01", "rollout-a.jsonl"))
 	if err != nil {
-		matches, _ := filepath.Glob("testdata/sessions/*/*/*/rollout-*.jsonl")
-		if len(matches) == 0 {
-			t.Fatal("no rollout fixture")
-		}
-		if data, err = os.ReadFile(matches[0]); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.WriteFile(filepath.Join(good, "rollout-x.jsonl"), data, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(bad, 0); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { os.Chmod(bad, 0o755) })
+	// The unreadable folder sorts before the good one in one case and after
+	// it in the other, so the walk must carry on past it either way.
+	for _, bad := range []string{"01", "03"} {
+		t.Run(bad, func(t *testing.T) {
+			home := t.TempDir()
+			good := filepath.Join(home, "sessions", "2026", "01", "02")
+			if err := os.MkdirAll(good, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(good, "rollout-a.jsonl"), data, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			unreadable(t, filepath.Join(home, "sessions", "2026", "01", bad))
 
-	got, err := (Source{Home: home}).List()
-	if err != nil {
-		t.Fatalf("List failed on unreadable folder: %v", err)
+			got, err := Source{Home: home}.List()
+			if err != nil {
+				t.Fatalf("List failed on an unreadable folder: %v", err)
+			}
+			if len(got) != 1 || got[0].ID != "c1" {
+				t.Errorf("got %+v, want session c1", got)
+			}
+		})
 	}
-	if len(got) != 1 {
-		t.Errorf("got %d sessions, want 1", len(got))
+}
+
+// An unreadable sessions folder is an error, not an empty list: db.Refresh
+// would save an empty list over the sessions it has.
+func TestList_UnreadableSessionsFolder(t *testing.T) {
+	home := t.TempDir()
+	unreadable(t, filepath.Join(home, "sessions"))
+	if got, err := (Source{Home: home}).List(); err == nil {
+		t.Errorf("got %d sessions and no error", len(got))
+	}
+}
+
+// unreadable makes dir with no permissions, and skips the test when it can
+// still be read (root, or CAP_DAC_OVERRIDE).
+func unreadable(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(dir, 0o755) })
+	if _, err := os.ReadDir(dir); err == nil {
+		t.Skip("this user can read a folder with no permissions")
 	}
 }
 

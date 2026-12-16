@@ -36,7 +36,12 @@ func (c Source) List() ([]session.Session, error) {
 	var list []session.Session
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
-			// One unreadable entry must not fail the whole list.
+			// One unreadable entry below sessions/ must not fail the whole
+			// list. An unreadable sessions/ itself must: an empty list would
+			// replace the saved one.
+			if path == dir {
+				return err
+			}
 			if d != nil && d.IsDir() {
 				return fs.SkipDir
 			}
