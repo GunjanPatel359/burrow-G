@@ -135,6 +135,7 @@ burrow-g export 3f2a -o session.jsonl
 | `e` | — | save the session to a file, or continue it in another agent (see below) |
 | `d` | — | delete: move the session to the trash (asks first) |
 | `u` | — | in **Trash**: restore the session |
+| `x` | — | in **Trash**: delete the session for good (asks first) |
 | `/` | — | search title or folder |
 | `ctrl+k` | commands | commands |
 | `←` / `esc` | — | back to agents |
@@ -144,9 +145,10 @@ burrow-g export 3f2a -o session.jsonl
 **Trash.** `d` asks `move "<title>" to the trash?`; `y` moves the session's own files out of
 the agent's folder into `~/.local/share/burrow-g/trash/`, so the agent no longer lists it.
 **Trash**, under the agents, lists what's there and when each goes; `u` puts a session back
-exactly where it was, bookmark included. After 30 days burrow-G empties it the next time it
-starts. Claude Code, Qoder, Codex and Freebuff/Codebuff can delete; OpenCode and Copilot keep
-sessions in their own databases, which burrow-G never writes, so they say it isn't supported.
+exactly where it was, bookmark included, and `x` deletes it for good. After 30 days burrow-G
+empties it the next time it starts; the `empty-trash` command empties it now. Claude Code,
+Qoder, Codex and Freebuff/Codebuff can delete; OpenCode and Copilot keep sessions in their own
+databases, which burrow-G never writes, so they say it isn't supported.
 Files several sessions share (Claude's `history.jsonl`, Codex's thread names) are never moved.
 
 **New tabs** work in these terminals; the tab opens in the session's folder, titled after it:
@@ -206,6 +208,7 @@ line (and closes the bar when it is empty), and `ctrl+k` closes it too.
 |---|---|
 | `theme <name>` | switch colours; the list previews live while you choose, and the choice is remembered |
 | `refresh` | refresh sessions |
+| `empty-trash` | delete everything in the trash for good (asks first) |
 | `help` | show help (`↑`/`↓` scroll, `esc` closes it) |
 | `quit` | quit |
 
