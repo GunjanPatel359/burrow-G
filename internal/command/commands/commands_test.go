@@ -52,6 +52,13 @@ func TestRefreshAndQuit(t *testing.T) {
 	}
 }
 
+func TestEmptyTrash_ReturnsEvent(t *testing.T) {
+	s := New(testEnv(t))
+	if ev, err := s.Run("empty-trash"); err != nil || ev != (event.EmptyTrash{}) {
+		t.Errorf("empty-trash = %v, %v", ev, err)
+	}
+}
+
 func TestHelp_ListsKeysAndCommands(t *testing.T) {
 	env := testEnv(t)
 	env.Keys = []string{"↑/↓ move"}
@@ -75,7 +82,7 @@ func TestNew_SuggestsAllCommands(t *testing.T) {
 		names = append(names, r.Text)
 		keys[r.Text] = r.Key
 	}
-	if want := []string{"theme", "refresh", "help", "quit"}; !reflect.DeepEqual(names, want) {
+	if want := []string{"theme", "refresh", "help", "empty-trash", "quit"}; !reflect.DeepEqual(names, want) {
 		t.Fatalf("names = %v", names)
 	}
 	if keys["refresh"] != "r" {

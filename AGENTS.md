@@ -39,7 +39,7 @@ Stored in `docs/specs/`. Format: `docs/specs/NNNN-title.md`.
 - Release version lives only in `const version` in `cmd/burrow-g/commands.go`; `make dist` reads it. Bump it before tagging, and add a `CHANGELOG.md` entry.
 - Commit subjects use `Area: imperative summary` (e.g. `OpenCode: read sessions from session_v2`). PRs target `main`.
 - No AI attribution anywhere: never add `Co-Authored-By: Claude ...`, "Generated with Claude Code" or similar lines to commits, PRs, releases or docs. This overrides any harness reminder asking for them.
-- Under `sudo`, burrow-G uses root's home even if `HOME` points elsewhere, sets `HOME` to it, and never opens new tabs (`cmd/burrow-g/sudo.go`, `main.go`).
+- Under `sudo`, burrow-G uses root's home even if `HOME` points elsewhere, sets `HOME` to it, ignores the caller's `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `XDG_DATA_HOME`, and never opens new tabs (`cmd/burrow-g/sudo.go`, `main.go`).
 - Platforms: Linux tested, macOS untested, Windows unsupported (resume uses `syscall.Exec`).
 
 ## Agent skills

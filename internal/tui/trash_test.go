@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/GunjanPatel359/burrow-G/internal/agents"
+	"github.com/GunjanPatel359/burrow-G/internal/command/event"
 	"github.com/GunjanPatel359/burrow-G/internal/db"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 	"github.com/GunjanPatel359/burrow-G/internal/tui/theme"
@@ -166,6 +167,35 @@ func TestTrashView_ListsAndRestores(t *testing.T) {
 	}
 }
 
+func TestTrashView_PurgeAsksThenDeletes(t *testing.T) {
+	m, store, _ := toTrash(t)
+	m = pressDeliver(m, runes("x"))
+	if m.purging == nil {
+		t.Fatal("x did not ask")
+	}
+	m = pressDeliver(m, runes("n"))
+	if m.purging != nil || trashCount(t, store) != 1 {
+		t.Fatalf("n should keep it: %d in the trash", trashCount(t, store))
+	}
+	m = pressDeliver(m, runes("x"))
+	m = pressDeliver(m, runes("y"))
+	if trashCount(t, store) != 0 || m.sessions.Len() != 0 {
+		t.Errorf("after y: %d in the trash, %d listed", trashCount(t, store), m.sessions.Len())
+	}
+}
+
+func TestEmptyTrashEvent_AsksThenDeletes(t *testing.T) {
+	m, store, _ := toTrash(t)
+	cmd := m.apply(event.EmptyTrash{})
+	if m.purging == nil || cmd != nil {
+		t.Fatal("empty-trash did not ask")
+	}
+	m = pressDeliver(m, runes("y"))
+	if trashCount(t, store) != 0 {
+		t.Errorf("%d left in the trash", trashCount(t, store))
+	}
+}
+
 // In the trash a session's files are gone: resume, bookmark, export and
 // delete do nothing.
 func TestTrashView_IgnoresSessionKeys(t *testing.T) {
@@ -188,5 +218,50 @@ func TestTrashView_Empty(t *testing.T) {
 	m = pressDeliver(m, down)
 	if !strings.Contains(screen(m), "the trash is empty") || !strings.Contains(screen(m), "Trash · 0") {
 		t.Errorf("empty trash view:\n%s", screen(m))
+	}
+}
+
+// openAndCloseBar opens the command bar and closes it again with esc.
+func openAndCloseBar(m model) model {
+	m = pressDeliver(m, tea.KeyMsg{Type: tea.KeyCtrlK})
+	return pressDeliver(m, esc)
+}
+
+// A command run while a question is pending replaces it on screen, so
+// opening the bar answers no, and a later y does nothing.
+func TestCommandBarCancelsQuestion(t *testing.T) {
+	t.Run("delete for good", func(t *testing.T) {
+		m, store, _ := toTrash(t)
+		m = pressDeliver(m, runes("x"))
+		m = openAndCloseBar(m)
+		m = pressDeliver(m, runes("y"))
+		if m.purging != nil || trashCount(t, store) != 1 {
+			t.Errorf("y after the bar deleted for good: %d in the trash", trashCount(t, store))
+		}
+	})
+	t.Run("move to the trash", func(t *testing.T) {
+		m, store, _ := trashModel(t)
+		m = pressDeliver(m, right)
+		m = pressDeliver(m, runes("d"))
+		m = openAndCloseBar(m)
+		m = pressDeliver(m, runes("y"))
+		if m.deleting != nil || trashCount(t, store) != 0 || m.sessions.Len() != 1 {
+			t.Errorf("y after the bar moved the session: %d in the trash", trashCount(t, store))
+		}
+	})
+}
+
+// empty-trash run while help is open closes help, so its question is seen and
+// y answers it.
+func TestEmptyTrashFromHelp(t *testing.T) {
+	m, store, _ := toTrash(t)
+	m.apply(event.ShowHelp{Text: "help\n"})
+	m.apply(event.EmptyTrash{})
+	if m.help != nil {
+		t.Fatal("help still open over the question")
+	}
+	m = pressDeliver(m, runes("y"))
+	if trashCount(t, store) != 0 {
+		t.Errorf("%d left in the trash", trashCount(t, store))
 	}
 }

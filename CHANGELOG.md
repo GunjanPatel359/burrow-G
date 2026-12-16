@@ -4,6 +4,12 @@
 
 ### Added
 
+- Agents moved with `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `XDG_DATA_HOME` (OpenCode) are read
+  from there. burrow-G's own data stays in `~/.local/share/burrow-g/` (#89).
+- Empty the trash now: `x` in **Trash** deletes one session for good, and the
+  `empty-trash` command deletes everything there. Both ask first (#78).
+- `burrow-g export <id> [-o file]` writes a session in the portable format from the
+  command line, to stdout or to a file, for archiving or scripts (#96).
 - New tabs in kitty, WezTerm and Konsole, in the session's folder and titled after it. kitty
   needs remote control over a socket (`allow_remote_control socket-only` and `listen_on` in
   `kitty.conf`); without it, `enter` says so in the status line. Konsole adds a tab when "Run
@@ -13,6 +19,8 @@
 
 - Codex: deleting a session moves every rollout file that carries its id, so a copy left
   behind no longer lists the session again; restore brings them all back (#100).
+- Opening the command bar while `d` asks `move … to the trash?` now cancels the question.
+  Before, a command's output hid it, and a later `y` still moved the session.
 - Codex: a folder under `~/.codex/sessions` that can't be read is skipped, instead of
   failing the whole refresh and leaving the list out of date (#103).
 - In VS Code's terminal (and Cursor's), `enter` resumes in place, like in JetBrains IDEs,

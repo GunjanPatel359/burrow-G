@@ -64,6 +64,12 @@ of them — in the right folder, with the right command.
 | Codex | `~/.codex/sessions/` | `codex resume <id>` |
 | Freebuff / Codebuff | `~/.config/manicode/projects/` | `freebuff --continue <id>` |
 
+If you moved an agent's folder the way the agent supports, burrow-G reads it from there:
+`$CLAUDE_CONFIG_DIR/projects/` for Claude Code, `$CODEX_HOME/sessions/` for Codex and
+`$XDG_DATA_HOME/opencode/opencode.db` for OpenCode (absolute paths only). burrow-G's own data
+stays in `~/.local/share/burrow-g/`. Under `sudo` these variables are ignored and root's default
+folders are read.
+
 Codex support follows Codex's documented session format but has not yet been tested
 against real Codex sessions — reports welcome.
 
@@ -103,6 +109,7 @@ burrow-g                 open the terminal UI
 burrow-g list            print every session (refreshes all agents)
 burrow-g list --json     the same, one JSON object per line, for scripts
 burrow-g resume <id>     resume a session by id or id prefix
+burrow-g export <id>     print a session in the portable format (-o file to save it)
 burrow-g setup-sudo      let 'sudo burrow-g' work (once)
 burrow-g version         print the version
 burrow-g help            show help
@@ -113,6 +120,13 @@ pick a session with `fzf` and resume it:
 
 ```sh
 burrow-g resume "$(burrow-g list --json | jq -r '"\(.id)\t\(.agent)\t\(.title)"' | fzf | cut -f1)"
+```
+
+`export` writes the same portable format as `e` in the UI, to stdout or with `-o` to a file
+(mode 600, replaced only when the export is whole):
+
+```sh
+burrow-g export 3f2a -o session.jsonl
 ```
 
 ### Keys
@@ -127,6 +141,7 @@ burrow-g resume "$(burrow-g list --json | jq -r '"\(.id)\t\(.agent)\t\(.title)"'
 | `e` | — | save the session to a file, or continue it in another agent (see below) |
 | `d` | — | delete: move the session to the trash (asks first) |
 | `u` | — | in **Trash**: restore the session |
+| `x` | — | in **Trash**: delete the session for good (asks first) |
 | `/` | — | search title or folder |
 | `ctrl+k` | commands | commands |
 | `←` / `esc` | — | back to agents |
@@ -136,9 +151,10 @@ burrow-g resume "$(burrow-g list --json | jq -r '"\(.id)\t\(.agent)\t\(.title)"'
 **Trash.** `d` asks `move "<title>" to the trash?`; `y` moves the session's own files out of
 the agent's folder into `~/.local/share/burrow-g/trash/`, so the agent no longer lists it.
 **Trash**, under the agents, lists what's there and when each goes; `u` puts a session back
-exactly where it was, bookmark included. After 30 days burrow-G empties it the next time it
-starts. Claude Code, Qoder, Codex and Freebuff/Codebuff can delete; OpenCode and Copilot keep
-sessions in their own databases, which burrow-G never writes, so they say it isn't supported.
+exactly where it was, bookmark included, and `x` deletes it for good. After 30 days burrow-G
+empties it the next time it starts; the `empty-trash` command empties it now. Claude Code,
+Qoder, Codex and Freebuff/Codebuff can delete; OpenCode and Copilot keep sessions in their own
+databases, which burrow-G never writes, so they say it isn't supported.
 Files several sessions share (Claude's `history.jsonl`, Codex's thread names) are never moved.
 
 **New tabs** work in these terminals; the tab opens in the session's folder, titled after it:
@@ -198,6 +214,7 @@ line (and closes the bar when it is empty), and `ctrl+k` closes it too.
 |---|---|
 | `theme <name>` | switch colours; the list previews live while you choose, and the choice is remembered |
 | `refresh` | refresh sessions |
+| `empty-trash` | delete everything in the trash for good (asks first) |
 | `help` | show help (`↑`/`↓` scroll, `esc` closes it) |
 | `quit` | quit |
 
