@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,6 +14,13 @@ import (
 	"github.com/GunjanPatel359/burrow-G/internal/portable"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 )
+
+// ReadOnlyDSN is the SQLite URI that opens path read-only. The path is
+// escaped so ?, # and % in it aren't read as URI syntax.
+func ReadOnlyDSN(path string) string {
+	u := url.URL{Scheme: "file", Path: path, RawQuery: "mode=ro"}
+	return u.String()
+}
 
 // ErrMissing is returned by List when the agent's files aren't there: it isn't
 // installed, or its folder can't be reached right now.

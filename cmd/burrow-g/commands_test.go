@@ -124,6 +124,11 @@ func TestPickSession(t *testing.T) {
 	if _, _, err := pickSession(store, sources, "2b3f"); err == nil || !strings.Contains(err.Error(), "2 sessions match") {
 		t.Errorf("ambiguous prefix: err = %v", err)
 	}
+	for _, blank := range []string{"", "  "} {
+		if _, _, err := pickSession(store, sources, blank); err == nil || !strings.Contains(err.Error(), "empty") {
+			t.Errorf("blank prefix %q: err = %v", blank, err)
+		}
+	}
 	if _, _, err := pickSession(store, sources, "zzz"); err == nil || !strings.Contains(err.Error(), "no session") {
 		t.Errorf("no match: err = %v", err)
 	}
