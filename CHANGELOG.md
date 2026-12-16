@@ -17,6 +17,8 @@
 
 ### Fixed
 
+- Codex: deleting a session moves every rollout file that carries its id, so a copy left
+  behind no longer lists the session again; restore brings them all back (#100).
 - Opening the command bar while `d` asks `move … to the trash?` now cancels the question.
   Before, a command's output hid it, and a later `y` still moved the session.
 - Codex: a folder under `~/.codex/sessions` that can't be read is skipped, instead of

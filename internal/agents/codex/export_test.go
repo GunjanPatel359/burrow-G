@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
@@ -94,5 +96,42 @@ func TestExportRollout(t *testing.T) {
 func TestExportNotFound(t *testing.T) {
 	if _, _, _, err := exportID(t, "testdata/export", "nope"); err == nil {
 		t.Error("Export of an unknown id succeeded")
+	}
+}
+
+// With two rollouts of one id, Export reads the newest, the copy List shows
+// and db.Save keeps, whatever order the walk finds them in.
+func TestExport_NewestCopy(t *testing.T) {
+	home := t.TempDir()
+	meta := `{"type":"session_meta","payload":{"id":"c1","cwd":"/tmp/c","source":"cli"}}` + "\n"
+	prompt := func(text string) string {
+		return `{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"` + text + `"}]}}` + "\n"
+	}
+	old, newer := time.Now().Add(-2*time.Hour), time.Now().Add(-time.Hour)
+	for _, f := range []struct {
+		path, text string
+		at         time.Time
+	}{
+		{"sessions/2026/11/01/rollout-a.jsonl", "stale", old},
+		{"sessions/2026/11/02/rollout-b.jsonl", "current", newer},
+		{"sessions/2026/11/03/rollout-c.jsonl", "older", old},
+	} {
+		path := filepath.Join(home, f.path)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(meta+prompt(f.text)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, f.at, f.at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, records, _, err := exportID(t, home, "c1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(records) != 1 || len(records[0].Parts) != 1 || records[0].Parts[0].Text != "current" {
+		t.Errorf("got %+v, want the one prompt of the newest copy", records)
 	}
 }
