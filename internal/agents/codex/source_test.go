@@ -1,6 +1,7 @@
 package codex
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -8,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/GunjanPatel359/burrow-G/internal/agents"
+	"github.com/GunjanPatel359/burrow-G/internal/portable"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 )
 
@@ -216,5 +218,38 @@ func TestTrash_LeavesOtherSessions(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "sessions/2026/11/01/rollout-a.jsonl")); err != nil {
 		t.Errorf("c1 not in the trash: %v", err)
+	}
+}
+
+// Finding a session's rollouts reads every folder, so an unreadable folder
+// elsewhere must not fail its Trash, Restore or Export.
+func TestTrashRestoreExport_SkipUnreadableFolder(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	data, err := os.ReadFile(filepath.Join("testdata", "sessions", "2026", "11", "01", "rollout-a.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	good := filepath.Join(home, "sessions", "2026", "01", "02")
+	if err := os.MkdirAll(good, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(good, "rollout-a.jsonl"), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	unreadable(t, filepath.Join(home, "sessions", "2026", "01", "03"))
+
+	src, s := Source{Home: home}, session.Session{ID: "c1"}
+	var buf bytes.Buffer
+	if err := src.Export(s, portable.NewWriter(&buf, "test")); err != nil {
+		t.Errorf("Export: %v", err)
+	}
+	if err := src.Trash(s, dir); err != nil {
+		t.Fatalf("Trash: %v", err)
+	}
+	if err := src.Restore(s, dir); err != nil {
+		t.Errorf("Restore: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(good, "rollout-a.jsonl")); err != nil {
+		t.Errorf("not back home: %v", err)
 	}
 }
