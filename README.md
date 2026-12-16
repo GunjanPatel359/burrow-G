@@ -138,8 +138,9 @@ burrow-g resume "$(burrow-g list --json | jq -r '"\(.id)\t\(.agent)\t\(.title)"'
 the agent's folder into `~/.local/share/burrow-g/trash/`, so the agent no longer lists it.
 **Trash**, under the agents, lists what's there and when each goes; `u` puts a session back
 exactly where it was, bookmark included, and `x` deletes it for good. After 30 days burrow-G
-empties it the next time it starts; the `empty-trash` command empties it now. Claude Code, Qoder, Codex and Freebuff/Codebuff can delete; OpenCode and Copilot keep
-sessions in their own databases, which burrow-G never writes, so they say it isn't supported.
+empties it the next time it starts; the `empty-trash` command empties it now. Claude Code,
+Qoder, Codex and Freebuff/Codebuff can delete; OpenCode and Copilot keep sessions in their own
+databases, which burrow-G never writes, so they say it isn't supported.
 Files several sessions share (Claude's `history.jsonl`, Codex's thread names) are never moved.
 
 **New tabs** work in these terminals; the tab opens in the session's folder, titled after it:
