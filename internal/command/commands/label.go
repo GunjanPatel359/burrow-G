@@ -67,6 +67,8 @@ func labelName(typed string) (string, error) {
 		return "", fmt.Errorf("a label is at most %d characters", maxLabel)
 	case strings.ContainsFunc(name, unicode.IsControl):
 		return "", errors.New("a label can't have control characters")
+	case strings.ContainsFunc(name, setsDirection):
+		return "", errors.New("a label can't have text direction characters")
 	}
 	return name, nil
 }
@@ -74,3 +76,7 @@ func labelName(typed string) (string, error) {
 // visible leaves out spaces and characters that draw nothing, like a pasted
 // zero-width space. They are fine inside a name: emoji are joined with one.
 func visible(r rune) bool { return r != ' ' && unicode.IsGraphic(r) }
+
+// setsDirection finds characters like U+202E, which would also reorder what a
+// row draws after the label. Other invisible ones stay: flag emoji use them.
+func setsDirection(r rune) bool { return unicode.Is(unicode.Bidi_Control, r) }

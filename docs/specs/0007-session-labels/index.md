@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS labels (
 
 - `label <name>` adds the label to the selected session, or removes it if it's there. `l` in the sessions pane opens the bar with `label ` typed. One `esc` closes a bar opened with `l` if nothing more was typed.
 - Suggestions are the labels in use, alphabetical, with `✓` on the ones the session has.
-- A name is trimmed, runs of spaces become one, and it must be 1 to 40 characters with no control characters. A name that starts with `@` goes in quotes, like any value in the bar.
+- A name is trimmed, runs of spaces become one, and it must be 1 to 40 characters with no control or text direction characters (like U+202E, which would reorder the rest of the row). A name that starts with `@` goes in quotes, like any value in the bar.
 - With the agents pane focused, or in the trash, it fails in the bar: `select a session first`, or `restore the session first`.
 - The command returns an event; a job in `commands.go` writes to the database.
 - Status line: `added label "work"`, `new label "work"` when no listed session had it, `removed label "work"`.

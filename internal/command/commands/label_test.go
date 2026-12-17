@@ -15,10 +15,12 @@ func TestLabel_ReturnsEvent(t *testing.T) {
 	svc := New(testEnv(t))
 	svc.Select(command.Selected{Session: &s})
 	for line, name := range map[string]string{
-		"label work":                       "work",
-		"label client   x":                 "client x",
-		`label "  client  x "`:             "client x",
-		"label 👨\u200d👩\u200d👧":            "👨\u200d👩\u200d👧", // the joiners are part of the emoji
+		"label work":            "work",
+		"label client   x":      "client x",
+		`label "  client  x "`:  "client x",
+		"label 👨\u200d👩\u200d👧": "👨\u200d👩\u200d👧", // the joiners are part of the emoji
+		"label 🏴\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f": "🏴\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f", // England's flag: invisible tags follow the flag
+		"label עבודה":                      "עבודה", // right to left by itself, without controls
 		`label "@me"`:                      "@me",
 		"label " + strings.Repeat("क", 40): strings.Repeat("क", 40),
 	} {
@@ -48,6 +50,22 @@ func TestLabel_Errors(t *testing.T) {
 		svc.Select(c.sel)
 		if ev, err := svc.Run(c.line); err == nil || err.Error() != c.want {
 			t.Errorf("Run(%q) = %#v, %v; want %q", c.line, ev, err, c.want)
+		}
+	}
+}
+
+// A character that sets the text direction, like U+202E, would also reorder
+// what the row draws after the label.
+func TestLabel_RefusesDirectionCharacters(t *testing.T) {
+	s := session.Session{Agent: "claude", ID: "a"}
+	svc := New(testEnv(t))
+	svc.Select(command.Selected{Session: &s})
+	for _, r := range "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069" {
+		for _, name := range []string{string(r) + "work", "wo" + string(r) + "rk", "work" + string(r)} {
+			ev, err := svc.Run("label " + name)
+			if want := "a label can't have text direction characters"; err == nil || err.Error() != want {
+				t.Errorf("Run(label %+q) = %#v, %v; want %q", name, ev, err, want)
+			}
 		}
 	}
 }
