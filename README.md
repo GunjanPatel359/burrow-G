@@ -80,11 +80,11 @@ share the "Freebuff" row. burrow-G resumes every chat in `freebuff`, Codebuff ch
 can't start a chat with a prompt. Freebuff Desktop keeps its threads elsewhere and offers
 no way to open one from outside, so its threads aren't listed.
 
-Antigravity CLI (`agy`) conversations are listed, resumed and can be continued in another
-agent, or continued in `agy` from another agent. Conversations its helper agents start
-inside a conversation aren't listed on their own. Saving an Antigravity conversation to a
-file and deleting it aren't supported yet: `agy` stores messages in an undocumented binary
-format, and its conversation index is shared by all conversations.
+Antigravity CLI (`agy`) conversations are listed, resumed, saved to a file and continued in
+another agent, or continued in `agy` from another agent. Conversations its helper agents
+start inside a conversation aren't listed on their own. `agy` stores messages in an
+undocumented binary format that burrow-G reads itself, so a future `agy` version may need an
+update; parts it doesn't recognise are left out, never guessed. Deleting isn't supported yet.
 
 ## Install
 
@@ -161,7 +161,8 @@ the agent's folder into `~/.local/share/burrow-g/trash/`, so the agent no longer
 exactly where it was, bookmark included, and `x` deletes it for good. After 30 days burrow-G
 empties it the next time it starts; the `empty-trash` command empties it now. Claude Code,
 Qoder, Codex and Freebuff/Codebuff can delete; OpenCode and Copilot keep sessions in their own
-databases, which burrow-G never writes, so they say it isn't supported.
+databases, which burrow-G never writes, so they say it isn't supported. Antigravity isn't
+supported yet.
 Files several sessions share (Claude's `history.jsonl`, Codex's thread names) are never moved.
 
 **New tabs** work in these terminals; the tab opens in the session's folder, titled after it:

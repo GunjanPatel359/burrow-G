@@ -106,6 +106,7 @@ StartCommand(prompt string) []string
 | Copilot CLI | `copilot -i <prompt>` |
 | Codex | `codex <prompt>` |
 | Freebuff / Codebuff | `codebuff <prompt>`: Freebuff takes no prompt, so the row needs `codebuff` ([spec 0005](../0005-freebuff-codebuff-sessions/index.md), section 7) |
+| Antigravity CLI | `agy --prompt-interactive <prompt>` |
 
 The prompt is short and the same for every agent:
 

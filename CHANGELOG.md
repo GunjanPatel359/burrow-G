@@ -6,7 +6,9 @@
 
 - Antigravity CLI (`agy`): its conversations are listed in an "Antigravity" row, resume with
   `agy --conversation <id>` in their folder, and can be continued in another agent or from one
-  (`agy --prompt-interactive`). Saving to a file and deleting aren't supported yet.
+  (`agy --prompt-interactive`). Save to file writes the whole conversation: prompts, replies
+  with their thinking, every tool call with its output (the full output when agy saved it
+  apart), images and agy's summaries. Deleting isn't supported yet.
 - Agents moved with `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `XDG_DATA_HOME` (OpenCode) are read
   from there. burrow-G's own data stays in `~/.local/share/burrow-g/` (#89).
 - Empty the trash now: `x` in **Trash** deletes one session for good, and the
