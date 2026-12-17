@@ -95,6 +95,49 @@ func TestLabelList_HoldsEveryAgent(t *testing.T) {
 	}
 }
 
+// rowWith is the first line of the screen with this text.
+func rowWith(t *testing.T, m model, text string) string {
+	t.Helper()
+	for _, l := range strings.Split(screen(m), "\n") {
+		if strings.Contains(l, text) {
+			return l
+		}
+	}
+	t.Fatalf("no line with %q:\n%s", text, screen(m))
+	return ""
+}
+
+// Rows show a session's labels after its title; a label's own list shows only
+// the others, and the trash shows none.
+func TestRowsShowLabels(t *testing.T) {
+	m, store, _ := inLabel(t)
+	label(t, store, "client-x", claudeAAA)
+	m = pressDeliver(m, runes("r"))
+	if row := rowWith(t, m, "From files"); !strings.Contains(row, "From files [client-x] ") || strings.Contains(row, "[work]") {
+		t.Errorf("in the list of work, want only client-x: %q", row)
+	}
+
+	m = pressDeliver(m, runes("d"))
+	m = pressDeliver(m, runes("y"))
+	m = pressDeliver(m, esc)
+	for m.agents.Selected() != "trash" || !m.inTrash {
+		m = pressDeliver(m, down)
+	}
+	if row := rowWith(t, m, "From files"); strings.Contains(row, "[") {
+		t.Errorf("the trash shows labels: %q", row)
+	}
+
+	m = pressDeliver(m, right)
+	m = pressDeliver(m, runes("u"))
+	m = pressDeliver(m, esc)
+	for m.agents.Selected() != "claude" {
+		m = pressDeliver(m, tea.KeyMsg{Type: tea.KeyUp})
+	}
+	if row := rowWith(t, m, "From files"); !strings.Contains(row, "From files [client-x] [work] ") {
+		t.Errorf("in the agent's list, want both labels: %q", row)
+	}
+}
+
 // Opening a label starts at the top, also when the list shown before it had a
 // session further down in this one.
 func TestLabelList_OpensAtTheTop(t *testing.T) {

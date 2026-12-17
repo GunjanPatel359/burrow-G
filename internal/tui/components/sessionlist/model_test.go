@@ -304,13 +304,12 @@ func TestPageKeys(t *testing.T) {
 // Keep in step with perCodepoint in internal/tui/ui/text.go.
 var vte = &runewidth.Condition{EastAsianWidth: false, StrictEmojiNeutral: true}
 
-// Search finds a session by its labels; they aren't in the row, so nothing in
-// it is marked as matched.
+// Search finds a session by its labels. Only letters of the title are marked.
 func TestSearchFindsLabels(t *testing.T) {
 	m := newTest(60)
 	a := session.Session{Agent: "claude", ID: "a", Title: "Alpha", LastUsed: now}
 	b := session.Session{Agent: "codex", ID: "b", Title: "Beta", LastUsed: now}
-	m.SetLabels(map[string][]string{"codex:b": {"client-x", "urgent"}})
+	m.SetLabels(map[string][]string{"codex:b": {"client-x", "urgent"}}, "")
 	m.SetSessions([]session.Session{a, b})
 	m = send(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
 	for _, r := range "urgent" {
@@ -340,5 +339,72 @@ func TestSetSessions_ShorterKeepsCursorInList(t *testing.T) {
 	m.SetSessions([]session.Session{a})
 	if s, ok := m.Selected(); !ok || s.ID != "a" {
 		t.Errorf("after an empty list: selected = %+v, %v; want Alpha", s, ok)
+	}
+}
+
+// labeledRow is the row of a session with these labels, as plain text.
+func labeledRow(width int, title, open string, labels ...string) string {
+	s := session.Session{Agent: "claude", ID: "a", Title: title, LastUsed: now}
+	m := newTest(width)
+	m.SetLabels(map[string][]string{s.Key(): labels}, open)
+	m.SetSessions([]session.Session{s})
+	return ansi.Strip(strings.Split(m.View(), "\n")[1])
+}
+
+// Labels follow the title. They take the room it leaves, or a third of the
+// row when it is long, and +N counts the ones that aren't shown.
+func TestRowLabels(t *testing.T) {
+	long := strings.Repeat("very long title ", 10)
+	for _, c := range []struct {
+		name, title, open string
+		width             int
+		labels            []string
+		want              string // the row between its marker and the gap before the time
+	}{
+		{"all fit", "Fix login", "", 60, []string{"bug-123", "work"}, "Fix login [bug-123] [work]"},
+		{"three at most", "Fix login", "", 60, []string{"a", "b", "c", "d", "e"}, "Fix login [a] [b] [c] +2"},
+		{"fewer when they don't fit", "Fix login", "", 60, []string{"client-one", "client-three", "client-two"}, "Fix login [client-one] [client-three] +1"},
+		{"long title", long, "", 60, []string{"bug-123", "work"}, "very long title very long title … [bug-123] +1"},
+		{"long name", "Fix login", "", 60, []string{"abcdefghijklmnopqrstuvwxyz"}, "Fix login [abcdefghijklmno…]"},
+		{"long title and name", long, "", 60, []string{"abcdefghijklmnopqrstuvwxyz"}, "very long title very long titl… [abcdefghijk…]"},
+		{"open label left out", "Fix login", "work", 60, []string{"bug-123", "work"}, "Fix login [bug-123]"},
+		{"only the open label", "Fix login", "work", 60, []string{"work"}, "Fix login"},
+		{"no labels", "Fix login", "", 60, nil, "Fix login"},
+		{"narrowest with labels", "Fix login", "", 48, []string{"work"}, "Fix login [work]"},
+		{"too narrow", "Fix login", "", 47, []string{"work"}, "Fix login"},
+	} {
+		row := labeledRow(c.width, c.title, c.open, c.labels...)
+		got, ok := strings.CutSuffix(row, "just now ")
+		if got = strings.TrimSpace(strings.TrimPrefix(got, "▌")); !ok || got != c.want {
+			t.Errorf("%s: row %q, want %q and the time", c.name, row, c.want)
+		}
+	}
+}
+
+// Wide label names are measured like wide titles, so the row can't wrap (#21).
+func TestWideLabelsFit(t *testing.T) {
+	for _, name := range []string{strings.Repeat("🏼", 12), strings.Repeat("修", 30), "नमस्ते दुनिया", "👨\u200d👩\u200d👧 family"} {
+		for _, title := range []string{"Fix", strings.Repeat("修", 45)} {
+			row := labeledRow(60, title, "", name, name+"2", name+"3")
+			w := 0
+			for _, r := range row {
+				w += vte.RuneWidth(r)
+			}
+			if w > 60 || !strings.HasSuffix(row, "just now ") || !strings.Contains(row, "[") {
+				t.Errorf("row is drawn %d columns wide, want at most 60, with a label and the time: %q", w, row)
+			}
+		}
+	}
+}
+
+// Leaving the open label out of the rows must not change the caller's labels:
+// the details box and search still use all of them.
+func TestSetLabels_KeepsTheCallersLabels(t *testing.T) {
+	labels := map[string][]string{"claude:a": {"alpha", "work"}}
+	m := newTest(60)
+	m.SetLabels(labels, "alpha")
+	m.SetSessions([]session.Session{{Agent: "claude", ID: "a", Title: "Fix", LastUsed: now}})
+	if got := labels["claude:a"]; got[0] != "alpha" || got[1] != "work" {
+		t.Errorf("labels are now %q", got)
 	}
 }

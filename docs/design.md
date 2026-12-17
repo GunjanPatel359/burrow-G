@@ -117,6 +117,9 @@ Sizes are in cells, from `theme/layout.go`.
 | `AgentsWidth` | 20 | agents pane width |
 | `DetailsHeight` | 5 | details box lines, inside its frame |
 | `LabelWidth` | 8 | details label column |
+| `RowLabels` | 3 | labels on a session's row, at most |
+| `RowLabelMax`, `RowLabelMin` | 16, 4 | a longer label is cut there; one that would be cut shorter is left out |
+| `RowLabelsFrom` | 48 | in a sessions pane narrower than this, rows show no labels |
 | `NarrowWidth` | 60 | below this, one pane at a time |
 | `ShortHeight` | 13 | below this, the details box is hidden |
 | `MinWidth` × `MinHeight` | 40 × 8 | below this, only the "too small" note |
@@ -159,9 +162,12 @@ A row from `sessionlist` looks like this:
 
 ```go
 left := append([]theme.Part{star}, title...)
+left = append(left, theme.Part{Text: labels, Style: t.Muted})
 right := []theme.Part{{Text: ago, Style: t.Muted}}
 fmt.Fprint(w, ui.Row(t, left, right, m.Width(), index == m.Index(), d.active))
 ```
+
+`labels` is ` [bug-123] [work] +2`: the session's labels in the room the title leaves, or in a third of the row's room when the title is long.
 
 `e` uses `Choice` and `Overlay` for its dialog (`components/picker`): title `Move session`, the quoted title and agent as the lead, then `Save to file` and `Continue in <agent>` rows, keys `↑/↓ move · enter choose · o here · esc cancel`. While a dialog is open it takes every key, like the command bar; `ctrl+c` still quits.
 

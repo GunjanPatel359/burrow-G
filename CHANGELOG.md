@@ -6,8 +6,8 @@
 
 - Labels: `l` on a session adds a label of your own, or removes it, and `label <name>` in the
   command bar does the same. Each label is a row under the agents that lists its sessions from
-  every agent, search finds sessions by label, and the details box shows them. They are kept
-  only in burrow-G's index (#75).
+  every agent, search finds sessions by label, and the details box shows them. Rows show up to
+  three after the title, then `+N`. They are kept only in burrow-G's index (#75).
 - Antigravity CLI (`agy`): its conversations are listed in an "Antigravity" row, resume with
   `agy --conversation <id>` in their folder, and can be continued in another agent or from one
   (`agy --prompt-interactive`). Save to file writes the whole conversation: prompts, replies

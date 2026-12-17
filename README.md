@@ -159,7 +159,8 @@ burrow-g export 3f2a -o session.jsonl
 **Labels.** `l` opens the command bar at `label `, with your labels to pick from. Type a new
 name or pick one: enter adds it to the session, or removes it if it's there (✓). Each label is a
 row under the agents and lists its sessions from every agent, so one project's work in Claude
-Code, Codex and the rest is in one place. A label goes away when no session has it. Labels stay in
+Code, Codex and the rest is in one place. Labels show after the title, up to three and then `+N`;
+the details box lists them all. A label goes away when no session has it. Labels stay in
 burrow-G's own index; the agents never see them.
 
 **Trash.** `d` asks `move "<title>" to the trash?`; `y` moves the session's own files out of

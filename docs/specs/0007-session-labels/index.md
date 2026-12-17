@@ -27,6 +27,8 @@ How a label is added and removed:
 
 How much filtering: label rows plus search (chosen), or full include/exclude filters now, which #66 would probably rework.
 
+How rows show labels: muted text in brackets after the title (chosen), or colored pills as on GitHub. Pills need a color per label, and themes draw with one accent; brackets also read well without color.
+
 ## Design
 
 ### 1. Storage
@@ -85,19 +87,33 @@ CREATE TABLE IF NOT EXISTS labels (
 - `/` matches title, folder and labels, in every list except the trash. It is the same loose matching as today. Only letters matched in the title are highlighted.
 - The details box gets a fifth line, `labels  burrow-g, client-x`, or a muted `none`. `DetailsHeight` goes from 4 to 5, and `ShortHeight` from 12 to 13, so the shortest window that shows the box still shows one session, as before. The trash leaves the line empty.
 
-### 6. How the app tracks it
+### 6. Labels on the rows
+
+```
+✸ Fix login redirect [work] [bug-123]                     2 hours ago
+  Add export [client-x] [docs] [work] +2                    1 day ago
+  Refactor the session reader so that every ag… [docs] +1  3 days ago
+```
+
+- A session's labels follow its title, in Muted: at most 3, each cut at 16 columns, then `+N` for the ones not shown. Fewer show when they don't fit; the details box has them all.
+- They take the room the title leaves. A long title is cut so that a third of the room stays for labels.
+- A label's own list leaves that label out of its rows, as every session there has it.
+- None in a sessions pane narrower than 48, nor in the trash.
+
+### 7. How the app tracks it
 
 The model keeps the open label next to `inTrash`; at most one is set. One `reload` picks the right list for agent, label or trash, so handlers don't each decide. Replacing both with a single view value is left to #66.
 
-### 7. Tests
+### 8. Tests
 
 - `db`: add, remove, spelling reuse; labels survive a refresh that misses the session, and the trash and back; `Purge` drops them; an index made by v0.0.4 opens and gains the table.
 - `commands`: suggestions with `✓`, name rules, the two errors.
 - `agentlist`: moving across the rules, a label named `trash`, cursor kept when rows change, more rows than fit.
+- `sessionlist`: which labels a row shows and where it cuts them, with long titles, long and wide names, and narrow panes.
 - `tui`: `l` adds and removes; in a label's list with two agents, `enter`, `e` and `d` use the session's own agent; the last session leaving returns to the agent; search by label; frames at 40 × 8 and with wide label names.
 - The local QA kit gets a case for the same flow with the real binary.
 
-### 8. Docs
+### 9. Docs
 
 README (keys, how it works), `CHANGELOG.md`, `docs/design.md` (sizes, agents pane), and the `AGENTS.md` files of `db`, `command` and `tui`.
 

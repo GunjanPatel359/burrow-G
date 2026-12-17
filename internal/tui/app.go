@@ -707,7 +707,7 @@ func (m *model) loadLabel() {
 	m.sessions.SetRight(func(s session.Session) string {
 		return agentlist.DisplayName(s.Agent) + sep + helpers.TimeAgo(s.LastUsed, time.Now())
 	})
-	m.sessions.SetLabels(m.labels)
+	m.sessions.SetLabels(m.labels, m.label)
 	m.sessions.SetSessions(rows)
 	m.sessions.Select(on.Key())
 	m.syncDetails()
@@ -719,7 +719,7 @@ func (m *model) loadSessions() {
 		m.status.Error(err)
 	}
 	m.sessions.SetRight(nil)
-	m.sessions.SetLabels(m.labels)
+	m.sessions.SetLabels(m.labels, "")
 	m.sessions.SetSessions(rows)
 	m.syncDetails()
 }
@@ -742,7 +742,7 @@ func (m *model) loadTrash() {
 	m.sessions.SetRight(func(s session.Session) string {
 		return agentlist.DisplayName(s.Agent) + sep + "expires " + helpers.TimeUntil(expires[s.Key()], time.Now())
 	})
-	m.sessions.SetLabels(nil)
+	m.sessions.SetLabels(nil, "")
 	m.sessions.SetSessions(rows)
 	m.syncDetails()
 }
