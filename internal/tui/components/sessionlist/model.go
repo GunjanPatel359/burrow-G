@@ -25,12 +25,15 @@ import (
 var searchKey = key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "search"))
 
 type item struct {
-	s    session.Session
-	home string
+	s      session.Session
+	home   string
+	labels []string
 }
 
+// FilterValue is what search looks in. The title comes first: titleParts
+// marks matches by their place in it.
 func (i item) FilterValue() string {
-	return i.s.Title + " " + helpers.ShortPath(i.s.Dir, i.home)
+	return i.s.Title + " " + helpers.ShortPath(i.s.Dir, i.home) + " " + strings.Join(i.labels, " ")
 }
 
 type Model struct {
@@ -40,6 +43,7 @@ type Model struct {
 	home    string
 	w, h    int
 	right   func(session.Session) string // the right column; nil is how long ago it was used
+	labels  map[string][]string          // by Session.Key, for search
 }
 
 func New(t theme.Theme, home string) Model {
@@ -57,15 +61,22 @@ func New(t theme.Theme, home string) Model {
 	return Model{list: l, theme: t, home: home}
 }
 
+// SetLabels gives search the labels, by Session.Key, of the sessions set next.
+func (m *Model) SetLabels(labels map[string][]string) { m.labels = labels }
+
 func (m *Model) SetSessions(sessions []session.Session) {
 	items := make([]list.Item, len(sessions))
 	for i, s := range sessions {
-		items[i] = item{s: s, home: m.home}
+		items[i] = item{s: s, home: m.home, labels: m.labels[s.Key()]}
 	}
 	// With a search applied, SetItems returns the new search results as a
 	// command; run it now so the list never shows up empty.
 	if cmd := m.list.SetItems(items); cmd != nil {
 		m.list, _ = m.list.Update(cmd())
+	}
+	// A shorter list leaves its cursor past the end, with nothing selected.
+	if last := len(m.list.VisibleItems()) - 1; m.list.Index() > last {
+		m.list.Select(max(last, 0))
 	}
 }
 
@@ -105,6 +116,13 @@ func (m *Model) redraw() {
 }
 
 func (m *Model) ResetCursor() { m.list.ResetSelected() }
+
+// ClearSearch shows the whole list again, as esc does.
+func (m *Model) ClearSearch() {
+	m.list.ResetFilter()
+	m.list.SetShowFilter(false)
+	m.fit()
+}
 
 // Select moves the cursor to the session with this key, if it is shown.
 func (m *Model) Select(key string) {
@@ -181,7 +199,8 @@ func (d delegate) Render(w io.Writer, m list.Model, index int, li list.Item) {
 
 // titleParts cuts the title to fit with ui.Fit, and draws the runes
 // the search matched in Match. matches are byte offsets into the filter text,
-// which starts with the title; offsets past it are in the folder and dropped.
+// which starts with the title; offsets past it are in the folder or labels
+// and dropped.
 func titleParts(t theme.Theme, raw string, matches []int, width int) []theme.Part {
 	collapsed, at := collapse(raw)
 	title := ui.Fit(collapsed, width, t.Glyph.Ellipsis)

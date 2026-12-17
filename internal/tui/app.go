@@ -672,7 +672,7 @@ func (m *model) syncDetails() {
 		return
 	}
 	if s, ok := m.sessions.Selected(); ok {
-		m.details.Show(s, m.agent.ResumeCommand(s))
+		m.details.Show(s, m.agent.ResumeCommand(s), nil)
 	} else {
 		m.details.Clear()
 	}

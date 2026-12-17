@@ -16,6 +16,7 @@ type Model struct {
 	width   int
 	session *session.Session
 	resume  []string
+	labels  []string
 	deleted time.Time // set for a session in the trash
 	expires time.Time
 }
@@ -25,8 +26,8 @@ func New(t theme.Theme) Model { return Model{theme: t, width: 80} }
 func (m *Model) SetWidth(w int)         { m.width = w }
 func (m *Model) SetTheme(t theme.Theme) { m.theme = t }
 
-func (m *Model) Show(s session.Session, resume []string) {
-	*m = Model{theme: m.theme, width: m.width, session: &s, resume: resume}
+func (m *Model) Show(s session.Session, resume, labels []string) {
+	*m = Model{theme: m.theme, width: m.width, session: &s, resume: resume, labels: labels}
 }
 
 // ShowTrashed describes a session in the trash: when it was deleted and
@@ -60,7 +61,12 @@ func (m Model) View() string {
 			pad + t.Label.Render("folder") + t.Folder.Render(fit(s.Dir)),
 			pad + t.Label.Render("deleted") + when(m.deleted, helpers.TimeAgo(m.deleted, now)),
 			pad + t.Label.Render("expires") + when(m.expires, helpers.TimeUntil(m.expires, now)),
+			"", // as tall as a listed session's
 		}, "\n")
+	}
+	labels := t.Muted.Render("none")
+	if len(m.labels) > 0 {
+		labels = t.Text.Render(fit(strings.Join(m.labels, ", ")))
 	}
 	lines := []string{
 		pad + t.Label.Render("id") + t.Text.Render(fit(s.ID)),
@@ -68,6 +74,7 @@ func (m Model) View() string {
 		pad + t.Label.Render("resume") + t.Text.Render(fit(strings.Join(m.resume, " "))),
 		pad + t.Label.Render("used") + t.Text.Render(helpers.TimeAgo(s.LastUsed, time.Now())) +
 			t.Muted.Render(" "+t.Glyph.Sep+" "+s.LastUsed.Format("2006-01-02 15:04")),
+		pad + t.Label.Render("labels") + labels,
 	}
 	return strings.Join(lines, "\n")
 }

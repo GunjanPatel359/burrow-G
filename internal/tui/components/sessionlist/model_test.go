@@ -303,3 +303,42 @@ func TestPageKeys(t *testing.T) {
 // count 1 whatever the locale (go-runewidth's default follows it).
 // Keep in step with perCodepoint in internal/tui/ui/text.go.
 var vte = &runewidth.Condition{EastAsianWidth: false, StrictEmojiNeutral: true}
+
+// Search finds a session by its labels; they aren't in the row, so nothing in
+// it is marked as matched.
+func TestSearchFindsLabels(t *testing.T) {
+	m := newTest(60)
+	a := session.Session{Agent: "claude", ID: "a", Title: "Alpha", LastUsed: now}
+	b := session.Session{Agent: "codex", ID: "b", Title: "Beta", LastUsed: now}
+	m.SetLabels(map[string][]string{"codex:b": {"client-x", "urgent"}})
+	m.SetSessions([]session.Session{a, b})
+	m = send(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	for _, r := range "urgent" {
+		m = send(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+	}
+	view := ansi.Strip(m.View())
+	if !strings.Contains(view, "Beta") || strings.Contains(view, "Alpha") {
+		t.Errorf("searching a label shows:\n%s", view)
+	}
+	if s, ok := m.Selected(); !ok || s != b {
+		t.Errorf("selected = %+v, want Beta", s)
+	}
+}
+
+// When the list gets shorter than the cursor, after the last row was deleted
+// or lost its label, the cursor moves to the new last row.
+func TestSetSessions_ShorterKeepsCursorInList(t *testing.T) {
+	a := session.Session{ID: "a", Title: "Alpha", LastUsed: now}
+	b := session.Session{ID: "b", Title: "Beta", LastUsed: now}
+	m := newTest(60, a, b)
+	m.Select(b.Key())
+	m.SetSessions([]session.Session{a})
+	if s, ok := m.Selected(); !ok || s.ID != "a" {
+		t.Errorf("selected = %+v, %v; want Alpha", s, ok)
+	}
+	m.SetSessions(nil)
+	m.SetSessions([]session.Session{a})
+	if s, ok := m.Selected(); !ok || s.ID != "a" {
+		t.Errorf("after an empty list: selected = %+v, %v; want Alpha", s, ok)
+	}
+}
