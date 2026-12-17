@@ -34,7 +34,7 @@ Each folder here reads one agent CLI's sessions and turns them into the shared `
 - Return `agents.ErrMissing` when the agent's folder or database is absent. `db.Refresh` keeps the saved list on `ErrMissing`; returning an empty list instead wipes it. An empty list is only right when the folder exists with no sessions.
 - Agents rename tables across versions (OpenCode `session` → `session_v2`). Detect which exists through `sqlite_master` and support both; only interpolate a table name picked from a fixed list.
 - Close errors from read only connections are ignored (`defer db.Close()`); never fail a refresh over them.
-- Skip child sessions: OpenCode rows with a `parent_id`, Codex subagent rollouts, Antigravity rows with a `parent_conversation_id`.
+- Skip child sessions: OpenCode rows with a `parent_id`, Codex subagent rollouts, Antigravity rows with a `parent_conversation_id`. Also skip conversations opened but never used: Antigravity dates them `0001-01-01`.
 - Freebuff/Codebuff `--continue <id>` looks for the chat under `projects/<base name of the folder it runs in>` and silently opens the latest chat when it isn't there. Keep `Dir` checked against the project folder name.
 - Never open Freebuff's `log.jsonl` (account id and e-mail) or `~/.config/manicode/credentials.json`.
 - Codex support follows its documented format and is untested against real sessions.

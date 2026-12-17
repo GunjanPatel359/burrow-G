@@ -69,8 +69,10 @@ func TestList(t *testing.T) {
 		-- No conversation file: agy can't resume it.
 		INSERT INTO conversation_summaries VALUES ('gone', 'Gone', '', '2026-12-15 15:55:22+00:00', '["file:///home/u"]', '');
 		-- No local folder.
-		INSERT INTO conversation_summaries VALUES ('remote', 'Remote', '', '2026-12-15 15:55:22+00:00', '[]', '');`,
-		"a", "b", "c", "child", "remote")
+		INSERT INTO conversation_summaries VALUES ('remote', 'Remote', '', '2026-12-15 15:55:22+00:00', '[]', '');
+		-- Opened and never used, as agy 1.5.32 writes it.
+		INSERT INTO conversation_summaries VALUES ('unused', '', '', '0001-01-01 00:00:00+00:00', '["file:///home/u"]', '');`,
+		"a", "b", "c", "child", "remote", "unused")
 
 	// /rename keeps its title outside the database; c's has escapes.
 	annotate(t, dir, "c", `title:"Fix \"auth\" caf\303\251"`+"\n")
