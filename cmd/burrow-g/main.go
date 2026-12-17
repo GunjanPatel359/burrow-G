@@ -23,6 +23,7 @@ import (
 	"github.com/GunjanPatel359/burrow-G/internal/terminal/gnome"
 	"github.com/GunjanPatel359/burrow-G/internal/terminal/kitty"
 	"github.com/GunjanPatel359/burrow-G/internal/terminal/konsole"
+	"github.com/GunjanPatel359/burrow-G/internal/terminal/macos"
 	"github.com/GunjanPatel359/burrow-G/internal/terminal/tmux"
 	"github.com/GunjanPatel359/burrow-G/internal/terminal/wezterm"
 	"github.com/GunjanPatel359/burrow-G/internal/trash"
@@ -36,7 +37,8 @@ var terminals = []terminal.Terminal{
 	kitty.Terminal{Run: terminal.Run, Getenv: os.Getenv},
 	wezterm.Terminal{Output: terminal.Output, Getenv: os.Getenv, LookPath: exec.LookPath},
 	konsole.Terminal{Run: terminal.Start, Getenv: os.Getenv, LookPath: exec.LookPath},
-	gnome.Terminal{Run: terminal.Start}, // last: terminals started from GNOME Terminal inherit its variables
+	gnome.Terminal{Run: terminal.Start},
+	macos.Terminal{Run: terminal.Run, Getenv: os.Getenv}, // last: Terminal and iTerm2 pass TERM_PROGRAM to programs started from them
 }
 
 func main() {

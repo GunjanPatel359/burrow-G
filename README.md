@@ -106,8 +106,9 @@ Make sure `$(go env GOPATH)/bin` is on your `PATH`.
 [Releases](https://github.com/GunjanPatel359/burrow-G/releases), unpack it and put
 `burrow-g` somewhere on your `PATH`.
 
-**Platforms:** Linux (tested). macOS builds and should work, but is untested. Windows is
-not supported yet (resuming relies on Unix `exec`).
+**Platforms:** Linux (tested). macOS builds and should work, but is untested (including
+new tabs in Terminal and iTerm2). Windows is not supported yet (resuming relies on Unix
+`exec`).
 
 ## Usage
 
@@ -174,6 +175,8 @@ Files several sessions share (Claude's `history.jsonl`, Codex's thread names) ar
 | **WezTerm** | a new tab in burrow-G's window | — |
 | **Konsole** | a new tab in a Konsole window | "Run all Konsole windows in a single process" on (Settings → Configure Konsole → General); off, a new window |
 | **GNOME Terminal** | a new tab | — |
+| **Terminal** (macOS) | a new window (Terminal's scripting has no option for a tab) | if macOS asks for permission to control Terminal, allow it and press `enter` again |
+| **iTerm2** (macOS) | a new tab in burrow-G's window | iTerm2 3 or newer; if macOS asks for permission to control iTerm2, allow it and press `enter` again |
 
 Inside tmux, a tmux window wins over the outer terminal's tabs, even in an IDE terminal
 (tmux is recognised by its `TERM`, `tmux-*` or `screen-*`, as tmux requires). kitty is
@@ -296,7 +299,7 @@ internal/
   command/             command bar engine: read a line, check arguments, run, suggest
     commands/          every command (theme.go, help.go, …) and the list in commands.go
     event/             what a command asks the screen to do
-  terminal/            the terminal burrow-G runs in (terminal.go), one folder each (tmux/, kitty/, wezterm/, konsole/, gnome/)
+  terminal/            the terminal burrow-G runs in (terminal.go), one folder each (tmux/, kitty/, wezterm/, konsole/, gnome/, macos/)
   helpers/             small text/time/file helpers
   tui/                 Bubble Tea UI
     app.go layout.go keys.go messages.go commands.go
@@ -349,7 +352,6 @@ the model/update/view idea from scratch and walks through this codebase.
 
 - Delete sessions safely (to a trash folder, with restore)
 - More agents: Gemini CLI, Qwen Code, Cursor CLI
-- More terminals for new tabs: macOS Terminal and iTerm2
 
 ## License
 
