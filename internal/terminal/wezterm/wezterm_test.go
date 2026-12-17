@@ -30,9 +30,10 @@ func TestProgram(t *testing.T) {
 }
 
 func TestArgs(t *testing.T) {
-	spawn := spawnArgs("/home/u/my proj", []string{"claude", "--resume", "abc"})
-	if want := []string{"cli", "spawn", "--cwd", "/home/u/my proj", "--", "claude", "--resume", "abc"}; !slices.Equal(spawn, want) {
-		t.Errorf("spawn: got  %q\nwant %q", spawn, want)
+	got := spawnArgs("/home/u/my proj", []string{"claude", "--resume", "abc"})
+	want := []string{"cli", "spawn", "--cwd", "/home/u/my proj", "--", "claude", "--resume", "abc"}
+	if !slices.Equal(got, want) {
+		t.Errorf("spawn: got  %q\nwant %q", got, want)
 	}
 	// -- keeps a title starting with - from being read as an option.
 	title := titleArgs("17", "-Fix auth")
@@ -50,6 +51,9 @@ type call struct {
 func TestOpenTab(t *testing.T) {
 	argv := []string{"codex", "resume", "x"}
 	exe := "/opt/wez/wezterm"
+	wrapped := append([]string{
+		"/custom/bin/sh", "-c", `PATH=$1; export PATH; shift; exec "$@"`, "sh", "/usr/bin",
+	}, argv...)
 	tests := []struct {
 		name    string
 		spawn   error // error from cli spawn
@@ -59,23 +63,24 @@ func TestOpenTab(t *testing.T) {
 	}{
 		{
 			"spawns, then titles the new pane", nil, nil, "",
-			[]call{{exe, spawnArgs("/tmp", argv)}, {exe, titleArgs("17", "T")}},
+			[]call{{exe, spawnArgs("/tmp", wrapped)}, {exe, titleArgs("17", "T")}},
 		},
 		{
 			"spawn fails", errors.New("wezterm: failed to connect to GUI"), nil, "wezterm: failed to connect to GUI",
-			[]call{{exe, spawnArgs("/tmp", argv)}},
+			[]call{{exe, spawnArgs("/tmp", wrapped)}},
 		},
 		{
 			// WezTerm before 20230408 has no set-tab-title; the tab is open, so that is no error.
 			"title fails", nil, errors.New("wezterm: unrecognized subcommand"), "",
-			[]call{{exe, spawnArgs("/tmp", argv)}, {exe, titleArgs("17", "T")}},
+			[]call{{exe, spawnArgs("/tmp", wrapped)}, {exe, titleArgs("17", "T")}},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var got []call
 			w := Terminal{
-				Getenv: env(map[string]string{"WEZTERM_EXECUTABLE_DIR": "/opt/wez"}),
+				Getenv:   env(map[string]string{"WEZTERM_EXECUTABLE_DIR": "/opt/wez", "PATH": "/usr/bin"}),
+				LookPath: func(name string) (string, error) { return "/custom/bin/" + name, nil },
 				Output: func(name string, args ...string) (string, error) {
 					got = append(got, call{name, args})
 					if args[1] == "spawn" {
@@ -92,5 +97,29 @@ func TestOpenTab(t *testing.T) {
 				t.Errorf("ran %q\nwant %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestOpenTabWithoutShell(t *testing.T) {
+	argv := []string{"codex", "resume", "x"}
+	var first []string
+	calls := 0
+	w := Terminal{
+		Getenv:   env(map[string]string{"PATH": "/usr/bin"}),
+		LookPath: func(string) (string, error) { return "", errors.New("not found") },
+		Output: func(name string, args ...string) (string, error) {
+			calls++
+			if calls == 1 {
+				first = args
+				return "17\n", nil
+			}
+			return "", nil
+		},
+	}
+	if err := w.OpenTab("/tmp", "T", argv); err != nil {
+		t.Fatal(err)
+	}
+	if want := spawnArgs("/tmp", argv); !slices.Equal(first, want) {
+		t.Errorf("spawn: got  %q\nwant %q", first, want)
 	}
 }

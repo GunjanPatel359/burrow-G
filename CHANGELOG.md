@@ -15,10 +15,12 @@
   `empty-trash` command deletes everything there. Both ask first (#78).
 - `burrow-g export <id> [-o file]` writes a session in the portable format from the
   command line, to stdout or to a file, for archiving or scripts (#96).
-- New tabs in kitty, WezTerm and Konsole, in the session's folder and titled after it. kitty
-  needs remote control over a socket (`allow_remote_control socket-only` and `listen_on` in
-  `kitty.conf`); without it, `enter` says so in the status line. Konsole adds a tab when "Run
-  all Konsole windows in a single process" is on, and opens a new window otherwise (#2).
+- New tabs in kitty, WezTerm, Konsole, macOS Terminal and iTerm2, in the session's folder and
+  titled after it. kitty needs remote control over a socket (`allow_remote_control socket-only`
+  and `listen_on` in `kitty.conf`); without it, `enter` says so in the status line. Konsole adds
+  a tab when "Run all Konsole windows in a single process" is on, and opens a new window
+  otherwise. macOS Terminal opens a new window, and macOS may ask once for permission to
+  control Terminal or iTerm2. The macOS ones are not tested on a Mac yet (#2).
 
 ### Fixed
 
@@ -30,6 +32,8 @@
   failing the whole refresh and leaving the list out of date (#103).
 - In VS Code's terminal (and Cursor's), `enter` resumes in place, like in JetBrains IDEs,
   instead of opening a tab in the terminal VS Code was started from.
+- WezTerm and Konsole new tabs find the agent even when the terminal was started with a
+  smaller `PATH` than burrow-G's, through a `sh` found on `PATH` rather than `/bin/sh`.
 
 ## v0.0.4 — 2026-12-08
 
