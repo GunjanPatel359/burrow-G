@@ -11,7 +11,7 @@ The engine behind `ctrl+k`: it parses a line like `theme nord @agent:claude`, ch
 | `command.go` | `Command`, `Arg`, `Input`, `Env`, `Service`, `Match`, `Usage` |
 | `parse.go`, `run.go`, `suggest.go` | read a line (quotes, `@tag:value`), run it, suggest and complete |
 | `commands/commands.go` | `New`: the list of every command |
-| `commands/<name>.go` | one command each: `theme`, `refresh`, `empty-trash`, `help`, `quit` |
+| `commands/<name>.go` | one command each: `theme`, `refresh`, `label`, `empty-trash`, `help`, `quit` |
 | `event/event.go` | events a command returns, and `All` |
 
 ## Conventions
@@ -23,6 +23,8 @@ The engine behind `ctrl+k`: it parses a line like `theme nord @agent:claude`, ch
 
 ## Gotchas
 
+- A command that acts on a session reads `env.Selected`, the session under the cursor when the bar opened, and returns it in its event: a refresh can move the cursor while the bar is open.
+- Bare words are one value (`Run` joins them), so `Suggest` and `Complete` treat them as one too. The bar hides an error while the line has suggestions, so a command that can't run offers none.
 - A new event needs three edits: the type in `event/event.go`, an entry in `event.All`, and a `case` in `apply` in `internal/tui/app.go`. An unhandled event shows "unknown event" in the status bar.
 - `theme` previews while choosing (`ThemeChanged{Preview: true}`); only a real run saves the setting.
 

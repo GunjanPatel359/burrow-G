@@ -28,9 +28,9 @@ func (s *Service) Suggest(line string) []Suggestion {
 	}
 	last := ws[len(ws)-1]
 
-	// the bare value
 	if !last.isTag() {
-		return suggest(c.arg(""), s.env, last.text)
+		_, typed := bareValue(ws)
+		return suggest(c.arg(""), s.env, typed)
 	}
 
 	// a tag's value: "@name:typed"
@@ -70,7 +70,21 @@ func suggest(a *Arg, env Env, typed string) []Suggestion {
 	return a.Suggest(env, typed)
 }
 
-// Complete puts v in place of the last word of line.
+// bareValue is the bare value at the end of ws and the index of its first
+// word. Bare words are one value, because Run joins them with spaces.
+func bareValue(ws []word) (first int, text string) {
+	first = len(ws) - 1
+	for first > 1 && !ws[first-1].isTag() {
+		first--
+	}
+	texts := make([]string, 0, len(ws)-first)
+	for _, w := range ws[first:] {
+		texts = append(texts, w.text)
+	}
+	return first, strings.TrimSpace(strings.Join(texts, " "))
+}
+
+// Complete puts v in place of the last word of line, or of the whole bare value.
 func (s *Service) Complete(line string, v Suggestion) string {
 	ws, open := split(line)
 	if line == "" || (!open && strings.HasSuffix(line, " ")) {
@@ -79,18 +93,22 @@ func (s *Service) Complete(line string, v Suggestion) string {
 	last := ws[len(ws)-1]
 	text := v.Text
 	head := ""
-	if last.isTag() {
+	tagName := last.isTag()
+	if tagName {
 		if name, _, ok := strings.Cut(last.text[1:], ":"); ok {
 			head = "@" + name + ":"
 			last.quoted = strings.HasPrefix(line[last.start+len(head):], `"`)
+			tagName = false
 		}
+	} else if len(ws) > 1 {
+		first, _ := bareValue(ws)
+		last = ws[first]
 	}
-	if !strings.HasSuffix(text, ":") && (last.quoted || strings.Contains(text, " ")) {
+	if tagName {
+		return line[:last.start] + text // its value comes next
+	}
+	if last.quoted || strings.Contains(text, " ") || strings.HasPrefix(text, "@") {
 		text = `"` + text + `"`
 	}
-	out := line[:last.start] + head + text
-	if !strings.HasSuffix(out, ":") {
-		out += " "
-	}
-	return out
+	return line[:last.start] + head + text + " "
 }

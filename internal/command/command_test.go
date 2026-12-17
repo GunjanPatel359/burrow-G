@@ -14,7 +14,11 @@ var colour = Arg{
 	Help:     "a colour theme",
 	Required: true,
 	Suggest: func(_ Env, typed string) []Suggestion {
-		return Match([]Suggestion{{Text: "dracula"}, {Text: "nord"}}, typed)
+		rows := []Suggestion{{Text: "dracula"}, {Text: "nord"}}
+		if strings.HasPrefix(typed, "two") {
+			rows = append(rows, Suggestion{Text: "two words"})
+		}
+		return Match(rows, typed)
 	},
 	Check: func(_ Env, v string) error {
 		if !slices.Contains([]string{"dracula", "nord"}, v) {

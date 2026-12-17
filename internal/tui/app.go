@@ -284,6 +284,13 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, m.status.OK(fmt.Sprintf("removed bookmark from %q", msg.s.Title))
 
+	case labeledMsg:
+		if msg.err != nil {
+			m.status.Error(msg.err)
+			return m, nil
+		}
+		return m, m.status.OK(labelDone(msg.change))
+
 	case deletedMsg:
 		switch {
 		case errors.Is(msg.err, agents.ErrUnsupported):
@@ -350,7 +357,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.status.Clear()
 			}
 			m.saved = m.theme.Name
-			m.bar.Open()
+			m.bar.Open("", m.selected())
 			return m, nil
 		}
 		if m.help != nil {
@@ -476,6 +483,8 @@ func (m *model) apply(e event.Event) tea.Cmd {
 		}
 		busy := m.status.Busy("refreshing" + m.theme.Glyph.Ellipsis)
 		return tea.Batch(busy, m.refreshAll(), findAgents(m.sources, m.lookPath))
+	case event.Label:
+		return toggleLabel(m.store, e.Session, e.Name)
 	case event.ShowHelp:
 		m.help = strings.Split(strings.TrimSuffix(e.Text, "\n"), "\n")
 		m.helpTop = 0
@@ -496,6 +505,26 @@ func (m *model) apply(e event.Event) tea.Cmd {
 		m.status.Error(fmt.Errorf("unknown event %T", e))
 	}
 	return nil
+}
+
+// selected is the session commands act on: the one under the cursor, while
+// the sessions pane has focus.
+func (m model) selected() command.Selected {
+	if s, ok := m.sessions.Selected(); ok && m.focus == sessionPane {
+		return command.Selected{Session: &s, InTrash: m.inTrash}
+	}
+	return command.Selected{}
+}
+
+// labelDone says what happened to a label.
+func labelDone(c db.LabelChange) string {
+	switch {
+	case c.New: // may be a typo
+		return fmt.Sprintf("new label %q", c.Label)
+	case c.Added:
+		return fmt.Sprintf("added label %q", c.Label)
+	}
+	return fmt.Sprintf("removed label %q", c.Label)
 }
 
 // askPurge asks to delete items for good and waits for y.

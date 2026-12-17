@@ -32,6 +32,8 @@ func TestSuggest(t *testing.T) {
 		{"demo @nope:x", nil},
 		{"plain-less x", nil},
 		{"demo ドラ", nil},
+		{"demo dracula ", []string{"dracula"}}, // the value typed so far, not a second one
+		{"demo two wo", []string{"two words"}}, // bare words are one value, as Run joins them
 	}
 	s := testService()
 	for _, c := range cases {
@@ -66,6 +68,11 @@ func TestComplete(t *testing.T) {
 		{"demo @where:alpha dr", "dracula", "demo @where:alpha dracula "},
 		{`demo @where:"a b" dr`, "dracula", `demo @where:"a b" dracula `},
 		{`demo "dr`, "dracula", `demo "dracula" `},
+		{"demo two wo", "two words", `demo "two words" `},
+		{"demo dracula ", "nord", "demo nord "},
+		{"demo @where:alpha two wo", "two words", `demo @where:alpha "two words" `},
+		{"demo ", "@me", `demo "@me" `}, // unquoted it would be a tag
+		{"demo ", "todo:", "demo todo: "},
 	}
 	s := testService()
 	for _, c := range cases {
