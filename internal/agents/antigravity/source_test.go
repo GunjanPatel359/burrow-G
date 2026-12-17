@@ -117,7 +117,4 @@ func TestUnsupported(t *testing.T) {
 	if err := (Source{}).Trash(s, t.TempDir()); !errors.Is(err, agents.ErrUnsupported) {
 		t.Errorf("Trash: %v", err)
 	}
-	if err := (Source{}).Export(s, nil); !errors.Is(err, agents.ErrUnsupported) {
-		t.Errorf("Export: %v", err)
-	}
 }

@@ -146,5 +146,31 @@ func (Source) StartCommand(prompt string) []string {
 func (Source) Trash(session.Session, string) error   { return agents.ErrUnsupported }
 func (Source) Restore(session.Session, string) error { return agents.ErrUnsupported }
 
-// Export: conversations are stored as undocumented protobuf. Not done yet.
-func (Source) Export(session.Session, *portable.Writer) error { return agents.ErrUnsupported }
+// Export reads the conversation's own database: agy has no export command.
+// The reader is in export.go.
+func (a Source) Export(s session.Session, w *portable.Writer) error {
+	path, err := a.conversationFile(s.ID)
+	if err != nil {
+		return err
+	}
+	h, err := a.header(s.ID)
+	if err != nil {
+		return err
+	}
+	// The header comes first but its times come from the steps, so they are
+	// read twice; the first pass only looks at each step's time.
+	if err := a.eachStep(path, func(_ int, s step) {
+		if !s.at.IsZero() {
+			if h.Created.IsZero() {
+				h.Created = s.at
+			}
+			h.Updated = s.at
+		}
+	}); err != nil {
+		return err
+	}
+	if err := w.Header(h); err != nil {
+		return err
+	}
+	return a.writeSteps(path, s.ID, w)
+}
