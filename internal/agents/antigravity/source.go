@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -68,7 +69,7 @@ func (a Source) List() ([]session.Session, error) {
 		list = append(list, session.Session{
 			Agent:    "antigravity",
 			ID:       id,
-			Title:    titleOf(title, preview),
+			Title:    titleOf(a.renamed(id), title, preview),
 			Dir:      dir,
 			LastUsed: parseTime(modified),
 		})
@@ -90,14 +91,35 @@ func folder(uris string) string {
 	return ""
 }
 
-// titleOf prefers agy's own title, then its preview (usually a short summary).
-func titleOf(title, preview string) string {
-	for _, t := range []string{title, preview} {
+// titleOf takes the first title that is set: the user's /rename, agy's own
+// title, then its preview (usually a short summary).
+func titleOf(titles ...string) string {
+	for _, t := range titles {
 		if t = helpers.Truncate(t, 60, "…"); t != "" {
 			return t
 		}
 	}
 	return "(untitled)"
+}
+
+// renamed is the title /rename keeps in annotations/<id>.pbtxt, as
+// title:"…" in protobuf text, not in the summaries database.
+func (a Source) renamed(id string) string {
+	data, err := os.ReadFile(filepath.Join(a.Home, "annotations", id+".pbtxt"))
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		value, ok := strings.CutPrefix(strings.TrimSpace(line), "title:")
+		if !ok {
+			continue
+		}
+		// Protobuf text escapes like Go: \" and octal UTF-8 bytes.
+		if t, err := strconv.Unquote(strings.TrimSpace(value)); err == nil {
+			return t
+		}
+	}
+	return ""
 }
 
 // parseTime reads agy's times, stored as text like

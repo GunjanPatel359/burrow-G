@@ -41,6 +41,17 @@ func home(t *testing.T, rows string, files ...string) string {
 	return dir
 }
 
+func annotate(t *testing.T, dir, id, text string) {
+	t.Helper()
+	path := filepath.Join(dir, "annotations", id+".pbtxt")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestName(t *testing.T) {
 	if got := (Source{}).Name(); got != "antigravity" {
 		t.Errorf("Name() = %q, want antigravity", got)
@@ -61,6 +72,10 @@ func TestList(t *testing.T) {
 		INSERT INTO conversation_summaries VALUES ('remote', 'Remote', '', '2026-12-15 15:55:22+00:00', '[]', '');`,
 		"a", "b", "c", "child", "remote")
 
+	// /rename keeps its title outside the database; c's has escapes.
+	annotate(t, dir, "c", `title:"Fix \"auth\" caf\303\251"`+"\n")
+	annotate(t, dir, "b", "garbage\n")
+
 	got, err := Source{Home: dir}.List()
 	if err != nil {
 		t.Fatal(err)
@@ -68,7 +83,7 @@ func TestList(t *testing.T) {
 	slices.SortFunc(got, func(x, y session.Session) int { return y.LastUsed.Compare(x.LastUsed) })
 	want := []session.Session{
 		{Agent: "antigravity", ID: "a", Title: "Casual Greeting", Dir: "/home/u", LastUsed: time.Date(2026, 12, 16, 11, 54, 41, 786483235, time.UTC)},
-		{Agent: "antigravity", ID: "c", Title: "(untitled)", Dir: "/home/u", LastUsed: time.Date(2026, 12, 15, 9, 22, 46, 0, time.UTC)},
+		{Agent: "antigravity", ID: "c", Title: `Fix "auth" café`, Dir: "/home/u", LastUsed: time.Date(2026, 12, 15, 9, 22, 46, 0, time.UTC)},
 		{Agent: "antigravity", ID: "b", Title: "Convert Movies For TV", Dir: "/home/u/my movies", LastUsed: time.Date(2026, 7, 18, 16, 47, 31, 327302217, time.UTC)},
 	}
 	if len(got) != len(want) {
