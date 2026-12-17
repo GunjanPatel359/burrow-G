@@ -13,9 +13,11 @@ package antigravity
 
 import (
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -108,7 +110,7 @@ func (a Source) eachStep(path string, each func(idx int, s step)) error {
 
 // writeSteps writes the conversation's steps as records.
 func (a Source) writeSteps(path, id string, w *portable.Writer) error {
-	e := &emitter{w: w}
+	e := &emitter{w: w, upload: func(path string) ([]byte, error) { return a.upload(id, path) }}
 	err := a.eachStep(path, func(idx int, s step) {
 		if s.kind == -1 {
 			w.Drop("unreadable step")
@@ -136,8 +138,24 @@ func (a Source) longOutput(id string, idx int) string {
 	return string(data)
 }
 
+// upload reads a file agy saved for the conversation, named by its full path.
+// Only files under brain/<id>/ are read, whatever path the step holds.
+func (a Source) upload(id, path string) ([]byte, error) {
+	_, rel, ok := strings.Cut(path, "/brain/"+id+"/")
+	if !ok {
+		return nil, os.ErrNotExist
+	}
+	f, err := os.OpenInRoot(filepath.Join(a.Home, "brain", id), rel)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return io.ReadAll(f)
+}
+
 type emitter struct {
 	w       *portable.Writer
+	upload  func(path string) ([]byte, error)
 	reply   *portable.Record // assistant reply in progress
 	results []portable.Part  // its tool results so far
 	err     error
@@ -171,12 +189,17 @@ func (e *emitter) step(s step, long string) {
 		if text == "" {
 			text = strings.Join(strs(s.body, 3, 1), "")
 		}
-		if strings.TrimSpace(text) == "" {
+		var parts []portable.Part
+		if strings.TrimSpace(text) != "" {
+			parts = append(parts, portable.Part{Type: "text", Text: text})
+		}
+		parts = append(parts, e.images(s.body, 9, "")...)
+		if len(parts) == 0 {
 			e.w.Drop("empty prompt")
 			return
 		}
 		e.flush()
-		e.write(portable.Record{Kind: "message", Role: "user", Time: s.at, Parts: []portable.Part{{Type: "text", Text: text}}})
+		e.write(portable.Record{Kind: "message", Role: "user", Time: s.at, Parts: parts})
 	case s.kind == stepPlannerResponse:
 		e.planner(s)
 	case s.kind == stepCheckpoint:
@@ -196,15 +219,44 @@ func (e *emitter) step(s step, long string) {
 		if s.errText != "" {
 			text = strings.TrimSpace(text + "\nerror: " + s.errText)
 		}
-		res := portable.Part{Type: "tool_result", ID: s.callID, Text: text, Error: s.errText != ""}
+		res := []portable.Part{{Type: "tool_result", ID: s.callID, Text: text, Error: s.errText != ""}}
+		if s.kind == stepGeneric {
+			fields(s.body, func(num int, _ uint64, r []byte) {
+				if num == 2 { // GenericStepResult
+					res = append(res, e.images(r, 4, s.callID)...)
+				}
+			})
+		}
 		if e.reply == nil {
-			e.write(portable.Record{Kind: "message", Role: "user", Time: s.at, Parts: []portable.Part{res}})
+			e.write(portable.Record{Kind: "message", Role: "user", Time: s.at, Parts: res})
 			return
 		}
-		e.results = append(e.results, res)
+		e.results = append(e.results, res...)
 	default: // system messages, history and config steps agy adds itself
 		e.w.Drop("bookkeeping step")
 	}
+}
+
+// images reads the Media messages in field num of b: 1 mime_type, then the
+// data itself (2) or the path of the file agy saved (5). What isn't an image,
+// or can't be read, is counted.
+func (e *emitter) images(b []byte, num int, id string) []portable.Part {
+	var parts []portable.Part
+	fields(b, func(n int, _ uint64, m []byte) {
+		if n != num {
+			return
+		}
+		mime, data := str(m, 1), []byte(str(m, 2))
+		if strings.HasPrefix(mime, "image/") && len(data) == 0 {
+			data, _ = e.upload(str(m, 5))
+		}
+		if !strings.HasPrefix(mime, "image/") || len(data) == 0 {
+			e.w.Drop("attached file")
+			return
+		}
+		parts = append(parts, portable.Part{Type: "image", ID: id, MediaType: mime, Data: base64.StdEncoding.EncodeToString(data)})
+	})
+	return parts
 }
 
 // planner adds one planner response: its thinking, text and tool calls.

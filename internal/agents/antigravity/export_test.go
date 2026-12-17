@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -160,6 +161,57 @@ func TestExport(t *testing.T) {
 	}
 	if end.Dropped["unreadable step"] != 1 || end.Dropped["bookkeeping step"] != 2 {
 		t.Errorf("dropped = %v", end.Dropped)
+	}
+}
+
+// Images are stored as Media: inline in a tool result, as a file under
+// brain/<id>/ in a prompt. Anything else is counted, never read from elsewhere.
+func TestExport_Images(t *testing.T) {
+	id := "img"
+	media := func(mime string, rest []byte) []byte { return msgOf(text(1, mime), rest) }
+	src := conversation(t, id,
+		msgOf(at(0, ""), bytesField(stepUserInput, msgOf(text(2, "what is this"),
+			bytesField(9, media("image/png", text(5, "/elsewhere/antigravity-cli/brain/img/.user_uploaded/a.png")))))),
+		// An image with no text is still a prompt.
+		msgOf(at(1, ""), bytesField(stepUserInput, bytesField(9, media("image/png", text(5, "/x/brain/img/.user_uploaded/a.png"))))),
+		msgOf(at(2, ""), bytesField(stepPlannerResponse, bytesField(7, msgOf(text(1, "c1"), text(2, "read_file"), text(3, "{}"))))),
+		msgOf(at(3, "c1"), bytesField(stepGeneric, bytesField(2, msgOf(text(1, "binary file"), bytesField(4, media("image/gif", text(2, "GIF"))))))),
+		// Not an image, outside the conversation's folder, and gone.
+		msgOf(at(4, ""), bytesField(stepUserInput, msgOf(text(2, "and these"),
+			bytesField(9, media("application/pdf", text(2, "%PDF"))),
+			bytesField(9, media("image/png", text(5, "/x/brain/img/../../secret.png"))),
+			bytesField(9, media("image/png", text(5, "/etc/hostname"))),
+			bytesField(9, media("image/png", text(5, "/x/brain/img/gone.png")))))),
+	)
+	for path, data := range map[string]string{"brain/img/.user_uploaded/a.png": "PNG", "secret.png": "no"} {
+		path = filepath.Join(src.Home, path)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	_, records, end := export(t, src, id)
+	var got []string
+	for _, r := range records {
+		for _, p := range r.Parts {
+			got = append(got, strings.Join([]string{r.Role, p.Type, p.ID, p.Text, p.MediaType, p.Data}, "|"))
+		}
+	}
+	want := []string{
+		"user|text||what is this||", "user|image|||image/png|UE5H",
+		"user|image|||image/png|UE5H",
+		"assistant|tool_call|c1|||",
+		"user|tool_result|c1|binary file||", "user|image|c1||image/gif|R0lG",
+		"user|text||and these||",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("parts:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if end.Dropped["attached file"] != 4 {
+		t.Errorf("dropped = %v, want 4 attached files", end.Dropped)
 	}
 }
 
