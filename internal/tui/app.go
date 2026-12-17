@@ -55,7 +55,7 @@ type model struct {
 	picker   picker.Model
 
 	focus    pane
-	agent    agents.Source
+	agent    agents.Source // the agent last selected; actions use the session's own (sourceOf)
 	launch   *Launch
 	terminal terminal.Terminal    // NewTabs false: enter resumes in place
 	paint    func(lipgloss.Color) // sets the terminal background; nil in tests
@@ -77,6 +77,9 @@ type model struct {
 	trashed  []db.Trashed     // what the trash view lists
 	deleting *session.Session // asked "move to the trash?", waiting for y
 	purging  []db.Trashed     // asked "delete for good?", waiting for y
+
+	label  string              // the label whose sessions the pane shows, "" for none (spec 0007); never with inTrash
+	labels map[string][]string // listed sessions' labels, by Session.Key
 
 	saved   string   // theme to go back to when a preview ends
 	help    []string // help text lines; nil when hidden
@@ -208,9 +211,15 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case refreshedMsg:
+		inLabel := m.label != "" // its last session may be gone, and the label with it
 		m.loadAgents()
+		if inLabel {
+			m.reload()
+		}
 		if m.agent != nil && msg.agent == m.agent.Name() && !m.inTrash {
-			m.loadSessions()
+			if !inLabel {
+				m.loadSessions()
+			}
 			if msg.err != nil {
 				m.status.Error(msg.err)
 			} else {
@@ -274,11 +283,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.status.Error(msg.err)
 			return m, nil
 		}
-		if m.agent != nil && msg.s.Agent == m.agent.Name() && !m.inTrash {
-			m.loadSessions()
-			m.sessions.Select(msg.s.Key()) // it moved; keep the cursor on it
-			m.syncDetails()
-		}
+		m.reload()
+		m.sessions.Select(msg.s.Key()) // it moved; keep the cursor on it
+		m.syncDetails()
 		if msg.on {
 			return m, m.status.OK(fmt.Sprintf("bookmarked %q", msg.s.Title))
 		}
@@ -289,6 +296,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.status.Error(msg.err)
 			return m, nil
 		}
+		m.loadAgents()
+		m.reload()
+		m.sessions.Select(msg.s.Key()) // a search may have moved it
+		m.syncDetails()
 		return m, m.status.OK(labelDone(msg.change))
 
 	case deletedMsg:
@@ -299,18 +310,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.status.Error(msg.err)
 		default:
 			m.loadAgents()
-			if !m.inTrash {
-				m.loadSessions()
-			}
+			m.reload()
 			return m, m.status.OK(fmt.Sprintf("moved %q to the trash", msg.s.Title))
 		}
 		return m, nil
 
 	case restoredMsg:
 		m.loadAgents() // Untrash listed it again: no refresh needed
-		if m.inTrash {
-			m.loadTrash()
-		}
+		m.reload()
 		if msg.err != nil {
 			m.status.Error(msg.err)
 			return m, nil
@@ -319,9 +326,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case purgedMsg:
 		m.loadAgents()
-		if m.inTrash {
-			m.loadTrash()
-		}
+		m.reload()
 		if msg.err != nil {
 			m.status.Error(msg.err)
 			return m, nil
@@ -329,7 +334,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.status.OK(fmt.Sprintf("deleted %d from the trash for good", msg.n))
 
 	case agentlist.SelectedMsg:
-		return m, m.selectAgent(msg.Name)
+		return m, m.selectRow(msg)
 
 	case commandbar.RanMsg:
 		m.setTheme(theme.Get(m.saved, m.env)) // drop any preview; a theme run sets it again
@@ -356,8 +361,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.setFocus(m.focus)
 				m.status.Clear()
 			}
-			m.saved = m.theme.Name
-			m.bar.Open("", m.selected())
+			m.openBar("")
 			return m, nil
 		}
 		if m.help != nil {
@@ -383,8 +387,13 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.status.Clear()
 				return m, nil
 			}
+			src, err := m.sourceOf(s)
+			if err != nil {
+				m.status.Error(err)
+				return m, nil
+			}
 			busy := m.status.Busy("moving to the trash" + m.theme.Glyph.Ellipsis)
-			return m, tea.Batch(busy, deleteSession(m.store, m.trash, m.agent, s))
+			return m, tea.Batch(busy, deleteSession(m.store, m.trash, src, s))
 		}
 		if m.focus == sessionPane && m.sessions.Searching() {
 			break
@@ -399,7 +408,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		case m.focus == sessionPane && m.inTrash && key.Matches(msg, keys.Restore):
 			if t, ok := m.selectedTrashed(); ok {
-				src, err := findSourceIn(m.sources, t.Agent)
+				src, err := m.sourceOf(t.Session)
 				if err != nil {
 					m.status.Error(err)
 					return m, nil
@@ -413,7 +422,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.askPurge([]db.Trashed{t}, fmt.Sprintf("delete %q for good?", t.Title))
 			}
 			return m, nil
-		case m.focus == sessionPane && m.inTrash && key.Matches(msg, keys.Enter, keys.Here, keys.Bookmark, keys.Export, keys.Delete):
+		case m.focus == sessionPane && m.inTrash && key.Matches(msg, keys.Enter, keys.Here, keys.Bookmark, keys.Label, keys.Export, keys.Delete):
 			return m, nil // its files are in the trash: restore it first
 		case m.focus == sessionPane && key.Matches(msg, keys.Delete):
 			if s, ok := m.sessions.Selected(); ok {
@@ -424,13 +433,23 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		case m.focus == sessionPane && key.Matches(msg, keys.Enter) && m.terminal.NewTabs():
 			if s, ok := m.sessions.Selected(); ok {
+				src, err := m.sourceOf(s)
+				if err != nil {
+					m.status.Error(err)
+					return m, nil
+				}
 				busy := m.status.Busy("opening" + m.theme.Glyph.Ellipsis)
-				return m, tea.Batch(busy, openTab(m.terminal, s, m.agent.ResumeCommand(s), m.lookPath))
+				return m, tea.Batch(busy, openTab(m.terminal, s, src.ResumeCommand(s), m.lookPath))
 			}
 			return m, nil
 		case m.focus == sessionPane && (key.Matches(msg, keys.Enter) || key.Matches(msg, keys.Here)):
 			if s, ok := m.sessions.Selected(); ok {
-				argv := m.agent.ResumeCommand(s)
+				src, err := m.sourceOf(s)
+				if err != nil {
+					m.status.Error(err)
+					return m, nil
+				}
+				argv := src.ResumeCommand(s)
 				// Check before quitting: after it, an error lands in a bare terminal.
 				if _, err := session.Check(s, argv, m.lookPath); err != nil {
 					m.status.Error(err)
@@ -445,7 +464,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, bookmark(m.store, s, !s.Bookmarked)
 			}
 			return m, nil
-		case m.focus == sessionPane && key.Matches(msg, keys.Export) && m.agent != nil:
+		case m.focus == sessionPane && key.Matches(msg, keys.Label):
+			if _, ok := m.sessions.Selected(); ok {
+				m.openBar("label ")
+			}
+			return m, nil
+		case m.focus == sessionPane && key.Matches(msg, keys.Export):
 			if s, ok := m.sessions.Selected(); ok {
 				m.openPicker(s)
 			}
@@ -507,11 +531,18 @@ func (m *model) apply(e event.Event) tea.Cmd {
 	return nil
 }
 
+// openBar opens the command bar with line typed. A preview ends back at the
+// current theme.
+func (m *model) openBar(line string) {
+	m.saved = m.theme.Name
+	m.bar.Open(line, m.selected())
+}
+
 // selected is the session commands act on: the one under the cursor, while
 // the sessions pane has focus.
 func (m model) selected() command.Selected {
 	if s, ok := m.sessions.Selected(); ok && m.focus == sessionPane {
-		return command.Selected{Session: &s, InTrash: m.inTrash}
+		return command.Selected{Session: &s, Labels: m.labels[s.Key()], InTrash: m.inTrash}
 	}
 	return command.Selected{}
 }
@@ -561,20 +592,25 @@ func (m *model) setTheme(t theme.Theme) {
 	m.picker.SetTheme(t)
 }
 
-func (m *model) selectAgent(name string) tea.Cmd {
-	m.inTrash = name == agentlist.Trash
-	if m.inTrash {
-		m.sessions.ResetCursor()
-		m.loadTrash()
-		return nil
-	}
-	for _, src := range m.sources {
-		if src.Name() == name {
-			m.agent = src
+// selectRow shows the sessions of the agent, label or trash under the agents
+// pane's cursor.
+func (m *model) selectRow(row agentlist.SelectedMsg) tea.Cmd {
+	m.inTrash, m.label = false, ""
+	switch {
+	case row.Label:
+		m.label = row.Name
+	case row.Name == agentlist.Trash:
+		m.inTrash = true
+	default:
+		for _, src := range m.sources {
+			if src.Name() == row.Name {
+				m.agent = src
+			}
 		}
 	}
-	m.sessions.ResetCursor()
-	m.loadSessions()
+	m.reload()
+	m.sessions.ResetCursor() // after, as a label's list keeps the cursor's session
+	m.syncDetails()
 	return nil
 }
 
@@ -616,6 +652,65 @@ func (m *model) loadAgents() {
 		m.status.Error(err)
 	}
 	m.agents.SetTrash(len(trashed))
+	m.loadLabels()
+}
+
+// loadLabels reads the labels for the agents pane, search and details. If the
+// open label lost its last session, the agent last selected takes its place.
+func (m *model) loadLabels() {
+	counts, err := m.store.LabelCounts()
+	if err != nil {
+		m.status.Error(err)
+		return
+	}
+	if m.labels, err = m.store.SessionLabels(); err != nil {
+		m.status.Error(err)
+		return
+	}
+	rows := make([]agentlist.Label, len(counts))
+	open := false
+	for i, l := range counts {
+		rows[i] = agentlist.Label{Name: l.Name, Count: l.Count}
+		open = open || l.Name == m.label
+	}
+	if m.label != "" && !open {
+		m.label = ""
+		m.agents.SelectAgent(m.agent.Name())
+		m.sessions.ClearSearch() // it was for the label's list
+		m.sessions.ResetCursor()
+	}
+	m.agents.SetLabels(rows)
+}
+
+// reload reads what the sessions pane shows again: the trash, a label's
+// sessions or an agent's.
+func (m *model) reload() {
+	switch {
+	case m.inTrash:
+		m.loadTrash()
+	case m.label != "":
+		m.loadLabel()
+	case m.agent != nil:
+		m.loadSessions()
+	}
+}
+
+// loadLabel shows the open label's sessions from every agent; each row says
+// its agent. The cursor stays on its session.
+func (m *model) loadLabel() {
+	rows, err := m.store.ListLabel(m.label)
+	if err != nil {
+		m.status.Error(err)
+	}
+	on, _ := m.sessions.Selected()
+	sep := " " + m.theme.Glyph.Sep + " "
+	m.sessions.SetRight(func(s session.Session) string {
+		return agentlist.DisplayName(s.Agent) + sep + helpers.TimeAgo(s.LastUsed, time.Now())
+	})
+	m.sessions.SetLabels(m.labels)
+	m.sessions.SetSessions(rows)
+	m.sessions.Select(on.Key())
+	m.syncDetails()
 }
 
 func (m *model) loadSessions() {
@@ -624,6 +719,7 @@ func (m *model) loadSessions() {
 		m.status.Error(err)
 	}
 	m.sessions.SetRight(nil)
+	m.sessions.SetLabels(m.labels)
 	m.sessions.SetSessions(rows)
 	m.syncDetails()
 }
@@ -646,6 +742,7 @@ func (m *model) loadTrash() {
 	m.sessions.SetRight(func(s session.Session) string {
 		return agentlist.DisplayName(s.Agent) + sep + "expires " + helpers.TimeUntil(expires[s.Key()], time.Now())
 	})
+	m.sessions.SetLabels(nil)
 	m.sessions.SetSessions(rows)
 	m.syncDetails()
 }
@@ -672,7 +769,11 @@ func (m *model) syncDetails() {
 		return
 	}
 	if s, ok := m.sessions.Selected(); ok {
-		m.details.Show(s, m.agent.ResumeCommand(s), nil)
+		var resume []string
+		if src, err := m.sourceOf(s); err == nil {
+			resume = src.ResumeCommand(s)
+		}
+		m.details.Show(s, resume, m.labels[s.Key()])
 	} else {
 		m.details.Clear()
 	}
@@ -695,9 +796,14 @@ func (m *model) openPicker(s session.Session) {
 // move carries out the picker's choice for m.moving.
 func (m *model) move(c picker.ChoseMsg) tea.Cmd {
 	s := m.moving
+	src, err := m.sourceOf(s)
+	if err != nil {
+		m.status.Error(err)
+		return nil
+	}
 	if c.Item.Agent == "" {
 		busy := m.status.Busy("exporting" + m.theme.Glyph.Ellipsis)
-		return tea.Batch(busy, export(m.agent, s, m.saves, m.version))
+		return tea.Batch(busy, export(src, s, m.saves, m.version))
 	}
 	target, err := findSourceIn(m.sources, c.Item.Agent)
 	if err != nil {
@@ -705,7 +811,13 @@ func (m *model) move(c picker.ChoseMsg) tea.Cmd {
 		return nil
 	}
 	busy := m.status.Busy("preparing handoff" + m.theme.Glyph.Ellipsis)
-	return tea.Batch(busy, prepareHandoff(m.agent, target, s, m.exports, m.handoffs, m.version, c.Here))
+	return tea.Batch(busy, prepareHandoff(src, target, s, m.exports, m.handoffs, m.version, c.Here))
+}
+
+// sourceOf is the agent s belongs to. A label's list mixes agents, so
+// anything done to a session goes through it, not m.agent.
+func (m model) sourceOf(s session.Session) (agents.Source, error) {
+	return findSourceIn(m.sources, s.Agent)
 }
 
 func findSourceIn(sources []agents.Source, name string) (agents.Source, error) {

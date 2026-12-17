@@ -9,7 +9,7 @@ The Bubble Tea app: an agents pane, a sessions pane with search, a details box, 
 | File | Owns |
 |---|---|
 | `app.go` | `model`, `Update` (key routing), `apply` (command events), `Run` |
-| `commands.go` | background jobs (`tea.Cmd`): refresh, open tab, bookmark, delete to and restore from the trash, delete from the trash for good (`purgeTrashed`) |
+| `commands.go` | background jobs (`tea.Cmd`): refresh, open tab, bookmark, label, delete to and restore from the trash, delete from the trash for good (`purgeTrashed`) |
 | `messages.go` | messages the app sends itself (`refreshedMsg`, …) |
 | `keys.go`, `layout.go` | key bindings, sizing of panes |
 | `background.go` | sets the terminal background for the theme, restores it on exit |
@@ -31,8 +31,9 @@ The Bubble Tea app: an agents pane, a sessions pane with search, a details box, 
 
 ## Gotchas
 
+- A label's list (`m.label`, spec 0007) mixes agents, and `m.agent` still names the agent last selected. Anything done to a session gets its agent from `sourceOf(s)`, never `m.agent`. Reload the sessions pane with `reload`, which picks the trash, the label or the agent; `loadAgents` first, as it drops `m.label` when its last session is gone.
 - `enter` opens a new tab only when the terminal can (`m.terminal.NewTabs()`: tmux, kitty, WezTerm, Konsole, GNOME); otherwise it resumes in place, like `o`. The terminal is never nil: `terminal.Plain` stands for "no tabs", and under sudo it is always `Plain`.
-- In the trash view (`m.inTrash`, the Trash row under the agents) the sessions pane lists `db.Trashed` items and `m.agent` still names the last agent. Anything that reloads the sessions pane for `m.agent` (refresh, bookmark, delete) must skip it while `m.inTrash`, or the trash view is replaced by that agent's list. `d` sets `m.deleting`, and `x` or the `empty-trash` command sets `m.purging` (delete for good, through `trash.Empty`); the next key answers it: only `y` deletes. Opening the command bar answers no, because a command's status would hide the question while it stayed armed. A restore lists the session again through `db.Untrash`, not a refresh: refreshes stay at startup and `r`.
+- In the trash view (`m.inTrash`, the Trash row under the agents) the sessions pane lists `db.Trashed` items and `m.agent` still names the last agent. Anything that reloads the sessions pane calls `reload`, not `loadSessions`, or the trash view is replaced by that agent's list. `d` sets `m.deleting`, and `x` or the `empty-trash` command sets `m.purging` (delete for good, through `trash.Empty`); the next key answers it: only `y` deletes. Opening the command bar answers no, because a command's status would hide the question while it stayed armed. A restore lists the session again through `db.Untrash`, not a refresh: refreshes stay at startup and `r`.
 - The theme preview must be dropped back to `m.saved` on close and after a run, or a previewed theme sticks.
 - `bg.restore()` runs before `main` resumes a session, so the agent starts with the user's own background.
 - Measure and cut text from agents (titles, folders, commands) with `ui.Width` and `ui.Fit`, not `lipgloss.Width` or `helpers.Truncate` (runes). Terminals draw skin tones, ZWJ emoji and Indic scripts wider than `lipgloss.Width` counts, and a row wider than the window used to wrap and corrupt the screen (#21). lipgloss (`JoinHorizontal`, `Style.Width/Height`) pads by its own count and can push such a line past the window again, so `View` clips every frame line with `ui.Clip`; test frames, not just rows (`layout_test.go`). `Run` also turns autowrap off (`autowrap.go`) as the last safety net.

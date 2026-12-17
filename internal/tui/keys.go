@@ -12,7 +12,7 @@ import (
 // Every key the app itself handles. Help keys name arrows ("up", "left");
 // ui.KeyName draws them from the glyph set.
 var keys = struct {
-	Quit, Enter, Here, Right, Left, Refresh, Bookmark, Export, Delete, Restore, Purge, Yes, Command key.Binding
+	Quit, Enter, Here, Right, Left, Refresh, Bookmark, Label, Export, Delete, Restore, Purge, Yes, Command key.Binding
 }{
 	Quit:     key.NewBinding(key.WithKeys("q", "ctrl+c"), key.WithHelp("q", "quit")),
 	Enter:    key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "resume")),
@@ -21,6 +21,7 @@ var keys = struct {
 	Left:     key.NewBinding(key.WithKeys("left", "shift+tab", "h", "esc"), key.WithHelp("left", "agents")),
 	Refresh:  key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "refresh")),
 	Bookmark: key.NewBinding(key.WithKeys("b"), key.WithHelp("b", "bookmark")),
+	Label:    key.NewBinding(key.WithKeys("l"), key.WithHelp("l", "label")),
 	Export:   key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "export")),
 	Delete:   key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "delete")),
 	Restore:  key.NewBinding(key.WithKeys("u"), key.WithHelp("u", "restore")),
@@ -51,14 +52,15 @@ func agentHints() []key.Binding {
 
 // sessionHints depends on whether new tabs are supported in this terminal.
 // Most important first: a narrow status line drops hints from the end, and
-// the way back to agents must stay when only one pane shows.
+// the way back to agents must stay when only one pane shows. Refresh can go
+// before the command bar: the agents pane's hints show it too.
 func sessionHints(tabs bool) []key.Binding {
 	open := []key.Binding{keys.Enter}
 	if tabs {
 		open = []key.Binding{hints.NewTab, keys.Here}
 	}
 	return slices.Concat([]key.Binding{hints.Move}, open,
-		[]key.Binding{keys.Left, hints.Search, keys.Bookmark, keys.Export, keys.Refresh, keys.Command, keys.Delete, keys.Quit})
+		[]key.Binding{keys.Left, hints.Search, keys.Bookmark, keys.Label, keys.Export, keys.Command, keys.Refresh, keys.Delete, keys.Quit})
 }
 
 // trashHints are the trash's keys: its sessions can only be restored.

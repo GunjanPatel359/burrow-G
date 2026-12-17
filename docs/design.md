@@ -115,17 +115,19 @@ Sizes are in cells, from `theme/layout.go`.
 |---|---|---|
 | `Gutter` | 1 | left padding of every row and header |
 | `AgentsWidth` | 20 | agents pane width |
-| `DetailsHeight` | 4 | details box lines, inside its frame |
+| `DetailsHeight` | 5 | details box lines, inside its frame |
 | `LabelWidth` | 8 | details label column |
 | `NarrowWidth` | 60 | below this, one pane at a time |
-| `ShortHeight` | 12 | below this, the details box is hidden |
+| `ShortHeight` | 13 | below this, the details box is hidden |
 | `MinWidth` × `MinHeight` | 40 × 8 | below this, only the "too small" note |
 
 The screen is two panes side by side, a divider, then the status line. As the window shrinks:
 
 1. Narrower than 60: only the focused pane shows, at full width. `←` and `→` switch panes as usual.
-2. Shorter than 12: the details box goes away and the list takes its lines.
+2. Shorter than 13: the details box goes away and the list takes its lines.
 3. Smaller than 40 × 8: only `make the window bigger` and `needs 40×8`. Keys still work, so `q` quits.
+
+The agents pane lists the agents, then a `Divider` and one row per label, if there are any (spec [0007](specs/0007-session-labels/index.md)). They turn pages together when they don't fit. A `Divider` and the Trash row stay at the bottom.
 
 ## Primitives
 
@@ -178,6 +180,7 @@ fmt.Fprint(w, ui.Row(t, left, right, m.Width(), index == m.Index(), d.active))
 | search found nothing | `no matches for "<query>"` · `esc clears the search`, under the search box |
 | no agents | `no agents found` · `burrow-g reads ~/.claude, ~/.qoder, ~/.codex, …` |
 | details with no session | `no sessions` in Muted |
+| details, session without labels | `none` in Muted |
 | window too small | `make the window bigger` · `needs 40×8` |
 
 **The spinner.** `statusbar` owns it. `Busy(text)` starts a new spinner and returns its first tick; calling it again while busy only changes the text. `OK`, `Error` and `Clear` stop it. `OK` returns the command that fades its message; return it from `Update` like any other. Ticks from a stopped or older spinner are dropped, so nothing redraws while idle. In `app.go`, batch the command `Busy` returns with the job it describes.

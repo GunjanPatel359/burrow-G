@@ -145,6 +145,10 @@ func (m model) sessionsTitle() string {
 	if m.inTrash {
 		return fmt.Sprintf("Trash %s %d", m.theme.Glyph.Sep, m.sessions.Len())
 	}
+	if m.label != "" {
+		name := ui.Fit(m.label, m.rightWidth()-10, m.theme.Glyph.Ellipsis) // room for the count
+		return fmt.Sprintf("%s %s %d", name, m.theme.Glyph.Sep, m.sessions.Len())
+	}
 	if m.agent == nil {
 		return "No agents"
 	}

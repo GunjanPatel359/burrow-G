@@ -4,6 +4,10 @@
 
 ### Added
 
+- Labels: `l` on a session adds a label of your own, or removes it, and `label <name>` in the
+  command bar does the same. Each label is a row under the agents that lists its sessions from
+  every agent, search finds sessions by label, and the details box shows them. They are kept
+  only in burrow-G's index (#75).
 - Antigravity CLI (`agy`): its conversations are listed in an "Antigravity" row, resume with
   `agy --conversation <id>` in their folder, and can be continued in another agent or from one
   (`agy --prompt-interactive`). Save to file writes the whole conversation: prompts, replies
@@ -22,6 +26,8 @@
 
 ### Fixed
 
+- Deleting the last session in a list moves the cursor to the one above it. Before, nothing was
+  selected until you moved.
 - Codex: deleting a session moves every rollout file that carries its id, so a copy left
   behind no longer lists the session again; restore brings them all back (#100).
 - Opening the command bar while `d` asks `move … to the trash?` now cancels the question.
