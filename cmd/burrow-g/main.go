@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"os/user"
 	"path/filepath"
 	"time"
@@ -33,8 +34,8 @@ var terminals = []terminal.Terminal{
 	tmux.Terminal{Run: terminal.Run}, // first: tmux runs inside the other terminals and IDEs
 	terminal.Plain{},                 // ssh, screen, IDEs: they inherit the terminal's variables
 	kitty.Terminal{Run: terminal.Run, Getenv: os.Getenv},
-	wezterm.Terminal{Output: terminal.Output, Getenv: os.Getenv},
-	konsole.Terminal{Run: terminal.Start},
+	wezterm.Terminal{Output: terminal.Output, Getenv: os.Getenv, LookPath: exec.LookPath},
+	konsole.Terminal{Run: terminal.Start, Getenv: os.Getenv, LookPath: exec.LookPath},
 	gnome.Terminal{Run: terminal.Start}, // last: terminals started from GNOME Terminal inherit its variables
 }
 
