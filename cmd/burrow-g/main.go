@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/GunjanPatel359/burrow-G/internal/agents"
+	"github.com/GunjanPatel359/burrow-G/internal/agents/antigravity"
 	"github.com/GunjanPatel359/burrow-G/internal/agents/claude"
 	"github.com/GunjanPatel359/burrow-G/internal/agents/codex"
 	"github.com/GunjanPatel359/burrow-G/internal/agents/copilot"
@@ -179,5 +180,6 @@ func agentSources(getenv func(string) string, home string) []agents.Source {
 		copilot.Source{DBPath: filepath.Join(home, ".copilot", "session-store.db")},
 		codex.Source{Home: dir("CODEX_HOME", ".codex")},
 		freebuff.Source{Home: filepath.Join(home, ".config", "manicode")},
+		antigravity.Source{Home: filepath.Join(home, ".gemini", "antigravity-cli")},
 	}
 }

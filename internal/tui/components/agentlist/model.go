@@ -29,12 +29,13 @@ type Agent struct {
 func (a Agent) FilterValue() string { return a.Name }
 
 var displayNames = map[string]string{
-	"claude":   "Claude Code",
-	"qoder":    "Qoder",
-	"opencode": "OpenCode",
-	"copilot":  "Copilot CLI",
-	"codex":    "Codex",
-	"freebuff": "Freebuff", // Codebuff chats too; the full name doesn't fit the pane
+	"claude":      "Claude Code",
+	"qoder":       "Qoder",
+	"opencode":    "OpenCode",
+	"copilot":     "Copilot CLI",
+	"codex":       "Codex",
+	"freebuff":    "Freebuff", // Codebuff chats too; the full name doesn't fit the pane
+	"antigravity": "Antigravity",
 }
 
 func DisplayName(agent string) string {

@@ -39,8 +39,8 @@ of them — in the right folder, with the right command.
 
 ## Features
 
-- **All agents in one place** — Claude Code, Qoder, OpenCode, Copilot CLI, Codex, Freebuff
-  and Codebuff.
+- **All agents in one place** — Claude Code, Qoder, OpenCode, Copilot CLI, Codex, Freebuff,
+  Codebuff and Antigravity CLI.
 - **Instant** — sessions are indexed in a small local database; only the agent you pick is
   re-read in the background.
 - **Real titles** — uses each agent's own title (including Claude Code's `/rename`), falling
@@ -63,6 +63,7 @@ of them — in the right folder, with the right command.
 | Copilot CLI | `~/.copilot/session-store.db` (read-only) | `copilot --resume <id>` |
 | Codex | `~/.codex/sessions/` | `codex resume <id>` |
 | Freebuff / Codebuff | `~/.config/manicode/projects/` | `freebuff --continue <id>` |
+| Antigravity CLI | `~/.gemini/antigravity-cli/conversation_summaries.db` (read-only) | `agy --conversation <id>` |
 
 If you moved an agent's folder the way the agent supports, burrow-G reads it from there:
 `$CLAUDE_CONFIG_DIR/projects/` for Claude Code, `$CODEX_HOME/sessions/` for Codex and
@@ -78,6 +79,12 @@ share the "Freebuff" row. burrow-G resumes every chat in `freebuff`, Codebuff ch
 **Continue in Freebuff** starts `codebuff`, and shows only when it is installed: `freebuff`
 can't start a chat with a prompt. Freebuff Desktop keeps its threads elsewhere and offers
 no way to open one from outside, so its threads aren't listed.
+
+Antigravity CLI (`agy`) conversations are listed, resumed and can be continued in another
+agent, or continued in `agy` from another agent. Conversations its helper agents start
+inside a conversation aren't listed on their own. Saving an Antigravity conversation to a
+file and deleting it aren't supported yet: `agy` stores messages in an undocumented binary
+format, and its conversation index is shared by all conversations.
 
 ## Install
 
