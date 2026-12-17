@@ -9,9 +9,9 @@ import (
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 )
 
-// Save replaces one agent's sessions. Bookmarks are kept even when a session
-// is missing from the list: readers skip unreadable files silently, and the
-// bookmark stays hidden until the session comes back.
+// Save replaces one agent's sessions. Bookmarks and labels are kept even when a
+// session is missing from the list: readers skip unreadable files silently, and
+// they stay hidden until the session comes back.
 func (d *DB) Save(agent string, list []session.Session) error {
 	tx, err := d.sql.Begin()
 	if err != nil {
@@ -107,7 +107,7 @@ func (d *DB) SetBookmark(s session.Session, on bool) error {
 	return err
 }
 
-// Remove forgets a session and its bookmark.
+// Remove forgets a session, its bookmark and its labels.
 func (d *DB) Remove(s session.Session) error {
 	tx, err := d.sql.Begin()
 	if err != nil {
@@ -119,6 +119,9 @@ func (d *DB) Remove(s session.Session) error {
 		return err
 	}
 	if _, err := tx.Exec(`DELETE FROM bookmarks WHERE agent = ? AND id = ?`, s.Agent, s.ID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM labels WHERE agent = ? AND id = ?`, s.Agent, s.ID); err != nil {
 		return err
 	}
 	return tx.Commit()
