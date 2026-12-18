@@ -25,8 +25,8 @@ func home(t *testing.T, rows string, files ...string) string {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if _, err := db.Exec(`CREATE TABLE conversation_summaries (conversation_id text, title text NOT NULL DEFAULT "",
-		preview text NOT NULL DEFAULT "", last_modified_time datetime NOT NULL, workspace_uris text NOT NULL,
+	if _, err := db.Exec(`CREATE TABLE conversation_summaries (conversation_id text, title text DEFAULT "",
+		preview text DEFAULT "", last_modified_time datetime NOT NULL, workspace_uris text,
 		parent_conversation_id text NOT NULL DEFAULT "");` + rows); err != nil {
 		t.Fatal(err)
 	}
@@ -70,9 +70,12 @@ func TestList(t *testing.T) {
 		INSERT INTO conversation_summaries VALUES ('gone', 'Gone', '', '2026-12-15 15:55:22+00:00', '["file:///home/u"]', '');
 		-- No local folder.
 		INSERT INTO conversation_summaries VALUES ('remote', 'Remote', '', '2026-12-15 15:55:22+00:00', '[]', '');
+		-- NULL columns must not fail the whole list.
+		INSERT INTO conversation_summaries VALUES ('nulls', NULL, NULL, '2026-12-14 09:22:46+00:00', '["file:///home/u"]', '');
+		INSERT INTO conversation_summaries VALUES ('nouri', 'No folder', '', '2026-12-14 09:22:46+00:00', NULL, '');
 		-- Opened and never used, as agy 1.5.32 writes it.
 		INSERT INTO conversation_summaries VALUES ('unused', '', '', '0001-01-01 00:00:00+00:00', '["file:///home/u"]', '');`,
-		"a", "b", "c", "child", "remote", "unused")
+		"a", "b", "c", "child", "remote", "unused", "nulls", "nouri")
 
 	// /rename keeps its title outside the database; c's has escapes.
 	annotate(t, dir, "c", `title:"Fix \"auth\" caf\303\251"`+"\n")
@@ -86,6 +89,7 @@ func TestList(t *testing.T) {
 	want := []session.Session{
 		{Agent: "antigravity", ID: "a", Title: "Casual Greeting", Dir: "/home/u", LastUsed: time.Date(2026, 12, 16, 11, 54, 41, 786483235, time.UTC)},
 		{Agent: "antigravity", ID: "c", Title: `Fix "auth" café`, Dir: "/home/u", LastUsed: time.Date(2026, 12, 15, 9, 22, 46, 0, time.UTC)},
+		{Agent: "antigravity", ID: "nulls", Title: "(untitled)", Dir: "/home/u", LastUsed: time.Date(2026, 12, 14, 9, 22, 46, 0, time.UTC)},
 		{Agent: "antigravity", ID: "b", Title: "Convert Movies For TV", Dir: "/home/u/my movies", LastUsed: time.Date(2026, 7, 18, 16, 47, 31, 327302217, time.UTC)},
 	}
 	if len(got) != len(want) {
