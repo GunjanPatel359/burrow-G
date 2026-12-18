@@ -341,7 +341,7 @@ func (a Source) header(id string) (portable.Header, error) {
 	}
 	defer db.Close()
 	var title, preview, uris string
-	err = db.QueryRow(`SELECT title, preview, workspace_uris FROM conversation_summaries WHERE conversation_id = ?`, id).Scan(&title, &preview, &uris)
+	err = db.QueryRow(`SELECT COALESCE(title, ''), COALESCE(preview, ''), COALESCE(workspace_uris, '') FROM conversation_summaries WHERE conversation_id = ?`, id).Scan(&title, &preview, &uris)
 	if errors.Is(err, sql.ErrNoRows) {
 		return portable.Header{}, fmt.Errorf("antigravity conversation %q not found", id)
 	}

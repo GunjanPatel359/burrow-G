@@ -40,7 +40,7 @@ func (a Source) List() ([]session.Session, error) {
 	// Child conversations (agy's helper agents) have a parent; they are part
 	// of the parent's conversation, like Claude's subagents. One opened
 	// but never used is dated year 1 and has nothing to resume.
-	rows, err := db.Query(`SELECT conversation_id, title, preview, workspace_uris, CAST(last_modified_time AS TEXT)
+	rows, err := db.Query(`SELECT conversation_id, COALESCE(title, ''), COALESCE(preview, ''), COALESCE(workspace_uris, ''), CAST(last_modified_time AS TEXT)
 		FROM conversation_summaries WHERE parent_conversation_id = '' AND last_modified_time NOT LIKE '0001-01-01%'`)
 	if err != nil {
 		return nil, err
