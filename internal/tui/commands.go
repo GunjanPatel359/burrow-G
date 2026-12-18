@@ -48,18 +48,11 @@ func bookmark(store *db.DB, s session.Session, on bool) tea.Cmd {
 	}
 }
 
-// toggleLabel adds a label to a session, or removes it if it has it.
+// toggleLabel adds a label to a session, or takes it off if it has it.
 func toggleLabel(store *db.DB, s session.Session, name string) tea.Cmd {
 	return func() tea.Msg {
 		change, err := store.ToggleLabel(s, name)
 		return labeledMsg{s: s, change: change, err: err}
-	}
-}
-
-// newLabel makes a label no session has yet.
-func newLabel(store *db.DB, name string) tea.Cmd {
-	return func() tea.Msg {
-		return labelMadeMsg{name: name, err: store.CreateLabel(name)}
 	}
 }
 

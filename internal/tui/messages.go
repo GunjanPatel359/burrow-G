@@ -26,17 +26,11 @@ type bookmarkedMsg struct {
 	err error
 }
 
-// labeledMsg arrives when a label was added to a session or removed from it.
+// labeledMsg arrives when a label was added to a session or taken off it.
 type labeledMsg struct {
 	s      session.Session
 	change db.LabelChange
 	err    error
-}
-
-// labelMadeMsg arrives when a label with no sessions was made, or couldn't be.
-type labelMadeMsg struct {
-	name string
-	err  error
 }
 
 // labelDeletedMsg arrives when a label was deleted from every session.

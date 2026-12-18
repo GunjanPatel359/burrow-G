@@ -11,7 +11,7 @@ Colors, symbols and sizes live in `internal/tui/theme`. The shared drawing piece
 | Package | Owns | May import |
 |---|---|---|
 | `internal/tui/theme` | palettes, color depth, glyph sets, layout sizes, `Theme` (ready styles) | lipgloss, termenv (never bubbles) |
-| `internal/tui/ui` | `Row`, `SurfaceRow`, `Panel`, `PaneHeader`, `Divider`, `VRule`, `KeyHints`, `StatusDot`, `StatusLine`, `Dialog`, `Choice`, `Overlay`, `EmptyState` | theme, lipgloss, `charmbracelet/x/ansi`, `bubbles/key` |
+| `internal/tui/ui` | `Row`, `SurfaceRow`, `Panel`, `PaneHeader`, `Divider`, `VRule`, `KeyHints`, `StatusDot`, `StatusLine`, `Dialog`, `Choice`, `Pick`, `Overlay`, `EmptyState` | theme, lipgloss, `charmbracelet/x/ansi`, `bubbles/key` |
 | `internal/tui/components/*`, `internal/tui/*.go` | screens and state | ui, theme (styles and tokens only) |
 
 So outside `theme/` you never write `lipgloss.Color(...)`, a hex string, an ANSI index, or a literal symbol from the glyph table below. `lipgloss.NewStyle()` is still fine for width and height. Tests may use literal colors and symbols in expected output.
@@ -95,6 +95,7 @@ Read every symbol from `t.Glyph`. When the locale is not UTF-8 (the first set on
 |---|---|---|---|
 | `Marker` | `▌` | `>` | selected row |
 | `Star` | `✸` | `*` | bookmark (heavier than `★`, and always one cell wide) |
+| `Check` | `✓` | `x` | a label the session has, in the labels popup |
 | `Dot` | `●` | `o` | status |
 | `VLine` / `HLine` | `│` / `─` | `\|` / `-` | rules |
 | `Sep` | `·` | `.` | between parts and hints |
@@ -130,8 +131,6 @@ The screen is two panes side by side, a divider, then the status line. As the wi
 2. Shorter than 13: the details box goes away and the list takes its lines.
 3. Smaller than 40 × 8: only `make the window bigger` and `needs 40×8`. Keys still work, so `q` quits.
 
-The agents pane lists the agents, then a `Divider`, a `Labels` heading (drawn like an unfocused `PaneHeader`) and one row per label (spec [0007](specs/0007-session-labels/index.md)). With no labels, the hint `n new label` stands under the heading. The cursor skips the divider, the heading and the hint. They turn pages together when they don't fit. A `Divider` and the Trash row stay at the bottom.
-
 ## Primitives
 
 Draw shared pieces with these, from `internal/tui/ui`. Each takes the `theme.Theme` first.
@@ -150,6 +149,7 @@ Draw shared pieces with these, from `internal/tui/ui`. Each takes the `theme.The
 | `StatusDot(t, status)` | the dot (or spinner frame) and text, colored by `OK`, `Busy` or `Error`. |
 | `StatusLine(t, status, width, bindings...)` | the status line: the status on the left, the key hints flush against the right edge, so they stay put while the status comes and goes. Hints that don't fit are left out from the end; with none left, the status is cut. |
 | `Choice(t, title, lead, choices, selected, keys, width)` | a `Dialog` whose body is lead lines, then one `SurfaceRow` per choice, the selected one marked and highlighted. |
+| `Pick(t, title, line, rows, selected, note, keys, width)` | a `Choice` whose rows a typed line filters: the line (a text input's view) under the title, rows with a right column, then a note, such as a question or an error. Up to 64 cells wide, for a 40 character label and its count; set the input's width from `PickLine(width)`. |
 | `Dialog(t, title, body, keys, width)` | a rounded frame on Surface: title in Accent bold, body in Text (wrapped, never cut), key hints last. 24 to 50 cells wide. |
 | `Overlay(base, box, width, height)` | puts a box in the middle of a screen, keeping the rest visible. Never makes the screen bigger. |
 | `EmptyState(t, message, hint, width, height)` | a message and a Muted hint, centered. Lines that don't fit are cut. |
@@ -171,6 +171,8 @@ fmt.Fprint(w, ui.Row(t, left, right, m.Width(), index == m.Index(), d.active))
 
 `e` uses `Choice` and `Overlay` for its dialog (`components/picker`): title `Move session`, the quoted title and agent as the lead, then `Save to file` and `Continue in <agent>` rows, keys `↑/↓ move · enter choose · o here · esc cancel`. While a dialog is open it takes every key, like the command bar; `ctrl+c` still quits.
 
+`l` uses `Pick` and `Overlay` for the labels popup (`components/labelpicker`, spec [0007](specs/0007-session-labels/index.md)): title `Labels · <session title>`, the line `> search or name a new label`, then every label with `✓` (Check, in Accent) on the session's and its count on the right in Muted (`1 session`, `3 sessions`, `unused`). A typed name no label has adds `+ create "<name>"` after the matches. Keys `↑/↓ move · enter add/remove · ctrl+d delete · esc close`; `ctrl+d` asks in the note, `delete label "<name>"? 3 sessions have it`, with `y delete · n no`. A bad name shows its error in the note, in Error. Typing always goes to the line, so only the arrows move.
+
 ## States
 
 | State | Look |
@@ -183,7 +185,7 @@ fmt.Fprint(w, ui.Row(t, left, right, m.Width(), index == m.Index(), d.active))
 | error | `●` in Error, then `error: <message>` |
 | search match | matched letters of the title in Match. Matches only in the folder, or in the part cut off, are not shown. |
 | agent has no sessions | `no sessions yet` · `start one in <Agent> and press r` |
-| label has no sessions | `no sessions with this label` · `l on a session adds it`; its row, like an agent's with none, is Muted |
+| labels popup, no labels yet | `no labels yet: type a name to make one`, in Muted, and only `esc close` |
 | search found nothing | `no matches for "<query>"` · `esc clears the search`, under the search box |
 | no agents | `no agents found` · `burrow-g reads ~/.claude, ~/.qoder, ~/.codex, …` |
 | details with no session | `no sessions` in Muted |

@@ -36,7 +36,6 @@ type Model struct {
 	err      error
 	width    int
 	opened   bool
-	opening  string // the line it was opened with
 }
 
 func New(t theme.Theme, svc *command.Service) Model {
@@ -48,13 +47,9 @@ func New(t theme.Theme, svc *command.Service) Model {
 	return m
 }
 
-// Open shows the bar with line typed. Commands act on sel.
-func (m *Model) Open(line string, sel command.Selected) {
-	m.svc.Select(sel)
+func (m *Model) Open() {
 	m.opened = true
-	m.opening = line
-	m.input.SetValue(line)
-	m.input.CursorEnd()
+	m.input.SetValue("")
 	m.input.Focus()
 	m.err = nil
 	m.refresh()
@@ -133,7 +128,7 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	case "enter":
 		return m.enter()
 	case "esc":
-		if v := m.input.Value(); v != "" && v != m.opening {
+		if m.input.Value() != "" {
 			m.input.SetValue("")
 			m.err = nil
 			m.refresh()
@@ -158,8 +153,7 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 }
 
 // enter runs the line. A row picked with ↑/↓ goes in first; otherwise the
-// line runs as typed, and if that fails the highlighted row is used, like tab,
-// unless nothing was typed for an Arg with NoGuess.
+// line runs as typed, and if that fails the highlighted row is used, like tab.
 // When the command still needs a value (e.g. "theme "), the bar stays open
 // with the choices.
 func (m Model) enter() (Model, tea.Cmd) {
@@ -173,7 +167,7 @@ func (m Model) enter() (Model, tea.Cmd) {
 		pick()
 	}
 	ev, err := m.svc.Run(line)
-	if err != nil && !m.moved && len(m.sugg) > 0 && m.svc.Guesses(line) {
+	if err != nil && !m.moved && len(m.sugg) > 0 {
 		pick()
 		ev, err = m.svc.Run(line)
 	}
