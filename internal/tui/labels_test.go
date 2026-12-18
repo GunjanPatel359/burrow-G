@@ -541,3 +541,59 @@ func TestDeleteLabel_BarCancels(t *testing.T) {
 		t.Errorf("y after the bar deleted the label: %v", list)
 	}
 }
+
+// n in the agents pane opens the bar at new-label; in the sessions pane it
+// does nothing.
+func TestN_MakesALabel(t *testing.T) {
+	m, store, _ := trashModel(t)
+	m = pressDeliver(m, runes("n"))
+	if !m.bar.Opened() || !strings.Contains(screen(m), "> new-label") {
+		t.Fatalf("n did not open the bar at new-label:\n%s", screen(m))
+	}
+	m = typeLine(m, "idle")
+	if list, _ := store.LabelCounts(); !slices.Equal(list, []db.Label{{Name: "idle"}}) {
+		t.Errorf("labels = %v, want idle", list)
+	}
+
+	m = pressDeliver(m, right)
+	if m = pressDeliver(m, runes("n")); m.bar.Opened() {
+		t.Error("n opened the bar in the sessions pane")
+	}
+}
+
+// d on a label row asks to delete the label; on an agent row it does nothing.
+func TestD_DeletesALabel(t *testing.T) {
+	m, store, _ := inLabel(t)
+	m = pressDeliver(m, tea.KeyMsg{Type: tea.KeyLeft})
+	if m.focus != agentPane || m.label != "work" || !strings.Contains(screen(m), "d delete label") {
+		t.Fatalf("focus %v, label %q; want the label row and its hint:\n%s", m.focus, m.label, screen(m))
+	}
+	m = pressDeliver(m, runes("d"))
+	if !strings.Contains(screen(m), `delete label "work"? 2 sessions have it`) {
+		t.Fatalf("want the question:\n%s", screen(m))
+	}
+	m = pressDeliver(m, runes("y"))
+	if list, _ := store.LabelCounts(); len(list) != 0 || m.label != "" || m.agents.Selected() != "qoder" {
+		t.Errorf("labels %v, label %q, row %q; want none and Qoder", list, m.label, m.agents.Selected())
+	}
+
+	view := screen(m)
+	if m = pressDeliver(m, runes("d")); screen(m) != view || strings.Contains(view, "d delete label") {
+		t.Errorf("d on an agent row changed the screen, or its hint shows:\n%s", screen(m))
+	}
+}
+
+// A label no session has says how to add one.
+func TestLabelList_Empty(t *testing.T) {
+	m, store, _ := trashModel(t)
+	if err := store.CreateLabel("idle"); err != nil {
+		t.Fatal(err)
+	}
+	m = pressDeliver(m, runes("r"))
+	for m.label == "" {
+		m = pressDeliver(m, down)
+	}
+	if view := screen(m); !strings.Contains(view, "no sessions with this label") || !strings.Contains(view, "l on a session adds it") {
+		t.Errorf("want the empty state:\n%s", view)
+	}
+}

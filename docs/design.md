@@ -130,7 +130,7 @@ The screen is two panes side by side, a divider, then the status line. As the wi
 2. Shorter than 13: the details box goes away and the list takes its lines.
 3. Smaller than 40 × 8: only `make the window bigger` and `needs 40×8`. Keys still work, so `q` quits.
 
-The agents pane lists the agents, then a `Divider` and one row per label, if there are any (spec [0007](specs/0007-session-labels/index.md)). They turn pages together when they don't fit. A `Divider` and the Trash row stay at the bottom.
+The agents pane lists the agents, then a `Labels` heading (drawn like an unfocused `PaneHeader`) and one row per label (spec [0007](specs/0007-session-labels/index.md)). With no labels, the hint `n new label` stands under the heading. The cursor skips the heading and the hint. They turn pages together when they don't fit. A `Divider` and the Trash row stay at the bottom.
 
 ## Primitives
 
@@ -183,6 +183,7 @@ fmt.Fprint(w, ui.Row(t, left, right, m.Width(), index == m.Index(), d.active))
 | error | `●` in Error, then `error: <message>` |
 | search match | matched letters of the title in Match. Matches only in the folder, or in the part cut off, are not shown. |
 | agent has no sessions | `no sessions yet` · `start one in <Agent> and press r` |
+| label has no sessions | `no sessions with this label` · `l on a session adds it`; its row, like an agent's with none, is Muted |
 | search found nothing | `no matches for "<query>"` · `esc clears the search`, under the search box |
 | no agents | `no agents found` · `burrow-g reads ~/.claude, ~/.qoder, ~/.codex, …` |
 | details with no session | `no sessions` in Muted |

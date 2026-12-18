@@ -5,7 +5,9 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/muesli/termenv"
 
 	"github.com/GunjanPatel359/burrow-G/internal/tui/theme"
 )
@@ -158,8 +160,8 @@ func sent(cmd tea.Cmd) SelectedMsg {
 	return SelectedMsg{}
 }
 
-// Labels sit between the agents and Trash; the cursor skips the rule. A label
-// named like an agent or the Trash row is still a label.
+// Labels sit between the agents and Trash; the cursor skips their heading. A
+// label named like an agent or the Trash row is still a label.
 func TestLabelRows_Moving(t *testing.T) {
 	m := newTest()
 	m.SetLabels([]Label{{Name: "claude", Count: 3}, {Name: "trash", Count: 1}})
@@ -180,18 +182,65 @@ func TestLabelRows_Moving(t *testing.T) {
 	step(keyUp, SelectedMsg{Name: "qoder"})
 }
 
+// Labels come under their own heading. Without any, the heading says how to
+// make one.
 func TestLabelRows_View(t *testing.T) {
 	m := newTest()
 	before := m.View()
+	lines := strings.Split(ansi.Strip(before), "\n")
+	if strings.TrimRight(lines[2], " ") != " Labels" || strings.TrimSpace(lines[3]) != "n new label" {
+		t.Errorf("without labels:\n%s", strings.Join(lines, "\n"))
+	}
+
 	m.SetLabels([]Label{{Name: "burrow-g", Count: 7}, {Name: "a label too long for the pane", Count: 12}})
-	lines := strings.Split(ansi.Strip(m.View()), "\n")
-	if !strings.Contains(lines[2], "───") || !strings.Contains(lines[3], "burrow-g") || !strings.HasSuffix(lines[3], "7 ") ||
+	lines = strings.Split(ansi.Strip(m.View()), "\n")
+	if strings.TrimRight(lines[2], " ") != " Labels" || !strings.Contains(lines[3], "burrow-g") || !strings.HasSuffix(lines[3], "7 ") ||
 		!strings.Contains(lines[4], "a label too lo…") || !strings.HasSuffix(lines[4], "12 ") {
 		t.Errorf("view:\n%s", strings.Join(lines, "\n"))
 	}
 	m.SetLabels(nil)
 	if m.View() != before {
 		t.Errorf("without labels the pane changed:\n%s\nwant\n%s", m.View(), before)
+	}
+}
+
+// A label no session has is grey, like an agent with none.
+func TestLabelRows_EmptyIsMuted(t *testing.T) {
+	old := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(old) })
+
+	m := newTest()
+	m.SetLabels([]Label{{Name: "idle", Count: 0}, {Name: "work", Count: 2}})
+	muted := termenv.TrueColor.Color(string(m.theme.Muted.GetForeground().(lipgloss.Color))).Sequence(false)
+	rows := map[string]string{}
+	for _, l := range strings.Split(m.View(), "\n") {
+		for _, name := range []string{"idle", "work"} {
+			if strings.Contains(ansi.Strip(l), name) {
+				rows[name] = l
+			}
+		}
+	}
+	if !strings.Contains(rows["idle"], muted) || strings.Contains(rows["work"], muted) {
+		t.Errorf("want only idle muted:\n%q\n%q", rows["idle"], rows["work"])
+	}
+}
+
+// Without labels, the heading and its hint are skipped too: by arrows, and by
+// a page that holds nothing else.
+func TestNoLabels_CursorSkipsHeading(t *testing.T) {
+	m := New(theme.Get(theme.Default, theme.Env{}))
+	m.SetSize(20, 4) // two rows a page
+	m.SetAgents([]Agent{{Name: "claude"}, {Name: "qoder"}})
+	if m, _ = m.Update(tea.KeyMsg{Type: tea.KeyPgDown}); m.Selected() != "qoder" {
+		t.Errorf("pgdown onto the heading's page = %q, want qoder", m.Selected())
+	}
+	m, _ = m.Update(keyDown)
+	if m.Selected() != Trash {
+		t.Errorf("down from the last agent = %q, want Trash", m.Selected())
+	}
+	if m, _ = m.Update(keyUp); m.Selected() != "qoder" {
+		t.Errorf("up from Trash = %q, want qoder", m.Selected())
 	}
 }
 
@@ -253,13 +302,13 @@ func TestLabelRows_MoreThanFit(t *testing.T) {
 		if got, want := strings.Join(seen, ""), "qoderabcdefghijkltrash"; got != want {
 			t.Errorf("height %d: down went through %q, want %q", h, got, want)
 		}
-		// Pages both ways never stop on the rule.
+		// Pages both ways never stop on the heading.
 		for _, k := range []tea.KeyMsg{{Type: tea.KeyPgUp}, {Type: tea.KeyPgUp}, {Type: tea.KeyPgDown}, {Type: tea.KeyPgDown}} {
 			if m.Selected() == Trash {
 				m, _ = m.Update(keyUp)
 			}
 			if m, _ = m.Update(k); m.Selected() == "" {
-				t.Errorf("height %d: %s stopped on the rule", h, k)
+				t.Errorf("height %d: %s stopped on the heading", h, k)
 			}
 		}
 	}

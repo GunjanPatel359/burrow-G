@@ -1,16 +1,16 @@
 // Package agentlist is the left pane: one row per agent with its session
-// count, then one per label (spec 0007), then the Trash.
+// count, then a Labels heading and one per label (spec 0007), then the Trash.
 package agentlist
 
 import (
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/GunjanPatel359/burrow-G/internal/helpers"
 	"github.com/GunjanPatel359/burrow-G/internal/tui/theme"
 	"github.com/GunjanPatel359/burrow-G/internal/tui/ui"
 )
@@ -41,10 +41,19 @@ type Label struct {
 
 func (l Label) FilterValue() string { return l.Name }
 
-// rule is the line between agents and labels. The cursor never stays on it.
-type rule struct{}
+// NewLabelKey makes a label. The app handles it; the pane shows it under the
+// heading while there are no labels.
+var NewLabelKey = key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "new label"))
 
-func (rule) FilterValue() string { return "" }
+// heading is the Labels title, and hint the line under it while there are no
+// labels. The cursor never stays on either.
+type (
+	heading struct{}
+	hint    struct{}
+)
+
+func (heading) FilterValue() string { return "" }
+func (hint) FilterValue() string    { return "" }
 
 var displayNames = map[string]string{
 	"claude":      "Claude Code",
@@ -64,7 +73,7 @@ func DisplayName(agent string) string {
 }
 
 type Model struct {
-	list    list.Model // the agents, then a rule and the labels if there are any
+	list    list.Model // the agents, the heading, then the labels or the hint
 	agents  []Agent
 	labels  []Label
 	theme   theme.Theme
@@ -104,18 +113,20 @@ func (m *Model) SetLabels(labels []Label) {
 
 func (m *Model) rebuild() {
 	on := rowOf(m.list.SelectedItem())
-	items := make([]list.Item, 0, len(m.agents)+1+len(m.labels))
+	items := make([]list.Item, 0, len(m.agents)+2+len(m.labels))
 	for _, a := range m.agents {
 		items = append(items, a)
 	}
-	if len(m.labels) > 0 {
-		items = append(items, rule{})
-		for _, l := range m.labels {
-			items = append(items, l)
-		}
+	items = append(items, heading{})
+	for _, l := range m.labels {
+		items = append(items, l)
+	}
+	if len(m.labels) == 0 {
+		items = append(items, hint{})
 	}
 	m.list.SetItems(items)
 	m.selectRow(on)
+	m.land(false)
 }
 
 // selectRow moves the list's cursor to a row, if it is there.
@@ -128,6 +139,35 @@ func (m *Model) selectRow(row SelectedMsg) {
 	}
 }
 
+// land moves the cursor off the heading and the hint: on the way it went, or
+// back if there is no row that way.
+func (m *Model) land(back bool) {
+	items := m.list.Items()
+	step := 1
+	if back {
+		step = -1
+	}
+	for _, dir := range []int{step, -step} {
+		for i := m.list.Index(); i >= 0 && i < len(items); i += dir {
+			if rowOf(items[i]) != (SelectedMsg{}) {
+				m.list.Select(i)
+				return
+			}
+		}
+	}
+}
+
+// lastRow is the index of the last row the cursor can be on.
+func (m Model) lastRow() int {
+	items := m.list.Items()
+	for i := len(items) - 1; i >= 0; i-- {
+		if rowOf(items[i]) != (SelectedMsg{}) {
+			return i
+		}
+	}
+	return 0
+}
+
 // SelectAgent moves the cursor to an agent without sending a SelectedMsg.
 func (m *Model) SelectAgent(name string) {
 	m.onTrash = false
@@ -135,7 +175,7 @@ func (m *Model) SelectAgent(name string) {
 	m.redraw()
 }
 
-// rowOf names the row an item is; zero for the rule and no item.
+// rowOf names the row an item is; zero for the heading, the hint and no item.
 func rowOf(it list.Item) SelectedMsg {
 	switch it := it.(type) {
 	case Agent:
@@ -188,19 +228,13 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	case isKey && m.onTrash:
 		if key.Matches(k, m.list.KeyMap.CursorUp) {
 			m.onTrash = false
-			m.list.Select(max(len(m.list.Items())-1, 0)) // rows may have come since
+			m.list.Select(m.lastRow()) // rows may have come since
 		}
-	case isKey && key.Matches(k, m.list.KeyMap.CursorDown) && m.list.Index() == len(m.list.Items())-1:
+	case isKey && key.Matches(k, m.list.KeyMap.CursorDown) && m.list.Index() >= m.lastRow():
 		m.onTrash = true
 	default:
 		m.list, cmd = m.list.Update(msg)
-		if _, ok := m.list.SelectedItem().(rule); ok { // on past it, the same way
-			if key.Matches(k, m.list.KeyMap.CursorUp, m.list.KeyMap.PrevPage) {
-				m.list.CursorUp()
-			} else {
-				m.list.CursorDown()
-			}
-		}
+		m.land(key.Matches(k, m.list.KeyMap.CursorUp, m.list.KeyMap.PrevPage))
 	}
 	m.redraw()
 
@@ -216,7 +250,7 @@ func (m Model) View() string {
 	return m.list.View() + "\n" + ui.Divider(m.theme, m.width) + "\n" + trash
 }
 
-// delegate draws one row: "Claude Code ......... 59", or the rule.
+// delegate draws one row: "Claude Code ......... 59", the heading or the hint.
 type delegate struct {
 	theme   theme.Theme
 	active  bool
@@ -229,22 +263,25 @@ func (delegate) Update(tea.Msg, *list.Model) tea.Cmd { return nil }
 
 func (d delegate) Render(w io.Writer, m list.Model, index int, item list.Item) {
 	selected := index == m.Index() && !d.onTrash
+	var name string
+	var count int
 	switch it := item.(type) {
-	case rule:
-		fmt.Fprint(w, ui.Divider(d.theme, m.Width()))
+	case heading:
+		fmt.Fprint(w, ui.PaneHeader(d.theme, "Labels", false))
+		return
+	case hint:
+		fmt.Fprint(w, strings.Repeat(" ", theme.Gutter)+ui.KeyHints(d.theme, NewLabelKey))
 		return
 	case Label:
-		count := fmt.Sprint(it.Count)
-		name := ui.Fit(it.Name, m.Width()-len(count)-3, d.theme.Glyph.Ellipsis)
-		fmt.Fprint(w, ui.Row(d.theme, theme.Plain(name), theme.Plain(count), m.Width(), selected, d.active))
-		return
+		name, count = it.Name, it.Count
+	case Agent:
+		name, count = DisplayName(it.Name), it.Count
 	}
-	a := item.(Agent)
-	count := fmt.Sprint(a.Count)
-	name := helpers.Truncate(DisplayName(a.Name), m.Width()-len(count)-3, d.theme.Glyph.Ellipsis)
-	left, right := theme.Plain(name), theme.Plain(count)
-	if a.Count == 0 { // grey, so the agents in use stand out
-		left, right = []theme.Part{{Text: name, Style: d.theme.Muted}}, []theme.Part{{Text: count, Style: d.theme.Muted}}
+	n := fmt.Sprint(count)
+	name = ui.Fit(name, m.Width()-len(n)-3, d.theme.Glyph.Ellipsis)
+	left, right := theme.Plain(name), theme.Plain(n)
+	if count == 0 { // grey, so the ones in use stand out
+		left, right = []theme.Part{{Text: name, Style: d.theme.Muted}}, []theme.Part{{Text: n, Style: d.theme.Muted}}
 	}
 	fmt.Fprint(w, ui.Row(d.theme, left, right, m.Width(), selected, d.active))
 }

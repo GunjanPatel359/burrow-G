@@ -321,7 +321,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.loadAgents()
-		m.reload() // the rows lost it, or the label's list is gone
+		m.reload()          // the rows lost it, or the label's list is gone
+		m.setFocus(m.focus) // and with the list, the label row's hints
 		return m, m.status.OK(fmt.Sprintf("deleted label %q", msg.name))
 
 	case deletedMsg:
@@ -511,6 +512,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		case m.focus == agentPane && key.Matches(msg, keys.Left):
 			return m, nil
+		case m.focus == agentPane && key.Matches(msg, keys.NewLabel):
+			m.openBar("new-label ")
+			return m, nil
+		case m.focus == agentPane && m.label != "" && key.Matches(msg, keys.Delete):
+			m.askDeleteLabel(m.label)
+			return m, nil
 		}
 	}
 
@@ -673,6 +680,9 @@ func (m *model) selectRow(row agentlist.SelectedMsg) tea.Cmd {
 	m.reload()
 	m.sessions.ResetCursor() // after, as a label's list keeps the cursor's session
 	m.syncDetails()
+	if m.focus == agentPane {
+		m.setFocus(agentPane) // a label row has its own hints
+	}
 	return nil
 }
 
@@ -691,7 +701,7 @@ func (m *model) setFocus(p pane) {
 	m.sessions.SetFocused(p == sessionPane)
 	switch {
 	case p == agentPane:
-		m.status.SetHelp(agentHints()...)
+		m.status.SetHelp(agentHints(m.label != "")...)
 	case m.inTrash:
 		m.status.SetHelp(trashHints()...)
 	default:
