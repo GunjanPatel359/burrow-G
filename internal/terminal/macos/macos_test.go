@@ -93,6 +93,7 @@ func TestArgs(t *testing.T) {
 	}
 	for _, want := range []string{
 		`tell application id "com.googlecode.iterm2"`,
+		`tell current window`,
 		`create tab with default profile)`,
 		`write text "` + cmd + `"`,
 		`set name to "-Fix \"auth\" 100%"`,
@@ -129,6 +130,50 @@ func TestOpenTab(t *testing.T) {
 			}
 			if gotName != "osascript" || !slices.Equal(gotArgs, tt.want) {
 				t.Errorf("ran %q %q\nwant osascript %q", gotName, gotArgs, tt.want)
+			}
+		})
+	}
+}
+
+func TestOpenTabRejectsOldITerm2(t *testing.T) {
+	tests := []struct {
+		version string
+		tooOld  bool
+	}{
+		{"2.1.4", true},
+		{"2.9.20140903", true},
+		{"3.0.0", false},
+		{"3.5.14", false},
+		{"", false},
+		{"dev", false},
+	}
+	for _, tt := range tests {
+		name := tt.version
+		if name == "" {
+			name = "unknown"
+		}
+		t.Run(name, func(t *testing.T) {
+			ran := false
+			m := Terminal{
+				Getenv: env(map[string]string{"TERM_PROGRAM": iterm2, "TERM_PROGRAM_VERSION": tt.version}),
+				Run: func(string, ...string) error {
+					ran = true
+					return nil
+				},
+			}
+			err := m.OpenTab("/tmp", "T", []string{"codex", "resume", "x"})
+			if tt.tooOld {
+				want := "iTerm2 3 or newer is required (found " + tt.version + ")"
+				if err == nil || err.Error() != want {
+					t.Errorf("got %v, want %q", err, want)
+				}
+				if ran {
+					t.Error("osascript ran for an unsupported iTerm2 version")
+				}
+				return
+			}
+			if err != nil || !ran {
+				t.Errorf("err %v, ran %v; want osascript run", err, ran)
 			}
 		})
 	}

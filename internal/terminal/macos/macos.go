@@ -1,11 +1,15 @@
-// Package macos opens sessions in new macOS Terminal or iTerm2 tabs.
+// Package macos opens sessions in macOS Terminal or iTerm2 through osascript.
 package macos
 
-import "strings"
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
 
-// Terminal opens a new tab in macOS Terminal or iTerm2 through osascript. Run
-// runs osascript and waits for it (terminal.Run); Getenv finds the app. Tests
-// fake both.
+// Terminal opens a session in macOS Terminal or iTerm2 through osascript. Run
+// runs osascript and waits for it (terminal.RunPrompt); Getenv finds the app
+// and its version. Tests fake both.
 type Terminal struct {
 	Run    func(name string, args ...string) error
 	Getenv func(string) string
@@ -28,7 +32,23 @@ func (Terminal) Detect(getenv func(string) string) bool {
 func (Terminal) NewTabs() bool { return true }
 
 func (t Terminal) OpenTab(dir, title string, argv []string) error {
-	return t.Run("osascript", args(t.Getenv("TERM_PROGRAM"), dir, title, argv)...)
+	program := t.Getenv("TERM_PROGRAM")
+	if program == iterm2 {
+		version := t.Getenv("TERM_PROGRAM_VERSION")
+		if iterm2TooOld(version) {
+			return fmt.Errorf("iTerm2 3 or newer is required (found %s)", version)
+		}
+	}
+	return t.Run("osascript", args(program, dir, title, argv)...)
+}
+
+// iterm2TooOld reports whether an iTerm2 version is older than 3.0. iTerm2 2.x
+// uses a different AppleScript API; an empty or unreadable version is not
+// rejected here.
+func iterm2TooOld(version string) bool {
+	major, _, _ := strings.Cut(strings.TrimSpace(version), ".")
+	n, err := strconv.Atoi(major)
+	return err == nil && n < 3
 }
 
 func args(program, dir, title string, argv []string) []string {
@@ -72,7 +92,7 @@ end tell`
 // itermScript creates a tab in the current iTerm2 window and types the command
 // into its shell; the session name is the tab title. "create tab … command"
 // can't be used: iTerm2 runs that without a shell, so cd and && would fail. It
-// uses the iTerm2 3.0 AppleScript syntax; older iTerm 2.x uses a different one.
+// uses the iTerm2 3.0 AppleScript syntax; OpenTab rejects iTerm2 2.x first.
 func itermScript(cmd, title string) string {
 	return `tell application id ` + quote(itermID) + `
 	activate
