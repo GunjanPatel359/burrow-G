@@ -33,6 +33,18 @@ type labeledMsg struct {
 	err    error
 }
 
+// labelMadeMsg arrives when a label with no sessions was made, or couldn't be.
+type labelMadeMsg struct {
+	name string
+	err  error
+}
+
+// labelDeletedMsg arrives when a label was deleted from every session.
+type labelDeletedMsg struct {
+	name string
+	err  error
+}
+
 // exportedMsg arrives when a session was exported to path.
 type exportedMsg struct {
 	agent string

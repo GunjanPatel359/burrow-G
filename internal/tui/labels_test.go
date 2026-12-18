@@ -11,6 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/GunjanPatel359/burrow-G/internal/command/event"
 	"github.com/GunjanPatel359/burrow-G/internal/db"
 	"github.com/GunjanPatel359/burrow-G/internal/portable"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
@@ -460,5 +461,83 @@ func TestHints_LabelAndCommandsFit(t *testing.T) {
 	m.status.OK("refreshed")
 	if v := screen(m); !strings.Contains(v, "l label") || !strings.Contains(v, "ctrl+k commands") {
 		t.Errorf("hints missing:\n%s", v)
+	}
+}
+
+// runLine runs a line in the command bar and what it starts.
+func runLine(m model, line string) model {
+	m = pressDeliver(m, ctrlK)
+	return typeLine(m, line)
+}
+
+// new-label makes a label at 0, which the agents pane shows.
+func TestNewLabelCommand(t *testing.T) {
+	m, store, _ := trashModel(t)
+	m = runLine(m, "new-label idle")
+	if list, err := store.LabelCounts(); err != nil || !slices.Equal(list, []db.Label{{Name: "idle"}}) {
+		t.Errorf("labels %v, %v; want idle at 0", list, err)
+	}
+	if view := screen(m); !strings.Contains(view, `new label "idle"`) || !strings.Contains(view, "idle             0") {
+		t.Errorf("want the status and the row:\n%s", view)
+	}
+
+	// Made meanwhile, after the bar checked the name.
+	m = deliver(m, m.apply(event.NewLabel{Name: "IDLE"}))
+	if view := screen(m); !strings.Contains(view, `label "IDLE" already exists`) {
+		t.Errorf("want the error:\n%s", view)
+	}
+}
+
+// delete-label asks first; only y deletes, and the open label's list gives
+// way to the agent last selected.
+func TestDeleteLabelCommand(t *testing.T) {
+	m, store, _ := inLabel(t)
+	m = runLine(m, "delete-label WORK")
+	if view := screen(m); !strings.Contains(view, `delete label "work"? 2 sessions have it`) {
+		t.Fatalf("want the question:\n%s", view)
+	}
+	m = pressDeliver(m, runes("n"))
+	if list, _ := store.LabelCounts(); len(list) != 1 || strings.Contains(screen(m), "delete label") {
+		t.Fatalf("n deleted it, or left the question: %v\n%s", list, screen(m))
+	}
+
+	m = runLine(m, "delete-label work")
+	m = pressDeliver(m, runes("y"))
+	if list, _ := store.LabelCounts(); len(list) != 0 || len(m.labels) != 0 {
+		t.Errorf("labels left: %v, %v", list, m.labels)
+	}
+	if m.label != "" || m.agents.Selected() != "qoder" || !strings.Contains(screen(m), `deleted label "work"`) {
+		t.Errorf("label %q, row %q; want Qoder's list and the status:\n%s", m.label, m.agents.Selected(), screen(m))
+	}
+}
+
+// The question counts what the row counts.
+func TestDeleteLabel_Question(t *testing.T) {
+	m, store, _ := trashModel(t)
+	label(t, store, "one", claudeAAA)
+	if err := store.CreateLabel("idle"); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ name, want, not string }{
+		{"one", `delete label "one"? 1 session has it`, "have it"},
+		{"idle", `delete label "idle"?`, "has"},
+	} {
+		m = runLine(m, "delete-label "+c.name)
+		if view := screen(m); !strings.Contains(view, c.want) || strings.Contains(view, c.not) {
+			t.Errorf("want %q, without %q:\n%s", c.want, c.not, view)
+		}
+		m = pressDeliver(m, esc)
+	}
+}
+
+// Opening the command bar answers the question with no.
+func TestDeleteLabel_BarCancels(t *testing.T) {
+	m, store, _ := inLabel(t)
+	m = runLine(m, "delete-label work")
+	m = pressDeliver(m, ctrlK)
+	m = pressDeliver(m, esc)
+	m = pressDeliver(m, runes("y"))
+	if list, _ := store.LabelCounts(); len(list) != 1 {
+		t.Errorf("y after the bar deleted the label: %v", list)
 	}
 }

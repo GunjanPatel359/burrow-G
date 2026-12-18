@@ -21,6 +21,13 @@ type Label struct {
 	Name    string
 }
 
+// NewLabel asks the TUI to make a label no session has yet.
+type NewLabel struct{ Name string }
+
+// DeleteLabel asks the TUI to delete a label from every session, after a
+// confirm.
+type DeleteLabel struct{ Name string }
+
 // ShowHelp asks the TUI to show help text.
 type ShowHelp struct{ Text string }
 
@@ -31,4 +38,4 @@ type EmptyTrash struct{}
 type Quit struct{}
 
 // All lists every event type, for tests.
-var All = []Event{ThemeChanged{}, Refresh{}, Label{}, ShowHelp{}, EmptyTrash{}, Quit{}}
+var All = []Event{ThemeChanged{}, Refresh{}, Label{}, NewLabel{}, DeleteLabel{}, ShowHelp{}, EmptyTrash{}, Quit{}}

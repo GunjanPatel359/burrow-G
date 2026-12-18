@@ -77,6 +77,7 @@ type model struct {
 	trashed  []db.Trashed     // what the trash view lists
 	deleting *session.Session // asked "move to the trash?", waiting for y
 	purging  []db.Trashed     // asked "delete for good?", waiting for y
+	dropping string           // asked "delete label?", waiting for y; "" if not
 
 	label  string              // the label whose sessions the pane shows, "" for none (spec 0007); never with inTrash
 	labels map[string][]string // listed sessions' labels, by Session.Key
@@ -302,6 +303,27 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.syncDetails()
 		return m, m.status.OK(labelDone(msg.change))
 
+	case labelMadeMsg:
+		switch {
+		case errors.Is(msg.err, db.ErrLabelExists):
+			m.status.Error(fmt.Errorf("label %q already exists", msg.name))
+		case msg.err != nil:
+			m.status.Error(msg.err)
+		default:
+			m.loadAgents()
+			return m, m.status.OK(fmt.Sprintf("new label %q", msg.name))
+		}
+		return m, nil
+
+	case labelDeletedMsg:
+		if msg.err != nil {
+			m.status.Error(msg.err)
+			return m, nil
+		}
+		m.loadAgents()
+		m.reload() // the rows lost it, or the label's list is gone
+		return m, m.status.OK(fmt.Sprintf("deleted label %q", msg.name))
+
 	case deletedMsg:
 		switch {
 		case errors.Is(msg.err, agents.ErrUnsupported):
@@ -356,8 +378,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// Opening the bar answers a pending question with no, like any
 			// other key. Left armed, the bar's own status would hide the
 			// question, and a later y would still delete.
-			if m.purging != nil || m.deleting != nil {
-				m.purging, m.deleting = nil, nil
+			if m.purging != nil || m.deleting != nil || m.dropping != "" {
+				m.purging, m.deleting, m.dropping = nil, nil, ""
 				m.setFocus(m.focus)
 				m.status.Clear()
 			}
@@ -378,6 +400,16 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			busy := m.status.Busy("deleting" + m.theme.Glyph.Ellipsis)
 			return m, tea.Batch(busy, purgeTrashed(m.store, m.trash, items))
+		}
+		if m.dropping != "" {
+			name := m.dropping
+			m.dropping = ""
+			m.setFocus(m.focus)
+			if !key.Matches(msg, keys.Yes) {
+				m.status.Clear()
+				return m, nil
+			}
+			return m, deleteLabel(m.store, name)
 		}
 		if m.deleting != nil {
 			s := *m.deleting
@@ -509,6 +541,10 @@ func (m *model) apply(e event.Event) tea.Cmd {
 		return tea.Batch(busy, m.refreshAll(), findAgents(m.sources, m.lookPath))
 	case event.Label:
 		return toggleLabel(m.store, e.Session, e.Name)
+	case event.NewLabel:
+		return newLabel(m.store, e.Name)
+	case event.DeleteLabel:
+		m.askDeleteLabel(e.Name)
 	case event.ShowHelp:
 		m.help = strings.Split(strings.TrimSuffix(e.Text, "\n"), "\n")
 		m.helpTop = 0
@@ -562,6 +598,32 @@ func labelDone(c db.LabelChange) string {
 func (m *model) askPurge(items []db.Trashed, question string) {
 	m.help = nil // help would take the y and hide the question
 	m.purging = items
+	m.status.Ask(question)
+	m.status.SetHelp(keys.Yes, hints.No)
+}
+
+// askDeleteLabel asks to delete a label and waits for y. It counts what the
+// label's row counts: listed sessions.
+func (m *model) askDeleteLabel(name string) {
+	l, ok, err := m.store.FindLabel(name)
+	switch {
+	case err != nil:
+		m.status.Error(err)
+		return
+	case !ok: // deleted since the bar checked it
+		m.status.Error(fmt.Errorf("no label %q", name))
+		return
+	}
+	question := fmt.Sprintf("delete label %q?", l.Name)
+	switch l.Count {
+	case 0:
+	case 1:
+		question += " 1 session has it"
+	default:
+		question += fmt.Sprintf(" %d sessions have it", l.Count)
+	}
+	m.help = nil // help would take the y and hide the question
+	m.dropping = l.Name
 	m.status.Ask(question)
 	m.status.SetHelp(keys.Yes, hints.No)
 }

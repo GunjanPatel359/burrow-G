@@ -37,7 +37,7 @@ var Label = command.Command{
 	},
 }
 
-// suggestLabel lists the labels in use and marks the session's own. Without a
+// suggestLabel lists every label and marks the session's own. Without a
 // session there are none: the bar hides an error while it has rows to offer.
 func suggestLabel(env command.Env, typed string) []command.Suggestion {
 	if env.Selected.Session == nil || env.Selected.InTrash {
