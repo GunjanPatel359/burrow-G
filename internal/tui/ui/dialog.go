@@ -14,7 +14,7 @@ import (
 // is the width of the area it is shown over. The box is 24 to 50 cells wide and
 // never cuts its body; long lines wrap.
 func Dialog(t theme.Theme, title string, body []string, keys []key.Binding, bodyWidth int) string {
-	return frame(t, title, keys, bodyWidth, func(b *box) {
+	return frame(t, title, keys, dialogWidth(bodyWidth, 50), func(b *box) {
 		for _, line := range body {
 			b.text(t.Text, line)
 		}
@@ -24,7 +24,7 @@ func Dialog(t theme.Theme, title string, body []string, keys []key.Binding, body
 // Choice is a Dialog that offers choices: lead lines, then one row per
 // choice, the selected one marked and highlighted like a list row.
 func Choice(t theme.Theme, title string, lead, choices []string, selected int, keys []key.Binding, bodyWidth int) string {
-	return frame(t, title, keys, bodyWidth, func(b *box) {
+	return frame(t, title, keys, dialogWidth(bodyWidth, 50), func(b *box) {
 		for _, line := range lead {
 			b.text(t.Text, line)
 		}
@@ -70,9 +70,13 @@ func (b *box) text(style lipgloss.Style, s string) {
 	}
 }
 
-// frame draws the rounded box: title, the rows body adds, key hints.
-func frame(t theme.Theme, title string, keys []key.Binding, bodyWidth int, body func(*box)) string {
-	width := max(24, min(50, bodyWidth-4))
+// dialogWidth is a box's width over an area bodyWidth wide: at least 24, at
+// most widest, and 4 less than the area.
+func dialogWidth(bodyWidth, widest int) int { return max(24, min(widest, bodyWidth-4)) }
+
+// frame draws the rounded box, width cells wide: title, the rows body adds,
+// key hints.
+func frame(t theme.Theme, title string, keys []key.Binding, width int, body func(*box)) string {
 	b := &box{t: t, inner: width - 4} // two frame cells, one padding cell each side
 	b.text(t.Header, title)
 	b.row("")
