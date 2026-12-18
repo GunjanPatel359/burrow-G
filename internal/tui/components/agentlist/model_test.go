@@ -160,8 +160,9 @@ func sent(cmd tea.Cmd) SelectedMsg {
 	return SelectedMsg{}
 }
 
-// Labels sit between the agents and Trash; the cursor skips their heading. A
-// label named like an agent or the Trash row is still a label.
+// Labels sit between the agents and Trash; the cursor skips the rule and the
+// heading, two lines in a row. A label named like an agent or the Trash row is
+// still a label.
 func TestLabelRows_Moving(t *testing.T) {
 	m := newTest()
 	m.SetLabels([]Label{{Name: "claude", Count: 3}, {Name: "trash", Count: 1}})
@@ -182,20 +183,21 @@ func TestLabelRows_Moving(t *testing.T) {
 	step(keyUp, SelectedMsg{Name: "qoder"})
 }
 
-// Labels come under their own heading. Without any, the heading says how to
-// make one.
+// Labels come after a rule, under their own heading. Without any, the heading
+// says how to make one.
 func TestLabelRows_View(t *testing.T) {
 	m := newTest()
 	before := m.View()
 	lines := strings.Split(ansi.Strip(before), "\n")
-	if strings.TrimRight(lines[2], " ") != " Labels" || strings.TrimSpace(lines[3]) != "n new label" {
+	if !strings.Contains(lines[2], "───") || strings.TrimRight(lines[3], " ") != " Labels" || strings.TrimSpace(lines[4]) != "n new label" {
 		t.Errorf("without labels:\n%s", strings.Join(lines, "\n"))
 	}
 
 	m.SetLabels([]Label{{Name: "burrow-g", Count: 7}, {Name: "a label too long for the pane", Count: 12}})
 	lines = strings.Split(ansi.Strip(m.View()), "\n")
-	if strings.TrimRight(lines[2], " ") != " Labels" || !strings.Contains(lines[3], "burrow-g") || !strings.HasSuffix(lines[3], "7 ") ||
-		!strings.Contains(lines[4], "a label too lo…") || !strings.HasSuffix(lines[4], "12 ") {
+	if !strings.Contains(lines[2], "───") || strings.TrimRight(lines[3], " ") != " Labels" ||
+		!strings.Contains(lines[4], "burrow-g") || !strings.HasSuffix(lines[4], "7 ") ||
+		!strings.Contains(lines[5], "a label too lo…") || !strings.HasSuffix(lines[5], "12 ") {
 		t.Errorf("view:\n%s", strings.Join(lines, "\n"))
 	}
 	m.SetLabels(nil)
@@ -226,11 +228,11 @@ func TestLabelRows_EmptyIsMuted(t *testing.T) {
 	}
 }
 
-// Without labels, the heading and its hint are skipped too: by arrows, and by
-// a page that holds nothing else.
+// Without labels, the rule, the heading and its hint are skipped too: by
+// arrows, and by a page that holds nothing else.
 func TestNoLabels_CursorSkipsHeading(t *testing.T) {
 	m := New(theme.Get(theme.Default, theme.Env{}))
-	m.SetSize(20, 4) // two rows a page
+	m.SetSize(20, 5) // three rows a page: claude, qoder, the rule
 	m.SetAgents([]Agent{{Name: "claude"}, {Name: "qoder"}})
 	if m, _ = m.Update(tea.KeyMsg{Type: tea.KeyPgDown}); m.Selected() != "qoder" {
 		t.Errorf("pgdown onto the heading's page = %q, want qoder", m.Selected())

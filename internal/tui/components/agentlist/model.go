@@ -1,5 +1,6 @@
 // Package agentlist is the left pane: one row per agent with its session
-// count, then a Labels heading and one per label (spec 0007), then the Trash.
+// count, then a rule, a Labels heading and one per label (spec 0007), then the
+// Trash.
 package agentlist
 
 import (
@@ -45,13 +46,16 @@ func (l Label) FilterValue() string { return l.Name }
 // heading while there are no labels.
 var NewLabelKey = key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "new label"))
 
-// heading is the Labels title, and hint the line under it while there are no
-// labels. The cursor never stays on either.
+// rule is the line between the agents and the labels, heading the Labels
+// title under it, and hint the line under that while there are no labels. The
+// cursor never stays on any of them.
 type (
+	rule    struct{}
 	heading struct{}
 	hint    struct{}
 )
 
+func (rule) FilterValue() string    { return "" }
 func (heading) FilterValue() string { return "" }
 func (hint) FilterValue() string    { return "" }
 
@@ -73,7 +77,7 @@ func DisplayName(agent string) string {
 }
 
 type Model struct {
-	list    list.Model // the agents, the heading, then the labels or the hint
+	list    list.Model // the agents, the rule and heading, then the labels or the hint
 	agents  []Agent
 	labels  []Label
 	theme   theme.Theme
@@ -113,11 +117,11 @@ func (m *Model) SetLabels(labels []Label) {
 
 func (m *Model) rebuild() {
 	on := rowOf(m.list.SelectedItem())
-	items := make([]list.Item, 0, len(m.agents)+2+len(m.labels))
+	items := make([]list.Item, 0, len(m.agents)+3+len(m.labels))
 	for _, a := range m.agents {
 		items = append(items, a)
 	}
-	items = append(items, heading{})
+	items = append(items, rule{}, heading{})
 	for _, l := range m.labels {
 		items = append(items, l)
 	}
@@ -139,8 +143,8 @@ func (m *Model) selectRow(row SelectedMsg) {
 	}
 }
 
-// land moves the cursor off the heading and the hint: on the way it went, or
-// back if there is no row that way.
+// land moves the cursor off the rule, the heading and the hint: on the way it
+// went, or back if there is no row that way.
 func (m *Model) land(back bool) {
 	items := m.list.Items()
 	step := 1
@@ -175,7 +179,8 @@ func (m *Model) SelectAgent(name string) {
 	m.redraw()
 }
 
-// rowOf names the row an item is; zero for the heading, the hint and no item.
+// rowOf names the row an item is; zero for the rule, the heading, the hint and
+// no item.
 func rowOf(it list.Item) SelectedMsg {
 	switch it := it.(type) {
 	case Agent:
@@ -250,7 +255,8 @@ func (m Model) View() string {
 	return m.list.View() + "\n" + ui.Divider(m.theme, m.width) + "\n" + trash
 }
 
-// delegate draws one row: "Claude Code ......... 59", the heading or the hint.
+// delegate draws one row: "Claude Code ......... 59", the rule, the heading or
+// the hint.
 type delegate struct {
 	theme   theme.Theme
 	active  bool
@@ -266,6 +272,9 @@ func (d delegate) Render(w io.Writer, m list.Model, index int, item list.Item) {
 	var name string
 	var count int
 	switch it := item.(type) {
+	case rule:
+		fmt.Fprint(w, ui.Divider(d.theme, m.Width()))
+		return
 	case heading:
 		fmt.Fprint(w, ui.PaneHeader(d.theme, "Labels", false))
 		return
