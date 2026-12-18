@@ -38,7 +38,7 @@ var terminals = []terminal.Terminal{
 	wezterm.Terminal{Output: terminal.Output, Getenv: os.Getenv, LookPath: exec.LookPath},
 	konsole.Terminal{Run: terminal.Start, Getenv: os.Getenv, LookPath: exec.LookPath},
 	gnome.Terminal{Run: terminal.Start},
-	macos.Terminal{Run: terminal.Run, Getenv: os.Getenv}, // last: Terminal and iTerm2 pass TERM_PROGRAM to programs started from them
+	macos.Terminal{Run: terminal.RunPrompt, Getenv: os.Getenv}, // last: Terminal and iTerm2 pass TERM_PROGRAM to programs started from them
 }
 
 func main() {
