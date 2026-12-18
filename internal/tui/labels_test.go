@@ -12,10 +12,12 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/command/event"
 	"github.com/GunjanPatel359/burrow-G/internal/db"
 	"github.com/GunjanPatel359/burrow-G/internal/portable"
 	"github.com/GunjanPatel359/burrow-G/internal/session"
+	"github.com/GunjanPatel359/burrow-G/internal/tui/theme"
 	"github.com/GunjanPatel359/burrow-G/internal/tui/ui"
 )
 
@@ -640,5 +642,25 @@ func TestL_EnterOnNothingChangesNothing(t *testing.T) {
 	m = pressDeliver(m, runes("n"))
 	if m = pressDeliver(m, enter); !m.bar.Opened() {
 		t.Error("enter on an empty new-label closed the bar")
+	}
+}
+
+// With no agents there is no agent to go back to when the open label is
+// deleted; the pane says so instead of crashing.
+func TestDeleteLabel_NoAgents(t *testing.T) {
+	store, err := db.Open(filepath.Join(t.TempDir(), "sessions.db"), "0.0.2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { store.Close() })
+	if err := store.CreateLabel("idle"); err != nil {
+		t.Fatal(err)
+	}
+	m := newModel(store, []agents.Source{}, "/home/u", nil, theme.Env{}, alwaysDark)
+	for _, k := range []tea.KeyMsg{down, {Type: tea.KeyUp}, runes("d"), runes("y")} {
+		m = pressDeliver(m, k)
+	}
+	if list, _ := store.LabelCounts(); len(list) != 0 || m.label != "" || !strings.Contains(screen(m), "no agents found") {
+		t.Errorf("labels %v, label %q:\n%s", list, m.label, screen(m))
 	}
 }

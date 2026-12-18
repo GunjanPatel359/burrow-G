@@ -746,7 +746,9 @@ func (m *model) loadLabels() {
 	}
 	if m.label != "" && !open {
 		m.label = ""
-		m.agents.SelectAgent(m.agent.Name())
+		if m.agent != nil { // none at all: the pane says so
+			m.agents.SelectAgent(m.agent.Name())
+		}
 		m.sessions.ClearSearch() // it was for the label's list
 		m.sessions.ResetCursor()
 	}
