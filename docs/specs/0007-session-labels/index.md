@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS labels (
 ### 2. The `label` command and `l`
 
 - `label <name>` adds the label to the selected session, or removes it if it's there. `l` in the sessions pane opens the bar with `label ` typed. One `esc` closes a bar opened with `l` if nothing more was typed.
-- Suggestions are the labels in use, alphabetical, with `✓` on the ones the session has.
+- Suggestions are the labels, alphabetical, with `✓` on the ones the session has. Enter with nothing typed or picked does nothing: taking the first row would add or remove a label by accident.
 - A name is trimmed, runs of spaces become one, and it must be 1 to 40 characters with no control or text direction characters (like U+202E, which would reorder the rest of the row). A name that starts with `@` goes in quotes, like any value in the bar.
 - With the agents pane focused, or in the trash, it fails in the bar: `select a session first`, or `restore the session first`.
 - `new-label <name>` makes a label with no sessions. `n` in the agents pane opens the bar with it typed. A name in use fails: `label "work" already exists`.

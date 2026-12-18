@@ -84,6 +84,28 @@ func bareValue(ws []word) (first int, text string) {
 	return first, strings.TrimSpace(strings.Join(texts, " "))
 }
 
+// Guesses is false when line ends at an empty value whose Arg has NoGuess: the
+// bar must not take a suggestion the user never chose there.
+func (s *Service) Guesses(line string) bool {
+	ws, open := split(line)
+	if !open && strings.HasSuffix(line, " ") {
+		ws = append(ws, word{})
+	}
+	if len(ws) < 2 {
+		return true // the command's name, still being typed
+	}
+	c, ok := s.find(ws[0].text)
+	if !ok {
+		return true
+	}
+	a := c.arg("")
+	if a == nil || !a.NoGuess {
+		return true
+	}
+	_, text := bareValue(ws)
+	return text != ""
+}
+
 // Complete puts v in place of the last word of line, or of the whole bare value.
 func (s *Service) Complete(line string, v Suggestion) string {
 	ws, open := split(line)

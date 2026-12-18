@@ -81,3 +81,23 @@ func TestComplete(t *testing.T) {
 		}
 	}
 }
+
+// An Arg with NoGuess needs its value typed or picked: enter on nothing must
+// not take the first suggestion. The command's name still completes.
+func TestGuesses(t *testing.T) {
+	careful := Command{Name: "careful", Args: []Arg{{Help: "a name", NoGuess: true}}}
+	s := NewService(Env{}, demo, careful)
+	for line, want := range map[string]bool{
+		"careful":        true, // its name: a command row completes it
+		"careful ":       false,
+		`careful "" `:    false,
+		"careful wo":     true,
+		"careful two wo": true,
+		"demo ":          true,
+		"nope ":          true,
+	} {
+		if got := s.Guesses(line); got != want {
+			t.Errorf("Guesses(%q) = %v, want %v", line, got, want)
+		}
+	}
+}

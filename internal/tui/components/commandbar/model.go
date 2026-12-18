@@ -158,7 +158,8 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 }
 
 // enter runs the line. A row picked with ↑/↓ goes in first; otherwise the
-// line runs as typed, and if that fails the highlighted row is used, like tab.
+// line runs as typed, and if that fails the highlighted row is used, like tab,
+// unless nothing was typed for an Arg with NoGuess.
 // When the command still needs a value (e.g. "theme "), the bar stays open
 // with the choices.
 func (m Model) enter() (Model, tea.Cmd) {
@@ -172,7 +173,7 @@ func (m Model) enter() (Model, tea.Cmd) {
 		pick()
 	}
 	ev, err := m.svc.Run(line)
-	if err != nil && !m.moved && len(m.sugg) > 0 {
+	if err != nil && !m.moved && len(m.sugg) > 0 && m.svc.Guesses(line) {
 		pick()
 		ev, err = m.svc.Run(line)
 	}

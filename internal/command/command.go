@@ -29,6 +29,7 @@ type Arg struct {
 	Required bool
 	Suggest  func(env Env, typed string) []Suggestion // nil: no suggestions
 	Check    func(env Env, v string) error            // nil: any value is fine
+	NoGuess  bool                                     // enter on no value shows the suggestions instead of taking the first
 }
 
 // Input is what Run gets: the checked values, by argument name.

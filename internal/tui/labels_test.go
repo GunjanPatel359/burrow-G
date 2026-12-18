@@ -625,3 +625,20 @@ func TestLabelList_RefreshErrorOfAnyAgent(t *testing.T) {
 		t.Errorf("want refreshed:\n%s", view)
 	}
 }
+
+// Enter in the bar l or n opened, with nothing typed, doesn't take the first
+// label: that could add it, or remove it.
+func TestL_EnterOnNothingChangesNothing(t *testing.T) {
+	m, store, _ := inLabel(t)
+	m = pressDeliver(m, runes("l"))
+	m = pressDeliver(m, enter)
+	if list, _ := store.LabelCounts(); !m.bar.Opened() || !slices.Equal(list, []db.Label{{Name: "work", Count: 2}}) {
+		t.Errorf("bar open %v, labels %v; want the bar open and work on both", m.bar.Opened(), list)
+	}
+	m = pressDeliver(m, esc)
+	m = pressDeliver(m, tea.KeyMsg{Type: tea.KeyLeft})
+	m = pressDeliver(m, runes("n"))
+	if m = pressDeliver(m, enter); !m.bar.Opened() {
+		t.Error("enter on an empty new-label closed the bar")
+	}
+}

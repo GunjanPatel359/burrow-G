@@ -21,7 +21,8 @@ var Label = command.Command{
 	Help: "add or remove a label on the session",
 	Key:  "l",
 	// Not Required: without a session that is the error to show, not the name.
-	Args: []command.Arg{{Help: "a label", Suggest: suggestLabel}},
+	// NoGuess: a stray enter would add or remove the first label.
+	Args: []command.Arg{{Help: "a label", Suggest: suggestLabel, NoGuess: true}},
 	Run: func(env command.Env, in command.Input) (event.Event, error) {
 		switch {
 		case env.Selected.InTrash:

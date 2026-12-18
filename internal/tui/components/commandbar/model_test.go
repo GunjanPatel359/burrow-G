@@ -279,7 +279,8 @@ func TestOpenWithLine(t *testing.T) {
 }
 
 // A typed name runs as it is, so it can be new; a row picked with ↑/↓
-// replaces all of it, spaces included.
+// replaces all of it, spaces included. Enter on nothing takes no row: it would
+// add or remove a label the user never chose.
 func TestLabelTypedOrPicked(t *testing.T) {
 	for _, c := range []struct {
 		typed string
@@ -287,7 +288,6 @@ func TestLabelTypedOrPicked(t *testing.T) {
 		want  string
 	}{
 		{"wo", []tea.KeyMsg{keyEnter}, "wo"},
-		{"", []tea.KeyMsg{keyEnter}, "client x"},
 		{"", []tea.KeyMsg{keyDown, keyEnter}, "work"},
 		{"client x", []tea.KeyMsg{keyDown, keyEnter}, "client x"},
 		{"wo", []tea.KeyMsg{keyTab, keyDown, keyEnter}, "work"},
@@ -301,6 +301,11 @@ func TestLabelTypedOrPicked(t *testing.T) {
 		if want := (RanMsg{Event: event.Label{Session: s, Name: c.want}}); msg != want || m.Opened() {
 			t.Errorf("%q then %v: msg = %#v, want %#v", c.typed, c.keys, msg, want)
 		}
+	}
+
+	m, _ := newLabelBar(t)
+	if m, msg := press(m, keyEnter); msg != (PreviewMsg{}) || !m.Opened() || m.err != nil {
+		t.Errorf("enter on nothing: msg = %#v, opened = %v, err = %v; want the choices still open", msg, m.Opened(), m.err)
 	}
 }
 
