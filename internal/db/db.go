@@ -50,9 +50,7 @@ CREATE TABLE IF NOT EXISTS labels (
 	id    TEXT NOT NULL,
 	label TEXT NOT NULL COLLATE NOCASE,
 	PRIMARY KEY (agent, id, label)
-);
--- Every label a session has is a label. Earlier builds of labels made no names.
-INSERT OR IGNORE INTO label_names (name) SELECT DISTINCT label FROM labels;`
+);`
 
 type DB struct {
 	sql *sql.DB

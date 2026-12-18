@@ -281,31 +281,6 @@ func TestFindLabel(t *testing.T) {
 	}
 }
 
-// An index whose sessions have labels but no label_names, as earlier builds of
-// labels made, keeps them as labels.
-func TestLabels_NamesFromSessions(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "sessions.db")
-	d, err := Open(path, "0.0.4")
-	if err != nil {
-		t.Fatal(err)
-	}
-	save(t, d, "claude", older)
-	toggle(t, d, older, "work")
-	if _, err := d.sql.Exec(`DROP TABLE label_names`); err != nil {
-		t.Fatal(err)
-	}
-	d.Close()
-
-	d, err = Open(path, "0.0.4")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
-	if got := labelCounts(t, d); !slices.Equal(got, []Label{{"work", 1}}) {
-		t.Errorf("LabelCounts = %v, want work 1", got)
-	}
-}
-
 // A session a refresh dropped while the bar was open gets no label, and no
 // label is made for it.
 func TestToggleLabel_SessionGone(t *testing.T) {
