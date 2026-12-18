@@ -31,7 +31,8 @@ type LabelChange struct {
 
 // ToggleLabel removes the label from s, or adds it if s doesn't have it, making
 // the label if needed. Names ignore case, so "Work" is "work" when that was
-// made first. A label left on no session stays.
+// made first. A label left on no session stays. Only a listed session gets
+// one.
 func (d *DB) ToggleLabel(s session.Session, name string) (LabelChange, error) {
 	tx, err := d.sql.Begin()
 	if err != nil {
@@ -47,6 +48,15 @@ func (d *DB) ToggleLabel(s session.Session, name string) (LabelChange, error) {
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return LabelChange{}, err
+	}
+
+	// The session the bar was opened on: a refresh may have dropped it since.
+	var listed bool
+	if err := tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM sessions WHERE agent = ? AND id = ?)`, s.Agent, s.ID).Scan(&listed); err != nil {
+		return LabelChange{}, err
+	}
+	if !listed {
+		return LabelChange{}, errors.New("the session is no longer listed")
 	}
 
 	c.Added = true

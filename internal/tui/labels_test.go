@@ -239,8 +239,11 @@ func TestLabelList_RemoveLastRow(t *testing.T) {
 func TestLabelList_Refresh(t *testing.T) {
 	m, store, _ := inLabel(t)
 	newer := session.Session{Agent: "claude", ID: "bbb", Title: "Newer", Dir: "/tmp", LastUsed: time.Now().Add(time.Hour)}
-	label(t, store, "work", newer)
 	src := fakeSource{name: "claude", list: []session.Session{{Agent: "claude", ID: "aaa", Title: "From files", Dir: "/tmp", LastUsed: time.Now()}, newer}}
+	if err := store.Refresh(src); err != nil { // listed and labeled before the screen hears of it
+		t.Fatal(err)
+	}
+	label(t, store, "work", newer)
 	m = deliver(m, refresh(store, src))
 	if s, _ := m.sessions.Selected(); m.sessions.Len() != 3 || s.ID != "aaa" {
 		t.Errorf("%d listed, cursor on %q; want 3 and the cursor still on aaa", m.sessions.Len(), s.ID)
@@ -416,11 +419,18 @@ func TestSearchByLabel(t *testing.T) {
 
 // The trash shows no labels, so its search doesn't look in them.
 func TestSearchInTrash_IgnoresLabels(t *testing.T) {
-	m, store, _ := toTrash(t)
-	m.labels = map[string][]string{"claude:aaa": {"zebra"}}
-	if _, err := store.ToggleLabel(claudeAAA, "zebra"); err != nil {
-		t.Fatal(err)
+	m, store, _ := trashModel(t)
+	label(t, store, "zebra", claudeAAA)
+	m = pressDeliver(m, runes("r"))
+	m = pressDeliver(m, right)
+	m = pressDeliver(m, runes("d"))
+	m = pressDeliver(m, runes("y"))
+	m = pressDeliver(m, esc)
+	for !m.inTrash {
+		m = pressDeliver(m, down)
 	}
+	m = pressDeliver(m, right)
+	m.labels = map[string][]string{"claude:aaa": {"zebra"}} // as if loaded, to prove the trash doesn't look
 	m.loadTrash()
 	if v := screen(typeSearch(m, "zebra")); !strings.Contains(v, `no matches for "zebra"`) {
 		t.Errorf("found by a label the trash doesn't show:\n%s", v)

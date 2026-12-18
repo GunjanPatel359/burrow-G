@@ -305,3 +305,16 @@ func TestLabels_NamesFromSessions(t *testing.T) {
 		t.Errorf("LabelCounts = %v, want work 1", got)
 	}
 }
+
+// A session a refresh dropped while the bar was open gets no label, and no
+// label is made for it.
+func TestToggleLabel_SessionGone(t *testing.T) {
+	d := labelTest(t)
+	gone := session.Session{Agent: "claude", ID: "gone"}
+	if c, err := d.ToggleLabel(gone, "work"); err == nil || err.Error() != "the session is no longer listed" {
+		t.Errorf("ToggleLabel = %+v, %v; want the session gone", c, err)
+	}
+	if got := labelCounts(t, d); len(got) != 0 {
+		t.Errorf("labels made: %v", got)
+	}
+}
