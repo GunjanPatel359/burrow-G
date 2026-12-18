@@ -1,20 +1,20 @@
-# 0007. Labels on sessions, to group and filter them across agents
+# 0007. Labels on sessions, to find them across agents
 
-**Date**: 2026-12-17
+**Date**: 2026-12-17 (reworked 2026-12-18)
 **Status**: Accepted
 **Issue**: #75
 
 ## Summary
 
-Put your own labels on sessions (`burrow-g`, `client-x`, `bug-123`). `l` on a session opens the command bar at `label `, with your labels to pick from; enter adds the label, or removes it if the session has it. Each label is a row under the agents' **Labels** heading, and choosing it shows its sessions from every agent. `n` there makes a label before any session has it, and `d` deletes one. `/` finds sessions by label too.
+Put your own labels on sessions (`burrow-g`, `client x`, `bug-123`). `l` on a session opens a popup with every label: type to search them, `enter` adds the one under the cursor or takes it off, a name no label has can be made there, and `ctrl+d` deletes a label from every session. Rows show a session's labels after its title, and `/` finds sessions by label.
 
 **Why**: sessions are grouped only by agent, so work that belongs together is spread over agents and folders, and search by title or folder is the only way to find it again.
 
-**Goals**: one list per project, client or bug, whichever agents were used; every session action works in that list.
+**Goals**: label a session in a few keys, see its labels on its row, and find it again with `/`.
 
-**Not in this spec**: include/exclude filters ("not label X") and combining labels (#66); `burrow-g list --label` (#71); colors per label; renaming a label everywhere; labels in exports; copying labels to the new session made by "Continue in" (burrow-G doesn't know its id).
+**Not in this spec**: a list of one label's sessions; include/exclude filters ("not label X") and combining labels (#66); `burrow-g list --label` (#71); colors per label; renaming a label everywhere; labels in exports; copying labels to the new session made by "Continue in" (burrow-G doesn't know its id).
 
-**Must not happen**: an action in a label's list runs the wrong agent; a refresh loses a label; a label is written to an agent's files.
+**Must not happen**: a refresh loses a label; a label is written to an agent's files; a stray key adds, removes or deletes a label the user never chose.
 
 ## Approaches
 
@@ -22,10 +22,10 @@ How a label is added and removed:
 
 | Option | Trade-off |
 |---|---|
-| **A. The command bar** (chosen) | The key and the `label` command are one feature, it works like `theme`, and it is the least new code. One label at a time, and a typo makes a new label. |
-| B. A dialog with a text field and checkboxes | Several labels before closing, and an explicit "new label" row. Needs a new component that mixes typing with moving, and the command still has to be written. |
+| A. The command bar (`label <name>`) | Least new code, but one label at a time, and making and deleting labels need commands of their own. Built first, and dropped: three commands and a label list in the agents pane were more than the feature needs. |
+| **B. A popup on the session** (chosen) | One key does all of it: search, add, remove, make and delete, several in a row. A new component that mixes typing with moving. |
 
-How much filtering: label rows plus search (chosen), or full include/exclude filters now, which #66 would probably rework.
+How labels group sessions: search (chosen), or a row per label in the agents pane that lists its sessions from every agent. The rows were built first and dropped: they made the agents pane and every session action depend on which list was open, for what `/` already does.
 
 How rows show labels: muted text in brackets after the title (chosen), or colored pills as on GitHub. Pills need a color per label, and themes draw with one accent; brackets also read well without color.
 
@@ -45,86 +45,68 @@ CREATE TABLE IF NOT EXISTS labels (
 - New tables need no patch, like `trash` (spec 0006). `label_names` holds every label, so one can exist with no session; `labels` says which sessions have it.
 - Labels follow the bookmark rules: a refresh never touches them, even when it misses the session; the trash keeps them, so a restore brings them back; `Remove` and `Purge` drop them, `Purge` only if the session isn't listed again (#77).
 - `Work` and `work` are one label (ASCII letters only, as SQLite's `NOCASE` does). The spelling it was made with wins.
-- A label exists from when it is made, with `n`, `new-label` or `l`, until it is deleted. Removing it from its last session leaves it at 0, and so do sessions that are all in the trash or missing.
+- A label exists from when it is made until it is deleted. Taking it off its last session leaves it, `unused`; so do sessions that are all in the trash or missing.
+- Only a listed session gets a label: one a refresh dropped while the popup was open gets `the session is no longer listed`, and no label is made.
 - Deleting a label takes it off every session, the trashed ones too. The sessions are untouched.
-- `session.Session` gets no labels field. Readers never fill one, and a slice would break the `==` comparisons tests rely on. The store returns the labels of listed sessions by session key, for search and details, and each label's count, for the rows.
+- `session.Session` gets no labels field. Readers never fill one, and a slice would break the `==` comparisons tests rely on. The store returns the labels of listed sessions by session key, for rows, search and details, and each label's count of listed sessions, for the popup.
 
-### 2. The `label` command and `l`
-
-- `label <name>` adds the label to the selected session, or removes it if it's there. `l` in the sessions pane opens the bar with `label ` typed. One `esc` closes a bar opened with `l` if nothing more was typed.
-- Suggestions are the labels, alphabetical, with `✓` on the ones the session has. Enter with nothing typed or picked does nothing: taking the first row would add or remove a label by accident.
-- A name is trimmed, runs of spaces become one, and it must be 1 to 40 characters with no control or text direction characters (like U+202E, which would reorder the rest of the row). A name that starts with `@` goes in quotes, like any value in the bar.
-- With the agents pane focused, or in the trash, it fails in the bar: `select a session first`, or `restore the session first`.
-- `new-label <name>` makes a label with no sessions. `n` in the agents pane opens the bar with it typed. A name in use fails: `label "work" already exists`.
-- `delete-label <name>` deletes a label, after the question `delete label "work"? 3 sessions have it` is answered with `y`. Its suggestions are the labels in use, with their counts. `d` on a label row asks the same.
-- The command returns an event; a job in `commands.go` writes to the database.
-- Status line: `added label "work"`, `new label "work"` when it was made, `removed label "work"`, `deleted label "work"`.
-- `l` in the agents pane still goes to the sessions pane.
-
-### 3. Agents pane
+### 2. The popup
 
 ```
- Claude Code     59
- Codex           12
- ──────────────────
- Labels
- burrow-g         7
- client-x         3
- docs             0
- ──────────────────
- Trash            2
+╭──────────────────────────────────────────────────────────────╮
+│ Labels · Fix login redirect                                  │
+│                                                              │
+│ > search or name a new label                                 │
+│                                                              │
+│ ▌✓ bug                                            2 sessions │
+│  ✓ client x                                       3 sessions │
+│    idle                                               unused │
+│    work                                           4 sessions │
+│                                                              │
+│ ↑/↓ move · enter add/remove · ctrl+d delete · esc close      │
+╰──────────────────────────────────────────────────────────────╯
 ```
 
-- A rule, then a **Labels** heading, Muted bold like an unfocused pane header, come after the agents. With no labels, a muted `n new label` stands under it.
-- Labels are alphabetical, each with its count of listed sessions. A label at 0 is grey, like an agent with no sessions.
-- `↑` and `↓` move over agents, labels and Trash as one list, skipping the rules, the heading and the hint: from the last agent, `↓` goes straight to the first label. Trash stays pinned at the bottom; agents and labels share the space above it and turn pages when they don't fit, as agents do today.
-- Long names are cut with `ui.Fit`.
-- The selection message says which kind of row it is, so a label called `trash` or `claude` is not mistaken for the real one.
-- When rows come or go, the cursor stays on the same row by name.
+- `l` in the sessions pane opens it over the screen for the session under the cursor. In the trash `l` does nothing, and in the agents pane it still goes to the sessions pane.
+- Every label, alphabetical, with `✓` on the session's and how many listed sessions have it. At most 8 rows show; more scroll.
+- Typing always goes to the line, so `space`, `j`, `k` and `q` type; only `↑` and `↓` move. While open the popup takes every key; `ctrl+c` still quits.
+- The line filters by name, in any case. A name no label has gets `+ create "<name>"` after the matches; the cursor goes to the label the line names, else the first row, so typing part of a name and `enter` takes the first match.
+- `enter` adds the label under the cursor, or takes it off. On the create row it makes the label, adds it, and clears the line. The popup stays open, and the row, the details and the counts follow each change.
+- A name is trimmed and runs of spaces become one; the line stops at 40 characters. A name with control or text direction characters (like U+202E, which would reorder the rest of the row) shows why in the popup and is not made. Nothing visible typed: no create row.
+- `ctrl+d` on a label asks in the popup, `delete label "work"? 4 sessions have it`; only `y` deletes, any other key answers no.
+- `esc` clears the line, then closes.
+- With no labels: `no labels yet: type a name to make one`.
+- Each change runs as a job in `commands.go`. Status line: `added label "work"`, `new label "work"` when it was made, `removed label "work"`, `deleted label "work"`, or the error.
 
-### 4. A label's list
-
-- Header `burrow-g · 7`. Sorted like an agent's list: bookmarked first, then newest. The right column is `Codex · 2 hours ago`.
-- `enter`, `o`, `b`, `e`, `d` and `l` work as in an agent's list. Each finds the agent from the session (`s.Agent`), not from the agent last selected.
-- After a refresh, bookmark, label or delete, the open list reloads and the cursor stays on the same session if it's still there.
-- A label with no sessions says `no sessions with this label` · `l on a session adds it`.
-- When the open label is deleted, the pane returns to the agent last selected.
-
-### 5. Search and details
-
-- `/` matches title, folder and labels, in every list except the trash. It is the same loose matching as today. Only letters matched in the title are highlighted.
-- The details box gets a fifth line, `labels  burrow-g, client-x`, or a muted `none`. `DetailsHeight` goes from 4 to 5, and `ShortHeight` from 12 to 13, so the shortest window that shows the box still shows one session, as before. The trash leaves the line empty.
-
-### 6. Labels on the rows
+### 3. Labels on the rows
 
 ```
-✸ Fix login redirect [work] [bug-123]                     2 hours ago
+✸ Fix login redirect [bug-123] [work]                     2 hours ago
   Add export [client-x] [docs] [work] +2                    1 day ago
   Refactor the session reader so that every ag… [docs] +1  3 days ago
 ```
 
 - A session's labels follow its title, in Muted: at most 3, each cut at 16 columns, then `+N` for the ones not shown. Fewer show when they don't fit; the details box has them all.
 - They take the room the title leaves. A long title is cut so that a third of the room stays for labels.
-- A label's own list leaves that label out of its rows, as every session there has it.
 - None in a sessions pane narrower than 48, nor in the trash.
 
-### 7. How the app tracks it
+### 4. Search and details
 
-The model keeps the open label next to `inTrash`; at most one is set. One `reload` picks the right list for agent, label or trash, so handlers don't each decide. Replacing both with a single view value is left to #66.
+- `/` matches title, folder and labels, in every list except the trash. It is the same loose matching as today. Only letters matched in the title are highlighted.
+- The details box gets a fifth line, `labels  burrow-g, client x`, or a muted `none`. `DetailsHeight` goes from 4 to 5, and `ShortHeight` from 12 to 13, so the shortest window that shows the box still shows one session, as before. The trash leaves the line empty.
 
-### 8. Tests
+### 5. Tests
 
-- `db`: add, remove, spelling reuse; make and delete a label, one at 0; labels survive a refresh that misses the session, and the trash and back; `Purge` drops them; an index made by v0.0.4 opens and gains the table.
-- `commands`: suggestions with `✓`, name rules, the two errors; `new-label` and `delete-label`.
-- `agentlist`: the heading and its hint, moving across them and the rule, a label named `trash`, cursor kept when rows change, more rows than fit.
+- `db`: add, remove, spelling reuse; a label left unused; labels survive a refresh that misses the session, and the trash and back; `Purge` drops them; delete; a session no longer listed; an index made by v0.0.4 opens and gains the tables.
+- `labelpicker`: every label with ✓ and counts; filter; create row after the matches, made with `enter`; ASCII-only case folding; bad names; `esc`; `ctrl+d` and `y`; cursor kept when labels come back; scrolling; widths.
 - `sessionlist`: which labels a row shows and where it cuts them, with long titles, long and wide names, and narrow panes.
-- `tui`: `l` adds and removes; in a label's list with two agents, `enter`, `e` and `d` use the session's own agent; the last session leaving keeps the label at 0; `n` makes a label and `d` deletes one, after `y`; deleting the open label returns to the agent; search by label; frames at 40 × 8 and with wide label names.
+- `tui`: `l` makes, adds and removes; the popup takes every key; delete from it; counts leave out trashed sessions and follow a refresh; search by label; frames at 40 × 8 and with wide label names.
 - The local QA kit gets a case for the same flow with the real binary.
 
-### 9. Docs
+### 6. Docs
 
-README (keys, how it works), `CHANGELOG.md`, `docs/design.md` (sizes, agents pane), and the `AGENTS.md` files of `db`, `command` and `tui`.
+README (keys, how it works), `CHANGELOG.md`, `docs/design.md` (`Pick`, the popup, sizes, the Check glyph), and the `AGENTS.md` files of `db` and `tui`.
 
 ## Left to the builder
 
-Names of functions and messages, how the pane stores its rows, and how the command learns the selected session.
+Names of functions and messages, and how the popup keeps its rows.
