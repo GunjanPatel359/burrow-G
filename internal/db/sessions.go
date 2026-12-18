@@ -107,7 +107,7 @@ func (d *DB) SetBookmark(s session.Session, on bool) error {
 	return err
 }
 
-// Remove forgets a session, its bookmark and its labels.
+// Remove forgets a session and its bookmark, and takes its labels off it.
 func (d *DB) Remove(s session.Session) error {
 	tx, err := d.sql.Begin()
 	if err != nil {

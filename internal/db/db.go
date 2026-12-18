@@ -44,12 +44,15 @@ CREATE TABLE IF NOT EXISTS trash (
 	deleted_at INTEGER NOT NULL,
 	PRIMARY KEY (agent, id)
 );
+CREATE TABLE IF NOT EXISTS label_names (name TEXT PRIMARY KEY COLLATE NOCASE);
 CREATE TABLE IF NOT EXISTS labels (
 	agent TEXT NOT NULL,
 	id    TEXT NOT NULL,
 	label TEXT NOT NULL COLLATE NOCASE,
 	PRIMARY KEY (agent, id, label)
-);`
+);
+-- Every label a session has is a label. Earlier builds of labels made no names.
+INSERT OR IGNORE INTO label_names (name) SELECT DISTINCT label FROM labels;`
 
 type DB struct {
 	sql *sql.DB

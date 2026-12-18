@@ -1,6 +1,7 @@
 package db
 
 import (
+	"errors"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -57,7 +58,7 @@ func TestToggleLabel(t *testing.T) {
 		{codexOne, "WORK", LabelChange{Label: "work", Added: true}}, // the spelling in use wins
 		{older, "Work", LabelChange{Label: "work"}},
 		{codexOne, "work", LabelChange{Label: "work"}},
-		{codexOne, "Work", LabelChange{Label: "Work", Added: true, New: true}}, // unused since: a new spelling
+		{codexOne, "Work", LabelChange{Label: "work", Added: true}}, // on no session now, but still a label
 	} {
 		if got := toggle(t, d, step.s, step.name); got != step.want {
 			t.Errorf("ToggleLabel(%s, %q) = %+v, want %+v", step.s.ID, step.name, got, step.want)
@@ -104,15 +105,15 @@ func TestLabels_AcrossAgents(t *testing.T) {
 	}
 }
 
-// Like bookmarks, labels survive a refresh that misses their session, and are
-// hidden until it returns.
+// Like bookmarks, labels survive a refresh that misses their session. The
+// label stays, at 0 until the session returns.
 func TestLabels_SurviveRefresh(t *testing.T) {
 	d := labelTest(t)
 	toggle(t, d, older, "work")
 
 	save(t, d, "claude", newer)
-	if got := labelCounts(t, d); len(got) != 0 {
-		t.Errorf("label of a missing session is shown: %v", got)
+	if got := labelCounts(t, d); !slices.Equal(got, []Label{{"work", 0}}) {
+		t.Errorf("with the session missing: %v, want work 0", got)
 	}
 	save(t, d, "claude", older, newer)
 	if got := labelCounts(t, d); !slices.Equal(got, []Label{{"work", 1}}) {
@@ -127,8 +128,8 @@ func TestLabels_InTheTrash(t *testing.T) {
 	if err := d.Trash(older, now); err != nil {
 		t.Fatal(err)
 	}
-	if got := labelCounts(t, d); len(got) != 0 {
-		t.Errorf("label of a trashed session is shown: %v", got)
+	if got := labelCounts(t, d); !slices.Equal(got, []Label{{"work", 0}}) {
+		t.Errorf("with the session in the trash: %v, want work 0", got)
 	}
 	if err := d.Untrash(older); err != nil {
 		t.Fatal(err)
@@ -144,8 +145,8 @@ func TestLabels_InTheTrash(t *testing.T) {
 		t.Fatal(err)
 	}
 	save(t, d, "claude", older)
-	if got := labelCounts(t, d); len(got) != 0 {
-		t.Errorf("Purge should drop the labels: %v", got)
+	if got := labelCounts(t, d); !slices.Equal(got, []Label{{"work", 0}}) {
+		t.Errorf("Purge should take the label off the session, not delete it: %v", got)
 	}
 }
 
@@ -174,8 +175,8 @@ func TestRemove_DropsLabels(t *testing.T) {
 		t.Fatal(err)
 	}
 	save(t, d, "claude", older)
-	if got := labelCounts(t, d); len(got) != 0 {
-		t.Errorf("Remove should drop the labels: %v", got)
+	if got := labelCounts(t, d); !slices.Equal(got, []Label{{"work", 0}}) {
+		t.Errorf("Remove should take the label off the session, not delete it: %v", got)
 	}
 }
 
@@ -187,7 +188,7 @@ func TestLabels_OlderFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	save(t, d, "claude", older)
-	if _, err := d.sql.Exec(`DROP TABLE labels`); err != nil {
+	if _, err := d.sql.Exec(`DROP TABLE labels; DROP TABLE label_names`); err != nil {
 		t.Fatal(err)
 	}
 	d.Close()
@@ -202,5 +203,105 @@ func TestLabels_OlderFile(t *testing.T) {
 	}
 	if got := ids(t, d, "claude"); len(got) != 1 {
 		t.Errorf("sessions = %v, want the old one kept", got)
+	}
+}
+
+// A label can be made before any session has it, and keeps the spelling it
+// was made with.
+func TestCreateLabel(t *testing.T) {
+	d := labelTest(t)
+	if err := d.CreateLabel("Work"); err != nil {
+		t.Fatal(err)
+	}
+	if got := labelCounts(t, d); !slices.Equal(got, []Label{{"Work", 0}}) {
+		t.Errorf("LabelCounts = %v, want Work 0", got)
+	}
+	if err := d.CreateLabel("work"); !errors.Is(err, ErrLabelExists) {
+		t.Errorf("CreateLabel(work) = %v, want ErrLabelExists", err)
+	}
+	if got := toggle(t, d, older, "WORK"); got != (LabelChange{Label: "Work", Added: true}) {
+		t.Errorf("ToggleLabel = %+v, want Work added, not new", got)
+	}
+	toggle(t, d, older, "work")
+	if got := labelCounts(t, d); !slices.Equal(got, []Label{{"Work", 0}}) {
+		t.Errorf("after its last session lost it: %v, want Work 0", got)
+	}
+}
+
+// Deleting a label takes it off every session, also one in the trash, and
+// leaves the sessions and other labels alone.
+func TestDeleteLabel(t *testing.T) {
+	d := labelTest(t)
+	for _, s := range []session.Session{older, newer, codexOne} {
+		toggle(t, d, s, "work")
+	}
+	toggle(t, d, older, "bug")
+	if err := d.Trash(newer, now); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := d.DeleteLabel("WORK"); err != nil {
+		t.Fatal(err)
+	}
+	if got := labelCounts(t, d); !slices.Equal(got, []Label{{"bug", 1}}) {
+		t.Errorf("LabelCounts = %v, want only bug", got)
+	}
+	if err := d.Untrash(newer); err != nil {
+		t.Fatal(err)
+	}
+	byKey, err := d.SessionLabels()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string][]string{"claude:old": {"bug"}}; !maps.EqualFunc(byKey, want, slices.Equal) {
+		t.Errorf("SessionLabels = %v, want %v", byKey, want)
+	}
+	if got := ids(t, d, "claude"); len(got) != 2 {
+		t.Errorf("claude sessions = %v, want both kept", got)
+	}
+	if got := toggle(t, d, older, "work"); !got.New {
+		t.Errorf("a deleted label used again = %+v, want new", got)
+	}
+}
+
+// FindLabel finds a label whatever its case, with its count.
+func TestFindLabel(t *testing.T) {
+	d := labelTest(t)
+	toggle(t, d, older, "Work")
+	if err := d.CreateLabel("idle"); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]Label{"work": {"Work", 1}, "IDLE": {"idle", 0}} {
+		if got, ok, err := d.FindLabel(name); err != nil || !ok || got != want {
+			t.Errorf("FindLabel(%q) = %v, %v, %v; want %v", name, got, ok, err, want)
+		}
+	}
+	if got, ok, err := d.FindLabel("none"); err != nil || ok {
+		t.Errorf("FindLabel(none) = %v, %v, %v; want not found", got, ok, err)
+	}
+}
+
+// An index whose sessions have labels but no label_names, as earlier builds of
+// labels made, keeps them as labels.
+func TestLabels_NamesFromSessions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sessions.db")
+	d, err := Open(path, "0.0.4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	save(t, d, "claude", older)
+	toggle(t, d, older, "work")
+	if _, err := d.sql.Exec(`DROP TABLE label_names`); err != nil {
+		t.Fatal(err)
+	}
+	d.Close()
+
+	d, err = Open(path, "0.0.4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	if got := labelCounts(t, d); !slices.Equal(got, []Label{{"work", 1}}) {
+		t.Errorf("LabelCounts = %v, want work 1", got)
 	}
 }

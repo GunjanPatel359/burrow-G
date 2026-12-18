@@ -246,8 +246,8 @@ func TestLabelList_Refresh(t *testing.T) {
 	}
 }
 
-// When the last session leaves a label its row goes, and the pane shows the
-// agent last selected, also when a search is applied.
+// When the last session leaves a label, the label stays at 0 and its list
+// stays open, also when a search is applied.
 func TestLabelList_LastSessionLeaves(t *testing.T) {
 	for _, searched := range []bool{false, true} {
 		m, store, _ := inLabel(t)
@@ -261,14 +261,11 @@ func TestLabelList_LastSessionLeaves(t *testing.T) {
 			m = pressDeliver(m, runes("l"))
 			m = typeLine(m, "work")
 		}
-		if list, err := store.LabelCounts(); err != nil || len(list) != 0 {
-			t.Fatalf("search %v: labels left: %v, %v", searched, list, err)
+		if list, err := store.LabelCounts(); err != nil || !slices.Equal(list, []db.Label{{Name: "work"}}) {
+			t.Fatalf("search %v: labels %v, %v; want work at 0", searched, list, err)
 		}
-		if m.label != "" || m.agents.Selected() != "qoder" || !strings.Contains(screen(m), "Qoder · 1") {
-			t.Errorf("search %v: label %q, row %q; want Qoder's list:\n%s", searched, m.label, m.agents.Selected(), screen(m))
-		}
-		if s, ok := m.sessions.Selected(); !ok || s.ID != "qqq" {
-			t.Errorf("search %v: selected %+v, %v", searched, s, ok)
+		if m.label != "work" || m.sessions.Len() != 0 || !strings.Contains(screen(m), "work · 0") {
+			t.Errorf("search %v: label %q, %d listed; want work's empty list:\n%s", searched, m.label, m.sessions.Len(), screen(m))
 		}
 	}
 }
@@ -314,7 +311,8 @@ func TestLabelCalledTrash(t *testing.T) {
 	}
 }
 
-// Deleting and restoring take a label's row away and bring it back.
+// Deleting a session takes it out of its label's count, and restoring it
+// puts it back.
 func TestLabelRow_FollowsTrash(t *testing.T) {
 	m, store, _ := trashModel(t)
 	label(t, store, "zebra", claudeAAA)
@@ -322,15 +320,16 @@ func TestLabelRow_FollowsTrash(t *testing.T) {
 	m = pressDeliver(m, right)
 	m = pressDeliver(m, runes("d"))
 	m = pressDeliver(m, runes("y"))
-	if strings.Contains(screen(m), "zebra") {
-		t.Errorf("label of a trashed session still shows:\n%s", screen(m))
+	if !strings.Contains(screen(m), "zebra            0") {
+		t.Errorf("label of a trashed session should show 0:\n%s", screen(m))
 	}
 	m = pressDeliver(m, esc)
-	m = pressDeliver(m, down)
-	m = pressDeliver(m, down)
+	for !m.inTrash {
+		m = pressDeliver(m, down)
+	}
 	m = pressDeliver(m, right)
 	m = pressDeliver(m, runes("u"))
-	if !strings.Contains(screen(m), "zebra") || !m.inTrash {
+	if !strings.Contains(screen(m), "zebra            1") || !m.inTrash {
 		t.Errorf("after a restore the label should be back, the trash still open:\n%s", screen(m))
 	}
 }
@@ -377,7 +376,8 @@ func typeSearch(m model, query string) model {
 	return m
 }
 
-// The search was for the label's list: kept, it would hide the agent's.
+// When the open label is gone, the agent last selected shows. The search was
+// for the label's list: kept, it would hide the agent's.
 func TestLabelList_GoneClearsSearch(t *testing.T) {
 	m, store, _ := trashModel(t)
 	label(t, store, "zebra", claudeAAA)
@@ -390,8 +390,13 @@ func TestLabelList_GoneClearsSearch(t *testing.T) {
 	if s, ok := m.sessions.Selected(); !ok || s.ID != "aaa" {
 		t.Fatalf("searching the label: selected %+v, %v", s, ok)
 	}
-	m = pressDeliver(m, runes("l"))
-	m = typeLine(m, "zebra")
+	if err := store.DeleteLabel("zebra"); err != nil {
+		t.Fatal(err)
+	}
+	m = pressDeliver(m, runes("r"))
+	if m.label != "" || m.agents.Selected() != "qoder" {
+		t.Errorf("label %q, row %q; want Qoder's list", m.label, m.agents.Selected())
+	}
 	if s, ok := m.sessions.Selected(); m.sessions.Filtered() || !ok || s.ID != "qqq" {
 		t.Errorf("filtered %v, selected %+v; want Qoder's whole list:\n%s", m.sessions.Filtered(), s, screen(m))
 	}

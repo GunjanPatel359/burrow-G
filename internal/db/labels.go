@@ -7,21 +7,31 @@ import (
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 )
 
-// Label is a label in use and how many listed sessions have it.
+// ErrLabelExists is CreateLabel's error for a name in use, in any case.
+var ErrLabelExists = errors.New("label already exists")
+
+// Label is a label and how many listed sessions have it.
 type Label struct {
 	Name  string
 	Count int
 }
 
-// LabelChange is what ToggleLabel did. Label is in the spelling in use; New
-// means no listed session had it before.
+// withCount starts a query for labels with how many listed sessions have each;
+// add GROUP BY n.name.
+const withCount = `SELECT n.name, COUNT(s.id) FROM label_names n
+	LEFT JOIN labels l ON l.label = n.name
+	LEFT JOIN sessions s ON s.agent = l.agent AND s.id = l.id`
+
+// LabelChange is what ToggleLabel did. Label is in the spelling it was made
+// with; New means it was made now.
 type LabelChange struct {
 	Label      string
 	Added, New bool
 }
 
-// ToggleLabel removes the label from s, or adds it if s doesn't have it. The
-// column ignores case, so "Work" is "work" when that is already in use.
+// ToggleLabel removes the label from s, or adds it if s doesn't have it, making
+// the label if needed. Names ignore case, so "Work" is "work" when that was
+// made first. A label left on no session stays.
 func (d *DB) ToggleLabel(s session.Session, name string) (LabelChange, error) {
 	tx, err := d.sql.Begin()
 	if err != nil {
@@ -40,25 +50,24 @@ func (d *DB) ToggleLabel(s session.Session, name string) (LabelChange, error) {
 	}
 
 	c.Added = true
-	if err := tx.QueryRow(`SELECT NOT EXISTS (SELECT 1 FROM labels l JOIN sessions s ON s.agent = l.agent AND s.id = l.id
-		WHERE l.label = ?)`, name).Scan(&c.New); err != nil {
+	err = tx.QueryRow(`SELECT name FROM label_names WHERE name = ?`, name).Scan(&c.Label)
+	if errors.Is(err, sql.ErrNoRows) {
+		c.New = true
+		_, err = tx.Exec(`INSERT INTO label_names (name) VALUES (?)`, name)
+	}
+	if err != nil {
 		return LabelChange{}, err
 	}
-	err = tx.QueryRow(`INSERT INTO labels (agent, id, label)
-		VALUES (?, ?, COALESCE((SELECT label FROM labels WHERE label = ? LIMIT 1), ?)) RETURNING label`,
-		s.Agent, s.ID, name, name).Scan(&c.Label)
-	if err != nil {
+	if _, err := tx.Exec(`INSERT INTO labels (agent, id, label) VALUES (?, ?, ?)`, s.Agent, s.ID, c.Label); err != nil {
 		return LabelChange{}, err
 	}
 	return c, tx.Commit()
 }
 
-// LabelCounts lists the labels of listed sessions, alphabetical. A label whose
-// sessions are all in the trash or missing is hidden until one comes back.
+// LabelCounts lists every label, alphabetical, with how many listed sessions
+// have it: sessions in the trash or missing aren't counted.
 func (d *DB) LabelCounts() ([]Label, error) {
-	rows, err := d.sql.Query(`
-		SELECT l.label, COUNT(*) FROM labels l JOIN sessions s ON s.agent = l.agent AND s.id = l.id
-		GROUP BY l.label ORDER BY l.label`)
+	rows, err := d.sql.Query(withCount + ` GROUP BY n.name ORDER BY n.name`)
 	if err != nil {
 		return nil, err
 	}
@@ -72,6 +81,15 @@ func (d *DB) LabelCounts() ([]Label, error) {
 		list = append(list, l)
 	}
 	return list, rows.Err()
+}
+
+// FindLabel finds a label by name, in any case; ok is false if there is none.
+func (d *DB) FindLabel(name string) (l Label, ok bool, err error) {
+	err = d.sql.QueryRow(withCount+` WHERE n.name = ? GROUP BY n.name`, name).Scan(&l.Name, &l.Count)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Label{}, false, nil
+	}
+	return l, err == nil, err
 }
 
 // SessionLabels returns each listed session's labels, alphabetical, by
@@ -107,4 +125,37 @@ func (d *DB) ListLabel(name string) ([]session.Session, error) {
 		return nil, err
 	}
 	return scan(rows)
+}
+
+// CreateLabel makes a label that no session has yet.
+func (d *DB) CreateLabel(name string) error {
+	res, err := d.sql.Exec(`INSERT INTO label_names (name) VALUES (?) ON CONFLICT DO NOTHING`, name)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrLabelExists
+	}
+	return nil
+}
+
+// DeleteLabel takes the label off every session, trashed ones too, and
+// forgets it.
+func (d *DB) DeleteLabel(name string) error {
+	tx, err := d.sql.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`DELETE FROM labels WHERE label = ?`, name); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM label_names WHERE name = ?`, name); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

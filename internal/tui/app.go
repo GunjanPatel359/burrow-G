@@ -211,7 +211,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case refreshedMsg:
-		inLabel := m.label != "" // its last session may be gone, and the label with it
+		inLabel := m.label != "" // its sessions may have changed, from any agent
 		m.loadAgents()
 		if inLabel {
 			m.reload()
@@ -656,7 +656,7 @@ func (m *model) loadAgents() {
 }
 
 // loadLabels reads the labels for the agents pane, search and details. If the
-// open label lost its last session, the agent last selected takes its place.
+// open label was deleted, the agent last selected takes its place.
 func (m *model) loadLabels() {
 	counts, err := m.store.LabelCounts()
 	if err != nil {
