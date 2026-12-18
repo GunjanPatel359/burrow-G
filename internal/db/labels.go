@@ -7,20 +7,11 @@ import (
 	"github.com/GunjanPatel359/burrow-G/internal/session"
 )
 
-// ErrLabelExists is CreateLabel's error for a name in use, in any case.
-var ErrLabelExists = errors.New("label already exists")
-
 // Label is a label and how many listed sessions have it.
 type Label struct {
 	Name  string
 	Count int
 }
-
-// withCount starts a query for labels with how many listed sessions have each;
-// add GROUP BY n.name.
-const withCount = `SELECT n.name, COUNT(s.id) FROM label_names n
-	LEFT JOIN labels l ON l.label = n.name
-	LEFT JOIN sessions s ON s.agent = l.agent AND s.id = l.id`
 
 // LabelChange is what ToggleLabel did. Label is in the spelling it was made
 // with; New means it was made now.
@@ -50,7 +41,7 @@ func (d *DB) ToggleLabel(s session.Session, name string) (LabelChange, error) {
 		return LabelChange{}, err
 	}
 
-	// The session the bar was opened on: a refresh may have dropped it since.
+	// The session the popup was opened on: a refresh may have dropped it since.
 	var listed bool
 	if err := tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM sessions WHERE agent = ? AND id = ?)`, s.Agent, s.ID).Scan(&listed); err != nil {
 		return LabelChange{}, err
@@ -77,7 +68,10 @@ func (d *DB) ToggleLabel(s session.Session, name string) (LabelChange, error) {
 // LabelCounts lists every label, alphabetical, with how many listed sessions
 // have it: sessions in the trash or missing aren't counted.
 func (d *DB) LabelCounts() ([]Label, error) {
-	rows, err := d.sql.Query(withCount + ` GROUP BY n.name ORDER BY n.name`)
+	rows, err := d.sql.Query(`SELECT n.name, COUNT(s.id) FROM label_names n
+		LEFT JOIN labels l ON l.label = n.name
+		LEFT JOIN sessions s ON s.agent = l.agent AND s.id = l.id
+		GROUP BY n.name ORDER BY n.name`)
 	if err != nil {
 		return nil, err
 	}
@@ -91,15 +85,6 @@ func (d *DB) LabelCounts() ([]Label, error) {
 		list = append(list, l)
 	}
 	return list, rows.Err()
-}
-
-// FindLabel finds a label by name, in any case; ok is false if there is none.
-func (d *DB) FindLabel(name string) (l Label, ok bool, err error) {
-	err = d.sql.QueryRow(withCount+` WHERE n.name = ? GROUP BY n.name`, name).Scan(&l.Name, &l.Count)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Label{}, false, nil
-	}
-	return l, err == nil, err
 }
 
 // SessionLabels returns each listed session's labels, alphabetical, by
@@ -123,34 +108,6 @@ func (d *DB) SessionLabels() (map[string][]string, error) {
 		labels[s.Key()] = append(labels[s.Key()], label)
 	}
 	return labels, rows.Err()
-}
-
-// ListLabel returns the sessions with a label from every agent, bookmarked
-// first, then newest first, like List.
-func (d *DB) ListLabel(name string) ([]session.Session, error) {
-	rows, err := d.sql.Query(withBookmark+`
-		JOIN labels l ON l.agent = s.agent AND l.id = s.id
-		WHERE l.label = ? ORDER BY b.id IS NOT NULL DESC, s.last_used DESC`, name)
-	if err != nil {
-		return nil, err
-	}
-	return scan(rows)
-}
-
-// CreateLabel makes a label that no session has yet.
-func (d *DB) CreateLabel(name string) error {
-	res, err := d.sql.Exec(`INSERT INTO label_names (name) VALUES (?) ON CONFLICT DO NOTHING`, name)
-	if err != nil {
-		return err
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return ErrLabelExists
-	}
-	return nil
 }
 
 // DeleteLabel takes the label off every session, trashed ones too, and

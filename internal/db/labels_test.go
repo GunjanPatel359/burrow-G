@@ -1,7 +1,6 @@
 package db
 
 import (
-	"errors"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -78,21 +77,6 @@ func TestLabels_AcrossAgents(t *testing.T) {
 
 	if got, want := labelCounts(t, d), []Label{{"Bug", 1}, {"work", 3}}; !slices.Equal(got, want) {
 		t.Errorf("LabelCounts = %v, want %v", got, want)
-	}
-
-	list, err := d.ListLabel("work")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got []string
-	for _, s := range list {
-		got = append(got, s.Key())
-	}
-	if want := []string{"claude:old", "claude:new", "codex:c1"}; !slices.Equal(got, want) {
-		t.Errorf("ListLabel = %v, want bookmarked first, then newest: %v", got, want)
-	}
-	if !list[0].Bookmarked || list[2].Title != "Codex one" {
-		t.Errorf("ListLabel lost fields: %+v", list)
 	}
 
 	byKey, err := d.SessionLabels()
@@ -206,28 +190,6 @@ func TestLabels_OlderFile(t *testing.T) {
 	}
 }
 
-// A label can be made before any session has it, and keeps the spelling it
-// was made with.
-func TestCreateLabel(t *testing.T) {
-	d := labelTest(t)
-	if err := d.CreateLabel("Work"); err != nil {
-		t.Fatal(err)
-	}
-	if got := labelCounts(t, d); !slices.Equal(got, []Label{{"Work", 0}}) {
-		t.Errorf("LabelCounts = %v, want Work 0", got)
-	}
-	if err := d.CreateLabel("work"); !errors.Is(err, ErrLabelExists) {
-		t.Errorf("CreateLabel(work) = %v, want ErrLabelExists", err)
-	}
-	if got := toggle(t, d, older, "WORK"); got != (LabelChange{Label: "Work", Added: true}) {
-		t.Errorf("ToggleLabel = %+v, want Work added, not new", got)
-	}
-	toggle(t, d, older, "work")
-	if got := labelCounts(t, d); !slices.Equal(got, []Label{{"Work", 0}}) {
-		t.Errorf("after its last session lost it: %v, want Work 0", got)
-	}
-}
-
 // Deleting a label takes it off every session, also one in the trash, and
 // leaves the sessions and other labels alone.
 func TestDeleteLabel(t *testing.T) {
@@ -261,23 +223,6 @@ func TestDeleteLabel(t *testing.T) {
 	}
 	if got := toggle(t, d, older, "work"); !got.New {
 		t.Errorf("a deleted label used again = %+v, want new", got)
-	}
-}
-
-// FindLabel finds a label whatever its case, with its count.
-func TestFindLabel(t *testing.T) {
-	d := labelTest(t)
-	toggle(t, d, older, "Work")
-	if err := d.CreateLabel("idle"); err != nil {
-		t.Fatal(err)
-	}
-	for name, want := range map[string]Label{"work": {"Work", 1}, "IDLE": {"idle", 0}} {
-		if got, ok, err := d.FindLabel(name); err != nil || !ok || got != want {
-			t.Errorf("FindLabel(%q) = %v, %v, %v; want %v", name, got, ok, err, want)
-		}
-	}
-	if got, ok, err := d.FindLabel("none"); err != nil || ok {
-		t.Errorf("FindLabel(none) = %v, %v, %v; want not found", got, ok, err)
 	}
 }
 

@@ -10,7 +10,7 @@ burrow-G's own SQLite file at `~/.local/share/burrow-g/sessions.db` (root's home
 |---|---|
 | `db.go` | `Open`, schema, `prepare` (version check, backup, patches, create tables) |
 | `sessions.go` | `Save`, `List`, `Find`, `Counts`, `SetBookmark`, `Remove`, `Refresh` |
-| `labels.go` | `ToggleLabel`, `CreateLabel`, `DeleteLabel`, `LabelCounts`, `FindLabel`, `SessionLabels`, `ListLabel`: the user's labels (spec 0007) |
+| `labels.go` | `ToggleLabel`, `DeleteLabel`, `LabelCounts`, `SessionLabels`: the user's labels (spec 0007) |
 | `settings.go` | small key/value settings (e.g. the saved theme) |
 | `trash.go` | `Trashed`, `Trash`, `Untrash`, `Purge`: rows for deleted sessions; their files live in the trash folder (spec 0006) |
 | `patches/patches.go` | `Patch` interface, the `chain`, `Run`, `GetPatchVersion`, `VersionCheck` |
