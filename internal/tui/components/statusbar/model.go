@@ -67,6 +67,9 @@ func (m *Model) Ask(text string) { m.set(ui.Status{Kind: ui.OK, Text: text}) }
 func (m *Model) Error(err error) { m.set(ui.Status{Kind: ui.Error, Text: "error: " + err.Error()}) }
 func (m *Model) Clear()          { m.set(ui.Status{}) }
 
+// Failed is true while an error is shown.
+func (m Model) Failed() bool { return m.status.Kind == ui.Error }
+
 func (m *Model) set(s ui.Status) {
 	m.status = s
 	m.seq++

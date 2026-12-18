@@ -11,6 +11,7 @@ import (
 	"github.com/GunjanPatel359/burrow-G/internal/command/commands"
 	"github.com/GunjanPatel359/burrow-G/internal/command/event"
 	"github.com/GunjanPatel359/burrow-G/internal/db"
+	"github.com/GunjanPatel359/burrow-G/internal/session"
 	"github.com/GunjanPatel359/burrow-G/internal/tui/theme"
 )
 
@@ -33,8 +34,34 @@ func newBarWith(t *testing.T, themes []string) Model {
 	})
 	m := New(theme.Get(theme.Default, theme.Env{}), svc)
 	m.SetWidth(60)
-	m.Open()
+	m.Open("", command.Selected{})
 	return m
+}
+
+// newLabelBar is a bar opened at "label " on a session that has "client x",
+// with the label "work" in use on another one.
+func newLabelBar(t *testing.T) (Model, session.Session) {
+	t.Helper()
+	store, err := db.Open(filepath.Join(t.TempDir(), "sessions.db"), "0.0.2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { store.Close() })
+	s := session.Session{Agent: "claude", ID: "a"}
+	other := session.Session{Agent: "claude", ID: "b"}
+	if err := store.Save("claude", []session.Session{s, other}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.ToggleLabel(s, "client x"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.ToggleLabel(other, "work"); err != nil {
+		t.Fatal(err)
+	}
+	m := New(theme.Get(theme.Default, theme.Env{}), commands.New(command.Env{Store: store}))
+	m.SetWidth(60)
+	m.Open("label ", command.Selected{Session: &s, Labels: []string{"client x"}})
+	return m, s
 }
 
 func press(m Model, key tea.KeyMsg) (Model, tea.Msg) {
@@ -232,5 +259,63 @@ func TestListScrollsPastSixRows(t *testing.T) {
 	_, msg := press(m, keyEnter)
 	if msg != (RanMsg{Event: event.ThemeChanged{Name: "t10"}}) {
 		t.Errorf("enter on the last row: %#v", msg)
+	}
+}
+
+func TestOpenWithLine(t *testing.T) {
+	m, _ := newLabelBar(t)
+	rows := inside(m)
+	if len(rows) != 2 || !strings.Contains(rows[0], "client x") || !strings.Contains(rows[0], "✓") ||
+		!strings.Contains(rows[1], "work") || strings.Contains(rows[1], "✓") {
+		t.Errorf("rows = %q, want both labels, ✓ on client x", rows)
+	}
+	// Nothing typed: one esc closes it. Something typed: esc clears first.
+	if closed, msg := press(m, keyEsc); closed.Opened() || msg != (ClosedMsg{}) {
+		t.Errorf("esc on the opening line: opened = %v, msg = %#v", closed.Opened(), msg)
+	}
+	if typed, _ := press(typeText(m, "wo"), keyEsc); !typed.Opened() || typed.input.Value() != "" {
+		t.Errorf("esc after typing: opened = %v, input = %q", typed.Opened(), typed.input.Value())
+	}
+}
+
+// A typed name runs as it is, so it can be new; a row picked with ↑/↓
+// replaces all of it, spaces included. Enter on nothing takes no row: it would
+// add or remove a label the user never chose.
+func TestLabelTypedOrPicked(t *testing.T) {
+	for _, c := range []struct {
+		typed string
+		keys  []tea.KeyMsg
+		want  string
+	}{
+		{"wo", []tea.KeyMsg{keyEnter}, "wo"},
+		{"", []tea.KeyMsg{keyDown, keyEnter}, "work"},
+		{"client x", []tea.KeyMsg{keyDown, keyEnter}, "client x"},
+		{"wo", []tea.KeyMsg{keyTab, keyDown, keyEnter}, "work"},
+	} {
+		m, s := newLabelBar(t)
+		m = typeText(m, c.typed)
+		var msg tea.Msg
+		for _, k := range c.keys {
+			m, msg = press(m, k)
+		}
+		if want := (RanMsg{Event: event.Label{Session: s, Name: c.want}}); msg != want || m.Opened() {
+			t.Errorf("%q then %v: msg = %#v, want %#v", c.typed, c.keys, msg, want)
+		}
+	}
+
+	m, _ := newLabelBar(t)
+	if m, msg := press(m, keyEnter); msg != (PreviewMsg{}) || !m.Opened() || m.err != nil {
+		t.Errorf("enter on nothing: msg = %#v, opened = %v, err = %v; want the choices still open", msg, m.Opened(), m.err)
+	}
+}
+
+// Without a session the reason shows, even when the typed text matches a label.
+func TestLabelWithoutSessionSaysWhy(t *testing.T) {
+	m, _ := newLabelBar(t)
+	m.Open("label ", command.Selected{})
+	for _, typed := range []string{"", "wo", "work"} {
+		if m, _ := press(typeText(m, typed), keyEnter); !m.Opened() || !strings.Contains(m.View(), "select a session first") {
+			t.Errorf("%q: view = %q", typed, m.View())
+		}
 	}
 }

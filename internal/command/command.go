@@ -10,6 +10,7 @@ import (
 	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/command/event"
 	"github.com/GunjanPatel359/burrow-G/internal/db"
+	"github.com/GunjanPatel359/burrow-G/internal/session"
 )
 
 // Command is one thing the command bar can run.
@@ -28,6 +29,7 @@ type Arg struct {
 	Required bool
 	Suggest  func(env Env, typed string) []Suggestion // nil: no suggestions
 	Check    func(env Env, v string) error            // nil: any value is fine
+	NoGuess  bool                                     // enter on no value shows the suggestions instead of taking the first
 }
 
 // Input is what Run gets: the checked values, by argument name.
@@ -69,6 +71,16 @@ type Env struct {
 	Sources []agents.Source
 	Home    string
 	Keys    []string // key help lines, for help
+
+	Selected Selected // set by Service.Select
+}
+
+// Selected is the session a command acts on: the one under the cursor when
+// the bar opened, so a refresh meanwhile can't swap it.
+type Selected struct {
+	Session *session.Session // nil: none
+	Labels  []string
+	InTrash bool
 }
 
 // Service holds the commands and runs lines against them.
@@ -80,6 +92,9 @@ type Service struct {
 func NewService(env Env, commands ...Command) *Service {
 	return &Service{env: env, commands: commands}
 }
+
+// Select sets the session commands act on.
+func (s *Service) Select(sel Selected) { s.env.Selected = sel }
 
 // Commands returns every command, in the order they were given.
 func (s *Service) Commands() []Command { return slices.Clone(s.commands) }

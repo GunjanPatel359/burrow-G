@@ -131,6 +131,8 @@ func (m model) listView() string {
 	switch {
 	case m.inTrash && m.sessions.Len() == 0:
 		return ui.EmptyState(t, "the trash is empty", "d on a session moves it here for 30 days", w, h)
+	case m.label != "" && m.sessions.Len() == 0:
+		return ui.EmptyState(t, "no sessions with this label", "l on a session adds it", w, h)
 	case m.agent == nil:
 		where := "burrow-g reads ~/.claude, ~/.qoder, ~/.codex, " + t.Glyph.Ellipsis
 		return ui.EmptyState(t, "no agents found", where, w, h)
@@ -144,6 +146,10 @@ func (m model) listView() string {
 func (m model) sessionsTitle() string {
 	if m.inTrash {
 		return fmt.Sprintf("Trash %s %d", m.theme.Glyph.Sep, m.sessions.Len())
+	}
+	if m.label != "" {
+		name := ui.Fit(m.label, m.rightWidth()-10, m.theme.Glyph.Ellipsis) // room for the count
+		return fmt.Sprintf("%s %s %d", name, m.theme.Glyph.Sep, m.sessions.Len())
 	}
 	if m.agent == nil {
 		return "No agents"

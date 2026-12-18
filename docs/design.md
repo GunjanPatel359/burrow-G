@@ -115,17 +115,22 @@ Sizes are in cells, from `theme/layout.go`.
 |---|---|---|
 | `Gutter` | 1 | left padding of every row and header |
 | `AgentsWidth` | 20 | agents pane width |
-| `DetailsHeight` | 4 | details box lines, inside its frame |
+| `DetailsHeight` | 5 | details box lines, inside its frame |
 | `LabelWidth` | 8 | details label column |
+| `RowLabels` | 3 | labels on a session's row, at most |
+| `RowLabelMax`, `RowLabelMin` | 16, 4 | a longer label is cut there; one that would be cut shorter is left out |
+| `RowLabelsFrom` | 48 | in a sessions pane narrower than this, rows show no labels |
 | `NarrowWidth` | 60 | below this, one pane at a time |
-| `ShortHeight` | 12 | below this, the details box is hidden |
+| `ShortHeight` | 13 | below this, the details box is hidden |
 | `MinWidth` × `MinHeight` | 40 × 8 | below this, only the "too small" note |
 
 The screen is two panes side by side, a divider, then the status line. As the window shrinks:
 
 1. Narrower than 60: only the focused pane shows, at full width. `←` and `→` switch panes as usual.
-2. Shorter than 12: the details box goes away and the list takes its lines.
+2. Shorter than 13: the details box goes away and the list takes its lines.
 3. Smaller than 40 × 8: only `make the window bigger` and `needs 40×8`. Keys still work, so `q` quits.
+
+The agents pane lists the agents, then a `Divider`, a `Labels` heading (drawn like an unfocused `PaneHeader`) and one row per label (spec [0007](specs/0007-session-labels/index.md)). With no labels, the hint `n new label` stands under the heading. The cursor skips the divider, the heading and the hint. They turn pages together when they don't fit. A `Divider` and the Trash row stay at the bottom.
 
 ## Primitives
 
@@ -157,9 +162,12 @@ A row from `sessionlist` looks like this:
 
 ```go
 left := append([]theme.Part{star}, title...)
+left = append(left, theme.Part{Text: labels, Style: t.Muted})
 right := []theme.Part{{Text: ago, Style: t.Muted}}
 fmt.Fprint(w, ui.Row(t, left, right, m.Width(), index == m.Index(), d.active))
 ```
+
+`labels` is ` [bug-123] [work] +2`: the session's labels in the room the title leaves, or in a third of the row's room when the title is long.
 
 `e` uses `Choice` and `Overlay` for its dialog (`components/picker`): title `Move session`, the quoted title and agent as the lead, then `Save to file` and `Continue in <agent>` rows, keys `↑/↓ move · enter choose · o here · esc cancel`. While a dialog is open it takes every key, like the command bar; `ctrl+c` still quits.
 
@@ -175,9 +183,11 @@ fmt.Fprint(w, ui.Row(t, left, right, m.Width(), index == m.Index(), d.active))
 | error | `●` in Error, then `error: <message>` |
 | search match | matched letters of the title in Match. Matches only in the folder, or in the part cut off, are not shown. |
 | agent has no sessions | `no sessions yet` · `start one in <Agent> and press r` |
+| label has no sessions | `no sessions with this label` · `l on a session adds it`; its row, like an agent's with none, is Muted |
 | search found nothing | `no matches for "<query>"` · `esc clears the search`, under the search box |
 | no agents | `no agents found` · `burrow-g reads ~/.claude, ~/.qoder, ~/.codex, …` |
 | details with no session | `no sessions` in Muted |
+| details, session without labels | `none` in Muted |
 | window too small | `make the window bigger` · `needs 40×8` |
 
 **The spinner.** `statusbar` owns it. `Busy(text)` starts a new spinner and returns its first tick; calling it again while busy only changes the text. `OK`, `Error` and `Clear` stop it. `OK` returns the command that fades its message; return it from `Update` like any other. Ticks from a stopped or older spinner are dropped, so nothing redraws while idle. In `app.go`, batch the command `Busy` returns with the job it describes.

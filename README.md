@@ -140,20 +140,30 @@ burrow-g export 3f2a -o session.jsonl
 
 | Key | Agents pane | Sessions pane |
 |---|---|---|
-| `↑` / `↓` | pick an agent | move |
+| `↑` / `↓` | pick an agent, a label or the trash | move |
 | `pgup` / `pgdn` | — | previous / next page of sessions |
 | `enter` / `→` / `tab` | go to its sessions | open in a new tab (or here, see below) |
 | `o` | — | resume in this terminal |
 | `b` | — | bookmark (✸) — bookmarked sessions stay at the top |
+| `l` | go to its sessions | add a label, or remove it (see below) |
 | `e` | — | save the session to a file, or continue it in another agent (see below) |
-| `d` | — | delete: move the session to the trash (asks first) |
+| `n` | make a label (see below) | — |
+| `d` | on a label: delete the label (asks first) | delete: move the session to the trash (asks first) |
 | `u` | — | in **Trash**: restore the session |
 | `x` | — | in **Trash**: delete the session for good (asks first) |
-| `/` | — | search title or folder |
+| `/` | — | search title, folder or label |
 | `ctrl+k` | commands | commands |
 | `←` / `esc` | — | back to agents |
 | `r` | refresh | refresh |
 | `q` / `ctrl+c` | quit | quit |
+
+**Labels.** `l` opens the command bar at `label `, with your labels to pick from. Type a new
+name or pick one: enter adds it to the session, or removes it if it's there (✓). Each label is a
+row under **Labels** in the agents pane and lists its sessions from every agent, so one project's
+work in Claude Code, Codex and the rest is in one place. Labels show after the title, up to three
+and then `+N`; the details box lists them all. `n` in the agents pane makes a label before any
+session has it. A label stays, at 0, when no session has it; `d` on its row deletes it from every
+session, after asking. Labels stay in burrow-G's own index; the agents never see them.
 
 **Trash.** `d` asks `move "<title>" to the trash?`; `y` moves the session's own files out of
 the agent's folder into `~/.local/share/burrow-g/trash/`, so the agent no longer lists it.
@@ -216,12 +226,15 @@ on your `PATH`; the other agents' files are read directly, and only read.
 Press `ctrl+k` to open the command bar: it lists the commands. Pick one with `↑`/`↓`
 and press `enter`, or type it. A command that needs a value, like `theme`, then lists
 its values; pick one the same way. `tab` completes without running, `esc` clears the
-line (and closes the bar when it is empty), and `ctrl+k` closes it too.
+line, or closes the bar if you typed nothing, and `ctrl+k` closes it too.
 
 | Command | What it does |
 |---|---|
 | `theme <name>` | switch colours; the list previews live while you choose, and the choice is remembered |
 | `refresh` | refresh sessions |
+| `label <name>` | add a label to the session, or remove it if it's there; `l` opens the bar here |
+| `new-label <name>` | make a label no session has yet; `n` in the agents pane opens the bar here |
+| `delete-label <name>` | delete a label from every session (asks first); the sessions stay |
 | `empty-trash` | delete everything in the trash for good (asks first) |
 | `help` | show help (`↑`/`↓` scroll, `esc` closes it) |
 | `quit` | quit |
@@ -265,8 +278,8 @@ there, and resumes in the same terminal instead of opening a new tab.
   index instantly and refreshes every agent in the background, at startup and when you press `r`.
   Moving between agents only reads the index. If an agent's folder is
   missing, a refresh leaves its list as it is.
-- Bookmarks live in their own table, so refreshing keeps them. A session in the trash keeps its
-  bookmark until the trash is emptied.
+- Bookmarks and labels live in their own tables, so refreshing keeps them. A session in the trash
+  keeps them until the trash is emptied.
 - Each agent's reader moves its own sessions into the trash and back (`Trash`, `Restore`); the
   index records what's there in a `trash` table, and every start empties items older than 30
   days.
