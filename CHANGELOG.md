@@ -19,8 +19,11 @@
   titled after it. kitty needs remote control over a socket (`allow_remote_control socket-only`
   and `listen_on` in `kitty.conf`); without it, `enter` says so in the status line. Konsole adds
   a tab when "Run all Konsole windows in a single process" is on, and opens a new window
-  otherwise. macOS Terminal opens a new window, and macOS may ask once for permission to
-  control Terminal or iTerm2. The macOS ones are not tested on a Mac yet (#2).
+  otherwise. macOS Terminal opens a new window, or a new tab when macOS prefers tabs.
+  iTerm2 opens a tab in burrow-G's window and needs iTerm2 3 or newer; 2.x is not supported
+  and says so in the status line. macOS
+  may ask once for permission to control Terminal or iTerm2, and burrow-G waits up to a
+  minute for the answer. The macOS ones are not tested on a Mac yet (#2).
 
 ### Fixed
 

@@ -175,8 +175,12 @@ Files several sessions share (Claude's `history.jsonl`, Codex's thread names) ar
 | **WezTerm** | a new tab in burrow-G's window | — |
 | **Konsole** | a new tab in a Konsole window | "Run all Konsole windows in a single process" on (Settings → Configure Konsole → General); off, a new window |
 | **GNOME Terminal** | a new tab | — |
-| **Terminal** (macOS) | a new window (Terminal's scripting has no option for a tab) | if macOS asks for permission to control Terminal, allow it and press `enter` again |
-| **iTerm2** (macOS) | a new tab in burrow-G's window | iTerm2 3 or newer; if macOS asks for permission to control iTerm2, allow it and press `enter` again |
+| **Terminal** (macOS) | a new window, or a new tab in the front window when macOS prefers tabs | if macOS asks for permission to control Terminal, allow it (burrow-G waits up to a minute) |
+| **iTerm2** (macOS) | a new tab in burrow-G's window | iTerm2 3 or newer (2.x is not supported); if macOS asks for permission to control iTerm2, allow it (burrow-G waits up to a minute) |
+
+In iTerm2, a program in the new tab can change its title later. To keep the session title,
+lock the session name in Session → Edit Session, or turn off "Applications in terminal may
+change the title" in Settings → Profiles → General.
 
 Inside tmux, a tmux window wins over the outer terminal's tabs, even in an IDE terminal
 (tmux is recognised by its `TERM`, `tmux-*` or `screen-*`, as tmux requires). kitty is
