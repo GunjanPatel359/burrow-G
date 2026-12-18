@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -605,5 +606,22 @@ func TestLabelList_Empty(t *testing.T) {
 	}
 	if view := screen(m); !strings.Contains(view, "no sessions with this label") || !strings.Contains(view, "l on a session adds it") {
 		t.Errorf("want the empty state:\n%s", view)
+	}
+}
+
+// A label's list holds every agent's sessions, so a refresh error from any
+// agent shows, and the last selected agent's "refreshed" doesn't hide it.
+func TestLabelList_RefreshErrorOfAnyAgent(t *testing.T) {
+	m, _, _ := inLabel(t) // Qoder was the agent last selected
+	m = deliver(m, func() tea.Msg { return refreshedMsg{agent: "claude", err: errors.New("unsupported database schema")} })
+	m = deliver(m, func() tea.Msg { return refreshedMsg{agent: "qoder"} })
+	if view := screen(m); !strings.Contains(view, "error: Claude Code: unsupported database schema") {
+		t.Errorf("want Claude Code's error:\n%s", view)
+	}
+
+	m, _, _ = inLabel(t)
+	m = deliver(m, func() tea.Msg { return refreshedMsg{agent: "qoder"} })
+	if view := screen(m); !strings.Contains(view, "● refreshed") {
+		t.Errorf("want refreshed:\n%s", view)
 	}
 }

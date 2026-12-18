@@ -30,6 +30,8 @@
 
 - Deleting the last session in a list moves the cursor to the one above it. Before, nothing was
   selected until you moved.
+- A refresh error from any agent shows in the status bar, named after the agent. Before, only
+  the agent last selected could report one, and the others failed silently.
 - Codex: deleting a session moves every rollout file that carries its id, so a copy left
   behind no longer lists the session again; restore brings them all back (#100).
 - Opening the command bar while `d` asks `move … to the trash?` now cancels the question.

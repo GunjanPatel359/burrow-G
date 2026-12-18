@@ -212,20 +212,19 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case refreshedMsg:
-		inLabel := m.label != "" // its sessions may have changed, from any agent
+		// A label's list holds every agent's sessions, and loadAgents may
+		// close it; an agent's list changes only with its own refresh.
+		inLabel := m.label != ""
+		mine := m.agent != nil && msg.agent == m.agent.Name() && !m.inTrash
 		m.loadAgents()
-		if inLabel {
+		if inLabel || mine {
 			m.reload()
 		}
-		if m.agent != nil && msg.agent == m.agent.Name() && !m.inTrash {
-			if !inLabel {
-				m.loadSessions()
-			}
-			if msg.err != nil {
-				m.status.Error(msg.err)
-			} else {
-				return m, m.status.OK("refreshed")
-			}
+		switch {
+		case msg.err != nil: // from any agent: a label's list may show its sessions
+			m.status.Error(fmt.Errorf("%s: %w", agentlist.DisplayName(msg.agent), msg.err))
+		case mine && !m.status.Failed(): // another agent's error stays
+			return m, m.status.OK("refreshed")
 		}
 		return m, nil
 
