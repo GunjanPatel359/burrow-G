@@ -33,13 +33,26 @@ func (Terminal) NewTabs() bool { return true }
 
 func (t Terminal) OpenTab(dir, title string, argv []string) error {
 	program := t.Getenv("TERM_PROGRAM")
+	session := ""
 	if program == iterm2 {
 		version := t.Getenv("TERM_PROGRAM_VERSION")
 		if iterm2TooOld(version) {
 			return fmt.Errorf("iTerm2 3 or newer is required (found %s)", version)
 		}
+		session = itermSessionID(t.Getenv("ITERM_SESSION_ID"))
 	}
-	return t.Run("osascript", args(program, dir, title, argv)...)
+	return t.Run("osascript", args(program, session, dir, title, argv)...)
+}
+
+// itermSessionID returns the session UUID from ITERM_SESSION_ID (for example
+// w0t1p0:UUID), or "" if the value is missing or malformed. The wNtNpN part
+// is fixed when the shell starts; only the UUID follows the session.
+func itermSessionID(v string) string {
+	prefix, id, ok := strings.Cut(v, ":")
+	if !ok || !strings.HasPrefix(prefix, "w") || id == "" {
+		return ""
+	}
+	return id
 }
 
 // iterm2TooOld reports whether an iTerm2 version is older than 3.0. iTerm2 2.x
@@ -51,9 +64,9 @@ func iterm2TooOld(version string) bool {
 	return err == nil && n < 3
 }
 
-func args(program, dir, title string, argv []string) []string {
+func args(program, session, dir, title string, argv []string) []string {
 	if program == iterm2 {
-		return []string{"-e", itermScript(command(dir, argv), title)}
+		return []string{"-e", itermScript(command(dir, argv), title, session)}
 	}
 	return []string{"-e", terminalScript(command(dir, argv), title)}
 }
@@ -78,8 +91,9 @@ func quote(s string) string {
 	return `"` + r.Replace(s) + `"`
 }
 
-// terminalScript opens a new Terminal window: do script has no option for a
-// tab. It returns the window's tab, so the title can be set.
+// terminalScript uses do script, which has no option for a tab: it opens a new
+// window, or a tab in the front window when macOS prefers tabs. It returns the
+// new tab, so the title can be set.
 func terminalScript(cmd, title string) string {
 	return `tell application "Terminal"
 	activate
@@ -89,19 +103,36 @@ func terminalScript(cmd, title string) string {
 end tell`
 }
 
-// itermScript creates a tab in the current iTerm2 window and types the command
-// into its shell; the session name is the tab title. "create tab … command"
-// can't be used: iTerm2 runs that without a shell, so cd and && would fail. It
-// uses the iTerm2 3.0 AppleScript syntax; OpenTab rejects iTerm2 2.x first.
-func itermScript(cmd, title string) string {
+// itermScript creates a tab in the window that holds burrow-G's session and
+// types the command into its shell; the session name is the tab title. It starts
+// from the current window and switches to the window with the UUID from
+// ITERM_SESSION_ID when there is one, because the current window can be another
+// iTerm2 window. If the UUID matches no session, it stays on the current window.
+// "create tab … command" can't be used: iTerm2 runs that without a shell, so cd
+// and && would fail. It uses the iTerm2 3.0 AppleScript syntax; OpenTab rejects
+// iTerm2 2.x first. AppleScript can set the session name but cannot lock it, so a
+// program in the tab can change the title later.
+func itermScript(cmd, title, session string) string {
+	win := "current window"
+	find := ""
+	if session != "" {
+		win = "targetWin"
+		find = `
+	set targetWin to current window
+	repeat with w in windows
+		repeat with t in tabs of w
+			repeat with s in sessions of t
+				if id of s is ` + quote(session) + ` then set targetWin to contents of w
+			end repeat
+		end repeat
+	end repeat`
+	}
 	return `tell application id ` + quote(itermID) + `
-	activate
-	tell current window
-		set newTab to (create tab with default profile)
-		tell current session of newTab
-			set name to ` + quote(title) + `
-			write text ` + quote(cmd) + `
-		end tell
+	activate` + find + `
+	set newTab to (create tab with default profile of ` + win + `)
+	tell current session of newTab
+		set name to ` + quote(title) + `
+		write text ` + quote(cmd) + `
 	end tell
 end tell`
 }

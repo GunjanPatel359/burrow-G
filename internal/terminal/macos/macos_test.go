@@ -67,12 +67,32 @@ func TestQuote(t *testing.T) {
 	}
 }
 
+func TestITermSessionID(t *testing.T) {
+	const id = "486E9CEB-9FBE-420F-8B7E-941FB35360DC"
+	tests := []struct {
+		name, value, want string
+	}{
+		{"set", "w0t1p0:" + id, id},
+		{"missing", "", ""},
+		{"no colon", id, ""},
+		{"not a session id", "x0t1p0:" + id, ""},
+		{"empty id", "w0t1p0:", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := itermSessionID(tt.value); got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestArgs(t *testing.T) {
 	dir, title := "/home/u/my proj", `-Fix "auth" 100%`
 	argv := []string{"claude", "--resume", "abc"}
 	cmd := `cd -- '/home/u/my proj' && exec 'claude' '--resume' 'abc'`
 
-	terminal := args(appleTerminal, dir, title, argv)
+	terminal := args(appleTerminal, "", dir, title, argv)
 	if len(terminal) != 2 || terminal[0] != "-e" {
 		t.Fatalf("Terminal args: %q", terminal)
 	}
@@ -87,14 +107,16 @@ func TestArgs(t *testing.T) {
 		}
 	}
 
-	iterm := args(iterm2, dir, title, argv)
+	const session = "486E9CEB-9FBE-420F-8B7E-941FB35360DC"
+	iterm := args(iterm2, session, dir, title, argv)
 	if len(iterm) != 2 || iterm[0] != "-e" {
 		t.Fatalf("iTerm args: %q", iterm)
 	}
 	for _, want := range []string{
 		`tell application id "com.googlecode.iterm2"`,
-		`tell current window`,
-		`create tab with default profile)`,
+		`set targetWin to current window`,
+		`if id of s is "486E9CEB-9FBE-420F-8B7E-941FB35360DC" then set targetWin to contents of w`,
+		`create tab with default profile of targetWin)`,
 		`write text "` + cmd + `"`,
 		`set name to "-Fix \"auth\" 100%"`,
 	} {
@@ -102,24 +124,39 @@ func TestArgs(t *testing.T) {
 			t.Errorf("iTerm script missing %q:\n%s", want, iterm[1])
 		}
 	}
+	if strings.Contains(iterm[1], "tell current window") {
+		t.Errorf("iTerm script still targets current window directly:\n%s", iterm[1])
+	}
+
+	noSession := args(iterm2, "", dir, title, argv)[1]
+	if !strings.Contains(noSession, `create tab with default profile of current window)`) {
+		t.Errorf("iTerm script without a session does not target current window:\n%s", noSession)
+	}
+	if strings.Contains(noSession, "repeat with") {
+		t.Errorf("iTerm script without a session still searches windows:\n%s", noSession)
+	}
 }
 
 func TestOpenTab(t *testing.T) {
 	argv := []string{"codex", "resume", "x"}
+	const uuid = "486E9CEB-9FBE-420F-8B7E-941FB35360DC"
 	tests := []struct {
-		name string
-		app  string
-		want []string
+		name    string
+		app     string
+		version string
+		session string
+		want    []string
 	}{
-		{"Terminal.app", appleTerminal, args(appleTerminal, "/tmp", "T", argv)},
-		{"iTerm2", iterm2, args(iterm2, "/tmp", "T", argv)},
+		{"Terminal.app", appleTerminal, "455", "", args(appleTerminal, "", "/tmp", "T", argv)},
+		{"iTerm2", iterm2, "3.5.14", "w0t1p0:" + uuid, args(iterm2, uuid, "/tmp", "T", argv)},
+		{"iTerm2 without ITERM_SESSION_ID", iterm2, "3.5.14", "", args(iterm2, "", "/tmp", "T", argv)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var gotName string
 			var gotArgs []string
 			m := Terminal{
-				Getenv: env(map[string]string{"TERM_PROGRAM": tt.app}),
+				Getenv: env(map[string]string{"TERM_PROGRAM": tt.app, "TERM_PROGRAM_VERSION": tt.version, "ITERM_SESSION_ID": tt.session}),
 				Run: func(name string, args ...string) error {
 					gotName, gotArgs = name, args
 					return nil
