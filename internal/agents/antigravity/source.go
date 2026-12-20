@@ -80,10 +80,33 @@ func (Source) StartCommand(prompt string) []string {
 	return []string{"agy", "--prompt-interactive", prompt}
 }
 
-// Trash and Restore: each conversation's row in the shared summaries
-// database would stay behind. Not done yet.
-func (Source) Trash(session.Session, string) error   { return agents.ErrUnsupported }
-func (Source) Restore(session.Session, string) error { return agents.ErrUnsupported }
+// Trash moves the conversation's database, with its -wal and -shm files
+// when present, into dir. Its row in the shared summaries database stays:
+// List skips rows whose file is gone, and the row is valid again on restore.
+func (a Source) Trash(s session.Session, dir string) error {
+	return a.move(s.ID, a.Home, dir)
+}
+
+// Restore moves the conversation's files from dir back home.
+func (a Source) Restore(s session.Session, dir string) error {
+	return Source{Home: dir}.move(s.ID, dir, a.Home)
+}
+
+// move renames the conversation's files from one folder to the other. The
+// receiver's Home is the folder the files are in now.
+func (a Source) move(id, from, to string) error {
+	if _, err := a.conversationFile(id); err != nil {
+		return err
+	}
+	rels := []string{filepath.Join("conversations", id+".db")}
+	for _, ext := range []string{"-wal", "-shm"} {
+		rel := rels[0] + ext
+		if _, err := os.Lstat(filepath.Join(from, rel)); err == nil {
+			rels = append(rels, rel)
+		}
+	}
+	return agents.Move(from, to, rels)
+}
 
 // Export reads the conversation's own database: agy has no export command.
 // The reader is in export.go.

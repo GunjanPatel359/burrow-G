@@ -114,9 +114,48 @@ func TestCommands(t *testing.T) {
 	}
 }
 
-func TestUnsupported(t *testing.T) {
+func TestTrashRestore(t *testing.T) {
+	h := home(t, `INSERT INTO conversation_summaries (conversation_id, title, last_modified_time, workspace_uris)
+		VALUES ('a', 'one', '2026-01-02 03:04:05+00:00', '["file:///work/x"]');`, "a")
+	conv := filepath.Join(h, "conversations")
+	if err := os.WriteFile(filepath.Join(conv, "a.db-wal"), []byte("w"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	src := Source{Home: h}
 	s := session.Session{ID: "a"}
-	if err := (Source{}).Trash(s, t.TempDir()); !errors.Is(err, agents.ErrUnsupported) {
-		t.Errorf("Trash: %v", err)
+	trash := t.TempDir()
+
+	if err := src.Trash(s, trash); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"a.db", "a.db-wal"} {
+		if _, err := os.Stat(filepath.Join(conv, f)); !os.IsNotExist(err) {
+			t.Errorf("%s still at home: %v", f, err)
+		}
+		if _, err := os.Stat(filepath.Join(trash, "conversations", f)); err != nil {
+			t.Errorf("%s not in trash: %v", f, err)
+		}
+	}
+	if got, err := src.List(); err != nil || len(got) != 0 {
+		t.Errorf("List after Trash = %v, %v", got, err)
+	}
+
+	if err := src.Restore(s, trash); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"a.db", "a.db-wal"} {
+		if _, err := os.Stat(filepath.Join(conv, f)); err != nil {
+			t.Errorf("%s not restored: %v", f, err)
+		}
+	}
+	if got, err := src.List(); err != nil || len(got) != 1 {
+		t.Errorf("List after Restore = %v, %v", got, err)
+	}
+}
+
+func TestTrash_Missing(t *testing.T) {
+	h := home(t, "")
+	if err := (Source{Home: h}).Trash(session.Session{ID: "nope"}, t.TempDir()); err == nil {
+		t.Error("Trash of a missing conversation succeeded")
 	}
 }
