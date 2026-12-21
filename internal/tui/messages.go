@@ -26,6 +26,25 @@ type bookmarkedMsg struct {
 	err error
 }
 
+// labeledMsg arrives when a label was added to a session or removed from it.
+type labeledMsg struct {
+	s      session.Session
+	change db.LabelChange
+	err    error
+}
+
+// labelMadeMsg arrives when a label with no sessions was made, or couldn't be.
+type labelMadeMsg struct {
+	name string
+	err  error
+}
+
+// labelDeletedMsg arrives when a label was deleted from every session.
+type labelDeletedMsg struct {
+	name string
+	err  error
+}
+
 // exportedMsg arrives when a session was exported to path.
 type exportedMsg struct {
 	agent string

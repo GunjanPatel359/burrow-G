@@ -11,7 +11,17 @@ import (
 func TestOverlay(t *testing.T) {
 	base := strings.Join([]string{"aaaaaaaaaa", "bbbbbbbbbb", "cccccccccc", "dddddddddd", "eeeeeeeeee"}, "\n")
 	got := visible(Overlay(base, "XX\nYY", 10, 5))
-	want := strings.Join([]string{"aaaaaaaaaa", "bbbbXXbbbb", "ccccYYcccc", "dddddddddd", "eeeeeeeeee"}, "\n")
+	want := strings.Join([]string{"aa      aa", "bb  XX  bb", "cc  YY  cc", "dd      dd", "eeeeeeeeee"}, "\n")
+	if got != want {
+		t.Errorf("Overlay =\n%s\nwant\n%s", got, want)
+	}
+}
+
+// The margin is dropped where the screen has no room for it.
+func TestOverlay_MarginOnlyWhereItFits(t *testing.T) {
+	base := strings.Join([]string{"aaaaaaa", "bbbbbbb", "ccccccc"}, "\n")
+	got := visible(Overlay(base, "XXXXX\nYYYYY\nZZZZZ", 7, 3))
+	want := strings.Join([]string{" XXXXX ", " YYYYY ", " ZZZZZ "}, "\n")
 	if got != want {
 		t.Errorf("Overlay =\n%s\nwant\n%s", got, want)
 	}
@@ -36,10 +46,10 @@ func TestOverlay_ShortLinesAndStyles(t *testing.T) {
 	th := plainTheme()
 	base := th.Muted.Render("muted line here") + "\nab"
 	got := Overlay(base, "XY", 10, 2)
-	if lines := strings.Split(visible(got), "\n"); lines[0] != "muteXYline" || lines[1] != "ab" {
+	if lines := strings.Split(visible(got), "\n"); lines[0] != "mu  XY  ne" || lines[1] != "ab" {
 		t.Errorf("overlay = %q", lines)
 	}
-	if !strings.Contains(got, "\x1b[0mXY\x1b[0m") {
+	if !strings.Contains(got, "\x1b[0m  XY\x1b[0m  \x1b[0m") { // the margin too
 		t.Errorf("box should be fenced by resets so styles don't leak: %q", got)
 	}
 }

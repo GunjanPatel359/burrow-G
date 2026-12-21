@@ -36,6 +36,7 @@ type Model struct {
 	err      error
 	width    int
 	opened   bool
+	opening  string // the line it was opened with
 }
 
 func New(t theme.Theme, svc *command.Service) Model {
@@ -47,9 +48,12 @@ func New(t theme.Theme, svc *command.Service) Model {
 	return m
 }
 
-func (m *Model) Open() {
+// Open shows the bar with line typed, as n opens it at "label ".
+func (m *Model) Open(line string) {
 	m.opened = true
-	m.input.SetValue("")
+	m.opening = line
+	m.input.SetValue(line)
+	m.input.CursorEnd()
 	m.input.Focus()
 	m.err = nil
 	m.refresh()
@@ -128,7 +132,7 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	case "enter":
 		return m.enter()
 	case "esc":
-		if m.input.Value() != "" {
+		if v := m.input.Value(); v != "" && v != m.opening {
 			m.input.SetValue("")
 			m.err = nil
 			m.refresh()

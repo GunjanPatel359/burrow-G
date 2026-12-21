@@ -16,6 +16,9 @@ type Refresh struct{}
 // ShowHelp asks the TUI to show help text.
 type ShowHelp struct{ Text string }
 
+// NewLabel asks the TUI to make a label no session has yet.
+type NewLabel struct{ Name string }
+
 // EmptyTrash asks the TUI to delete everything in the trash, after a confirm.
 type EmptyTrash struct{}
 
@@ -23,4 +26,4 @@ type EmptyTrash struct{}
 type Quit struct{}
 
 // All lists every event type, for tests.
-var All = []Event{ThemeChanged{}, Refresh{}, ShowHelp{}, EmptyTrash{}, Quit{}}
+var All = []Event{ThemeChanged{}, Refresh{}, ShowHelp{}, NewLabel{}, EmptyTrash{}, Quit{}}

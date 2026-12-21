@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/GunjanPatel359/burrow-G/internal/command"
 	"github.com/GunjanPatel359/burrow-G/internal/command/commands"
@@ -33,7 +34,7 @@ func newBarWith(t *testing.T, themes []string) Model {
 	})
 	m := New(theme.Get(theme.Default, theme.Env{}), svc)
 	m.SetWidth(60)
-	m.Open()
+	m.Open("")
 	return m
 }
 
@@ -232,5 +233,25 @@ func TestListScrollsPastSixRows(t *testing.T) {
 	_, msg := press(m, keyEnter)
 	if msg != (RanMsg{Event: event.ThemeChanged{Name: "t10"}}) {
 		t.Errorf("enter on the last row: %#v", msg)
+	}
+}
+
+// Opened with a line typed (n opens it at "label "), the line is there, one
+// esc closes it if nothing more was typed, and typing then esc clears it.
+func TestOpenWithLine(t *testing.T) {
+	m := newBar(t)
+	m.Open("label ")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "> label") {
+		t.Errorf("view = %q", v)
+	}
+	if closed, msg := press(m, keyEsc); closed.Opened() || msg != (ClosedMsg{}) {
+		t.Errorf("esc on the opening line: opened %v, msg %#v", closed.Opened(), msg)
+	}
+	typed, _ := press(typeText(m, "wo"), keyEsc)
+	if !typed.Opened() || typed.input.Value() != "" {
+		t.Errorf("esc after typing: opened %v, line %q", typed.Opened(), typed.input.Value())
+	}
+	if _, msg := press(typeText(m, "work"), keyEnter); msg != (RanMsg{Event: event.NewLabel{Name: "work"}}) {
+		t.Errorf("enter: %#v", msg)
 	}
 }
