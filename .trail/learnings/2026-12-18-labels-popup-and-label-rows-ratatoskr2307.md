@@ -1,0 +1,36 @@
+---
+title: "Labels: a popup on the session sets them, label rows in the agents pane list and delete them"
+author: Ratatoskr2307
+date: 2026-12-18
+branch: session-labels
+id: l-3af17f52
+scope: repo
+status: active
+src: agent
+touches:
+  - "internal/tui/components/labelpicker/model.go"
+  - "internal/tui/components/agentlist/model.go"
+  - "internal/tui/app.go"
+  - "internal/db/labels.go"
+  - "internal/label/name.go"
+  - "internal/command/commands/label.go"
+  - "docs/specs/0007-session-labels/index.md"
+---
+
+## Decided
+- `l` on a session opens `components/labelpicker`: search, add, remove and make labels. The user's call on PR #112, after trying the command bar first.
+- Each label is a row under the agents that lists its sessions from every agent (`m.label`); `d` there deletes the label. Deleting is not in the popup: it takes the label off every session, so it sits where the label is shown. The user's call, 2026-12-21.
+- The command bar keeps only `label <name>`, which makes a label with no session; `n` on the agents pane opens the bar at it. Labels are at most 15 characters; `label.Name` (`internal/label`) is the one check the popup and the command share; it is not in `db`, because TUI components never import the database.
+- The details box shows the labels line only when there are labels; the line stays empty otherwise, so the box doesn't change height.
+- Typing always goes to the popup's line (names have spaces), so `enter` toggles and only the arrows move. The create row comes after the matches: part of a name and `enter` takes the first match, never makes a typo label.
+- A label lives in `label_names` until deleted, so one can stay unused (0).
+- Selecting text across the popup and the list is the terminal's own selection: left as is (the user's call). Capturing the mouse would stop plain-drag copying everywhere.
+
+## Tried and ruled out
+- `label <name>` as a toggle on the selected session, with `new-label` and `delete-label`: three commands, and enter on an empty `label ` line took the first suggestion and removed a label.
+- The popup alone, with search as the only grouping and `ctrl+d` to delete: no way to see one label's sessions together.
+
+## Watch out
+- A label's list mixes agents: every session action finds its agent with `sourceOf(s)`, reloads go through `reload` (agent, label or trash), and a refresh error from any agent shows.
+- Names compare as SQLite `NOCASE` does: ASCII letters only. The popup uses its own `sameName`, not `strings.EqualFold`, or "Éte" next to "éte" would get no create row.
+- A `textinput` with a `Width` pads its placeholder with spaces in no color, which shows the terminal's background through the popup: trim them, and let the box pad on its Surface. Set the width ahead (`SetSize`, from `ui.PickLine`), since it scrolls only in `Update`.

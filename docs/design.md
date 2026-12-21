@@ -131,6 +131,8 @@ The screen is two panes side by side, a divider, then the status line. As the wi
 2. Shorter than 13: the details box goes away and the list takes its lines.
 3. Smaller than 40 × 8: only `make the window bigger` and `needs 40×8`. Keys still work, so `q` quits.
 
+The agents pane lists the agents, then a `Divider`, a `Labels` heading (drawn like an unfocused `PaneHeader`) and one row per label (spec [0007](specs/0007-session-labels/index.md)). With no labels, the hint `n new label` stands under the heading. The cursor skips the divider, the heading and the hint. They turn pages together when they don't fit. A `Divider` and the Trash row stay at the bottom.
+
 ## Primitives
 
 Draw shared pieces with these, from `internal/tui/ui`. Each takes the `theme.Theme` first.
@@ -149,7 +151,7 @@ Draw shared pieces with these, from `internal/tui/ui`. Each takes the `theme.The
 | `StatusDot(t, status)` | the dot (or spinner frame) and text, colored by `OK`, `Busy` or `Error`. |
 | `StatusLine(t, status, width, bindings...)` | the status line: the status on the left, the key hints flush against the right edge, so they stay put while the status comes and goes. Hints that don't fit are left out from the end; with none left, the status is cut. |
 | `Choice(t, title, lead, choices, selected, keys, width)` | a `Dialog` whose body is lead lines, then one `SurfaceRow` per choice, the selected one marked and highlighted. |
-| `Pick(t, title, line, rows, selected, note, keys, width)` | a `Choice` whose rows a typed line filters: the line (a text input's view) under the title, rows with a right column, then a note, such as a question or an error. Up to 64 cells wide, for a 40 character label and its count; set the input's width from `PickLine(width)`. |
+| `Pick(t, title, lead, line, rows, selected, note, keys, width)` | a `Choice` whose rows a typed line filters: a Muted lead line under the title saying what it is for, the line (a text input's view), rows with a right column, then a note, such as an error. Up to 64 cells wide; set the input's width from `PickLine(width)`, and trim the spaces it pads with, which have no background. |
 | `Dialog(t, title, body, keys, width)` | a rounded frame on Surface: title in Accent bold, body in Text (wrapped, never cut), key hints last. 24 to 50 cells wide. |
 | `Overlay(base, box, width, height)` | puts a box in the middle of a screen, keeping the rest visible. Never makes the screen bigger. |
 | `EmptyState(t, message, hint, width, height)` | a message and a Muted hint, centered. Lines that don't fit are cut. |
@@ -171,7 +173,7 @@ fmt.Fprint(w, ui.Row(t, left, right, m.Width(), index == m.Index(), d.active))
 
 `e` uses `Choice` and `Overlay` for its dialog (`components/picker`): title `Move session`, the quoted title and agent as the lead, then `Save to file` and `Continue in <agent>` rows, keys `↑/↓ move · enter choose · o here · esc cancel`. While a dialog is open it takes every key, like the command bar; `ctrl+c` still quits.
 
-`l` uses `Pick` and `Overlay` for the labels popup (`components/labelpicker`, spec [0007](specs/0007-session-labels/index.md)): title `Labels · <session title>`, the line `> search or name a new label`, then every label with `✓` (Check, in Accent) on the session's and its count on the right in Muted (`1 session`, `3 sessions`, `unused`). A typed name no label has adds `+ create "<name>"` after the matches. Keys `↑/↓ move · enter add/remove · ctrl+d delete · esc close`; `ctrl+d` asks in the note, `delete label "<name>"? 3 sessions have it`, with `y delete · n no`. A bad name shows its error in the note, in Error. Typing always goes to the line, so only the arrows move.
+`l` uses `Pick` and `Overlay` for the labels popup (`components/labelpicker`, spec [0007](specs/0007-session-labels/index.md)): title `Labels`, the quoted session title and agent as the lead, as in the `e` dialog, the line `> search or name a new label` on the Surface background from end to end, then every label with `✓` (Check, in Accent) on the session's and its count on the right in Muted (`1 session`, `3 sessions`, `unused`). A typed name no label has adds `+ create "<name>"` after the matches. Keys `↑/↓ move · enter add/remove · esc close`. A bad name shows its error in the note, in Error. Typing always goes to the line, so only the arrows move. Labels are deleted from the agents pane (`d` on a label row), not here.
 
 ## States
 
@@ -186,10 +188,11 @@ fmt.Fprint(w, ui.Row(t, left, right, m.Width(), index == m.Index(), d.active))
 | search match | matched letters of the title in Match. Matches only in the folder, or in the part cut off, are not shown. |
 | agent has no sessions | `no sessions yet` · `start one in <Agent> and press r` |
 | labels popup, no labels yet | `no labels yet: type a name to make one`, in Muted, and only `esc close` |
+| label has no sessions | `no sessions with this label` · `l on a session adds it`; its row, like an agent's with none, is Muted |
 | search found nothing | `no matches for "<query>"` · `esc clears the search`, under the search box |
 | no agents | `no agents found` · `burrow-g reads ~/.claude, ~/.qoder, ~/.codex, …` |
 | details with no session | `no sessions` in Muted |
-| details, session without labels | `none` in Muted |
+| details, session without labels | the labels line is left empty; the box keeps its height |
 | window too small | `make the window bigger` · `needs 40×8` |
 
 **The spinner.** `statusbar` owns it. `Busy(text)` starts a new spinner and returns its first tick; calling it again while busy only changes the text. `OK`, `Error` and `Clear` stop it. `OK` returns the command that fades its message; return it from `Update` like any other. Ticks from a stopped or older spinner are dropped, so nothing redraws while idle. In `app.go`, batch the command `Busy` returns with the job it describes.

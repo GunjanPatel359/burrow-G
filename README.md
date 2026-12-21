@@ -140,14 +140,15 @@ burrow-g export 3f2a -o session.jsonl
 
 | Key | Agents pane | Sessions pane |
 |---|---|---|
-| `↑` / `↓` | pick an agent | move |
+| `↑` / `↓` | pick an agent, a label or the trash | move |
 | `pgup` / `pgdn` | — | previous / next page of sessions |
 | `enter` / `→` / `tab` | go to its sessions | open in a new tab (or here, see below) |
 | `o` | — | resume in this terminal |
 | `b` | — | bookmark (✸) — bookmarked sessions stay at the top |
-| `l` | go to its sessions | labels: add, remove, make or delete them (see below) |
+| `l` | go to its sessions | labels: add, remove or make them (see below) |
 | `e` | — | save the session to a file, or continue it in another agent (see below) |
-| `d` | — | delete: move the session to the trash (asks first) |
+| `n` | make a label (see below) | — |
+| `d` | on a label: delete the label (asks first) | delete: move the session to the trash (asks first) |
 | `u` | — | in **Trash**: restore the session |
 | `x` | — | in **Trash**: delete the session for good (asks first) |
 | `/` | — | search title, folder or label |
@@ -159,10 +160,13 @@ burrow-g export 3f2a -o session.jsonl
 **Labels.** `l` opens a popup with every label, `✓` on the session's, and how many sessions
 have each. Type to search them; `enter` adds the label under the cursor, or takes it off if it's
 there. A name no label has gets a `+ create` row: `enter` there makes the label and adds it. The
-popup stays open for more, and `esc` closes it. `ctrl+d` deletes a label from every session,
-after asking; one no session has stays until then. Rows show up to three labels after the
-title, then `+N`, the details box lists them all, and `/` finds sessions by label. Labels stay
-in burrow-G's own index; the agents never see them.
+popup stays open for more, and `esc` closes it. A name is up to 15 characters. Each label is a
+row under **Labels** in the agents pane and lists its sessions from every agent, so one
+project's work in Claude Code, Codex and the rest is in one place. `n` there makes a label
+before any session has it (the `label <name>` command), and `d` on a label deletes it from
+every session, after asking; one no session has stays, at 0, until then. Rows show up to three
+labels after the title, then `+N`, the details box lists them all, and `/` finds sessions by
+label. Labels stay in burrow-G's own index; the agents never see them.
 
 **Trash.** `d` asks `move "<title>" to the trash?`; `y` moves the session's own files out of
 the agent's folder into `~/.local/share/burrow-g/trash/`, so the agent no longer lists it.
@@ -231,6 +235,7 @@ line (and closes the bar when it is empty), and `ctrl+k` closes it too.
 |---|---|
 | `theme <name>` | switch colours; the list previews live while you choose, and the choice is remembered |
 | `refresh` | refresh sessions |
+| `label <name>` | make a label no session has yet; `n` in the agents pane opens the bar here |
 | `empty-trash` | delete everything in the trash for good (asks first) |
 | `help` | show help (`↑`/`↓` scroll, `esc` closes it) |
 | `quit` | quit |
