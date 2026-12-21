@@ -50,6 +50,22 @@ func TestGet_HasBackground(t *testing.T) {
 	}
 }
 
+// A typed line in a dialog sits on an inset band of the window's Background.
+func TestGet_Field(t *testing.T) {
+	withProfile(t, termenv.TrueColor)
+	th := Get("tokyo-night", Env{})
+	bg := lipgloss.NewStyle().Background(th.Background).Render("x")
+	code := bg[strings.Index(bg, "48;"):strings.IndexByte(bg, 'm')]
+	if got := th.Field.Render("x"); !strings.Contains(got, code) {
+		t.Errorf("field = %q, want the window's Background %q behind it", got, code)
+	}
+
+	withProfile(t, Color16.Profile())
+	if got := Get("tokyo-night", Env{Depth: Color16}).Field.Render("x"); got != "x" {
+		t.Errorf("16 colors: field %q, want plain", got)
+	}
+}
+
 // With 256 colors the theme draws the hand picked indexes.
 func TestGet_Color256(t *testing.T) {
 	withProfile(t, termenv.ANSI256)

@@ -91,7 +91,7 @@ func TestL_MakesAddsAndRemoves(t *testing.T) {
 		t.Errorf("details show a labels line with no labels:\n%s", v)
 	}
 	m = pressDeliver(m, runes("l"))
-	for _, want := range []string{"│ Labels ", `│ "From files" · Claude Code `, "no labels yet"} {
+	for _, want := range []string{"   Labels   ", `   "From files" · Claude Code `, "no labels yet"} {
 		if !m.labeling.Opened() || !strings.Contains(screen(m), want) {
 			t.Fatalf("l did not open the popup with %q:\n%s", want, screen(m))
 		}
@@ -120,7 +120,7 @@ func TestL_MakesAddsAndRemoves(t *testing.T) {
 	}
 
 	m = pressDeliver(m, esc)
-	if m.labeling.Opened() || strings.Contains(screen(m), "│ Labels ") {
+	if m.labeling.Opened() || strings.Contains(screen(m), "   Labels   ") {
 		t.Errorf("esc should close the popup:\n%s", screen(m))
 	}
 }

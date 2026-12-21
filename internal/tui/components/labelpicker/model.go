@@ -81,12 +81,12 @@ func New(t theme.Theme) Model {
 
 func (m *Model) SetTheme(t theme.Theme) {
 	m.theme = t
-	// On the popup's Surface; unset, the input would draw in the terminal's colors.
-	m.input.PromptStyle = t.Accent.Inherit(t.Surface)
-	m.input.TextStyle = t.Text.Inherit(t.Surface)
-	m.input.PlaceholderStyle = t.Muted.Inherit(t.Surface)
-	m.input.Cursor.Style = t.Accent.Inherit(t.Surface)
-	m.input.Cursor.TextStyle = t.Text.Inherit(t.Surface)
+	// On the line's inset band; unset, the input would draw in the terminal's colors.
+	m.input.PromptStyle = t.Accent.Inherit(t.Field)
+	m.input.TextStyle = t.Text.Inherit(t.Field)
+	m.input.PlaceholderStyle = t.Muted.Inherit(t.Field)
+	m.input.Cursor.Style = t.Accent.Inherit(t.Field)
+	m.input.Cursor.TextStyle = t.Text.Inherit(t.Field)
 }
 
 // SetSize is the screen's size: the popup sits over it, and shows fewer rows
@@ -224,9 +224,10 @@ func (m *Model) scroll() {
 // View is the popup, to draw over the screen.
 func (m Model) View() string {
 	t := m.theme
-	// 11 lines go around the rows (frame, title, lead, line, note, hints and the
-	// blanks between); two more keep the status bar in view.
-	shown := max(1, min(maxRows, m.h-13))
+	// 11 lines go around the rows (edges, title, lead, line, note, hints and
+	// the blanks between); two keep the status bar in view and two more leave
+	// room for the margin.
+	shown := max(1, min(maxRows, m.h-15))
 	top := m.top
 	if m.cursor >= top+shown {
 		top = m.cursor - shown + 1
@@ -253,7 +254,7 @@ func (m Model) View() string {
 	}
 	lead := ui.Fit(m.lead, ui.PickLine(m.w), t.Glyph.Ellipsis) // one line: shown counts on it
 	// The input pads its placeholder with spaces in no color, which would
-	// show the terminal's background through the popup; the box pads instead.
+	// show the terminal's background through the band; the box pads instead.
 	line := strings.TrimRight(m.input.View(), " ")
 	return ui.Pick(t, "Labels", lead, line, rows, m.cursor-top, note, hints, m.w)
 }

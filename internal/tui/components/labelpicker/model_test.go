@@ -46,11 +46,11 @@ func typed(m Model, s string) Model {
 
 func screen(m Model) string { return ansi.Strip(m.View()) }
 
-// rowWith is the screen line holding s, or "".
+// rowWith is the screen line holding s inside the card's edge cells, or "".
 func rowWith(m Model, s string) string {
 	for l := range strings.SplitSeq(screen(m), "\n") {
-		if strings.Contains(l, s) {
-			return l
+		if r := []rune(l); strings.Contains(l, s) && len(r) > 2 {
+			return string(r[1 : len(r)-1])
 		}
 	}
 	return ""
@@ -79,7 +79,7 @@ func TestOpen_ListsEveryLabel(t *testing.T) {
 			t.Errorf("row for %s = %q, want %q", name, l, count)
 		}
 	}
-	if !strings.Contains(screen(m), "│ Labels  ") || !strings.Contains(screen(m), "│ Fix login redirect  ") || !strings.Contains(rowWith(m, "bug"), "▌") {
+	if !strings.Contains(screen(m), "   Labels  ") || !strings.Contains(screen(m), "   Fix login redirect  ") || !strings.Contains(rowWith(m, "bug"), "▌") {
 		t.Errorf("want the title, the session under it and the cursor on bug:\n%s", screen(m))
 	}
 }
@@ -273,12 +273,15 @@ func TestTyping_PartSearches(t *testing.T) {
 	}
 }
 
-// The search line is drawn on the popup's background from end to end: the
-// text input's own padding used to leave the terminal's background showing.
-func TestSearchLine_OnSurface(t *testing.T) {
+// The search line is drawn on its inset band from end to end: the text
+// input's own padding used to leave the terminal's background showing.
+func TestSearchLine_OnField(t *testing.T) {
 	old := lipgloss.ColorProfile()
 	lipgloss.SetColorProfile(termenv.TrueColor)
 	t.Cleanup(func() { lipgloss.SetColorProfile(old) })
+	th := theme.Get(theme.Default, theme.Env{})
+	f := th.Field.Render(" ")
+	field := f[strings.Index(f, "48;"):strings.IndexByte(f, 'm')]
 	for _, text := range []string{"", "wo"} {
 		m := typed(opened(), text)
 		var line string
@@ -287,10 +290,21 @@ func TestSearchLine_OnSurface(t *testing.T) {
 				line = l
 			}
 		}
-		// After each reset, the next cell must set the background again.
-		for _, chunk := range strings.Split(line, "\x1b[0m")[1:] {
-			if chunk != "" && (!strings.HasPrefix(chunk, "\x1b[") || !strings.Contains(chunk[:strings.Index(chunk, "m")], "48;2;")) {
-				t.Errorf("typed %q: %q is drawn without the popup's background", text, ansi.Strip(chunk))
+		// Every cell from the prompt to the end of the band is on the band.
+		on := false
+		for _, chunk := range strings.Split(line, "\x1b[0m") {
+			v := ansi.Strip(chunk)
+			if strings.Contains(v, "> ") {
+				on = true
+			}
+			if !on || v == "" {
+				continue
+			}
+			if !strings.Contains(chunk, field) {
+				if strings.TrimSpace(v) == "" && len(v) == 2 { // the padding after the band
+					break
+				}
+				t.Errorf("typed %q: %q is drawn off the band", text, v)
 			}
 		}
 	}

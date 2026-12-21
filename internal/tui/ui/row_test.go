@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/x/ansi"
 	"github.com/muesli/termenv"
 
 	"github.com/GunjanPatel359/burrow-G/internal/tui/theme"
@@ -41,29 +40,6 @@ func TestRow_HighlightCoversColoredParts(t *testing.T) {
 	afterReset := before[strings.LastIndex(before, "\x1b[0m"):]
 	if !strings.Contains(afterReset, "48;") {
 		t.Errorf("text after the ★ has no highlight background: %q", row)
-	}
-}
-
-func TestSurfaceRow(t *testing.T) {
-	withProfile(t, termenv.TrueColor)
-	th := plainTheme()
-	row := SurfaceRow(th, theme.Plain("refresh"), theme.Plain("r"), 30, false)
-	if w := ansi.StringWidth(row); w != 30 {
-		t.Errorf("width = %d, want 30: %q", w, visible(row))
-	}
-	// Every cell carries the Surface background, also the gap and the padding.
-	// Marker, text, gap, right text and padding each carry the background.
-	if strings.Count(row, "48;") < 5 {
-		t.Errorf("marker, text, gap and padding should all be on Surface: %q", row)
-	}
-
-	withProfile(t, theme.Color16.Profile())
-	plain := theme.Get(theme.Default, theme.Env{Depth: theme.Color16})
-	if row := SurfaceRow(plain, theme.Plain("refresh"), nil, 20, false); strings.Contains(row, "48;") || strings.Contains(row, "\x1b[4") {
-		t.Errorf("16 colors should draw a plain row: %q", row)
-	}
-	if row := SurfaceRow(plain, theme.Plain("refresh"), nil, 20, true); !strings.Contains(row, "7") {
-		t.Errorf("16 color selection should reverse: %q", row)
 	}
 }
 

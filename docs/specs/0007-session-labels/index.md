@@ -79,7 +79,8 @@ CREATE TABLE IF NOT EXISTS labels (
 - The line filters by name, in any case. A name no label has gets `+ create "<name>"` after the matches; the cursor goes to the label the line names, else the first row, so typing part of a name and `enter` takes the first match.
 - `enter` adds the label under the cursor, or takes it off. On the create row it makes the label, adds it, and clears the line. The popup stays open, and the row, the details and the counts follow each change.
 - The line stops at 15 characters. A name the rules refuse shows why in the popup and is not made. Nothing visible typed: no create row.
-- The line is drawn on the popup's background from end to end: the text input pads its placeholder with uncolored spaces, which are trimmed.
+- The line is drawn on an inset band (the window's Background) from end to end: the text input pads its placeholder with uncolored spaces, which are trimmed.
+- The popup is a card like every dialog: its edge is a ring of cells in its own color, no line, so nothing of another color shows around it, with a cleared margin outside. Rows line up with the title, the marker in the padding, and the selection runs edge to edge. With 16 colors or no color it keeps a rounded line, drawn on the window.
 - `esc` clears the line, then closes.
 - With no labels: `no labels yet: type a name to make one`.
 - Each change runs as a job in `commands.go`. Status line: `added label "work"`, `new label "work"` when it was made, `removed label "work"`, or the error. The rows, the details, the popup and the agents pane's counts follow each change.
@@ -134,7 +135,7 @@ CREATE TABLE IF NOT EXISTS labels (
 
 - `db`: add, remove, spelling reuse; a label left unused; make one with no session, and one in use; labels survive a refresh that misses the session, and the trash and back; `Purge` drops them; delete; a label's sessions from every agent; a session no longer listed; the name rules; an index made by v0.0.4 opens and gains the tables.
 - `command`: `label <name>` cleans the name, and refuses a bad one or one in use.
-- `labelpicker`: every label with ✓ and counts; filter; create row after the matches, made with `enter`; ASCII-only case folding; bad names; `esc`; cursor kept when labels come back; scrolling; widths; the line drawn on the popup's background; a long session title on one line.
+- `labelpicker`: every label with ✓ and counts; filter; create row after the matches, made with `enter`; ASCII-only case folding; bad names; `esc`; cursor kept when labels come back; scrolling; widths; the line drawn on its band; a long session title on one line.
 - `agentlist`: the rule, heading and hint; moving over them; a label called like an agent or Trash; paging.
 - `sessionlist`: which labels a row shows and where it cuts them, with long titles, long and wide names, and narrow panes.
 - `tui`: `l` makes, adds and removes, also from a label's list; the popup takes every key; counts leave out trashed sessions and follow a refresh; a label's list holds every agent and acts on each session's own agent; `n` and `label`; `d` on a label row; search by label; frames at 40 × 8 and with wide label names.

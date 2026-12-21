@@ -25,6 +25,7 @@ type Theme struct {
 	Selected         lipgloss.Style
 	SelectedInactive lipgloss.Style
 	Surface          lipgloss.Style
+	Field            lipgloss.Style // a typed line inset in a dialog, on the window's Background
 	Marker           lipgloss.Style
 	OK               lipgloss.Style
 	Busy             lipgloss.Style
@@ -63,6 +64,7 @@ func Get(name string, env Env) Theme {
 		Selected:         bg("Selected", p.Selected).Inherit(fg("Text", p.Text)).Bold(true),
 		SelectedInactive: bg("SelectedInactive", p.SelectedInactive),
 		Surface:          bg("Surface", p.Surface),
+		Field:            bg("Background", p.Background),
 		Marker:           fg("Accent", p.Accent),
 		OK:               fg("Success", p.Success),
 		Busy:             fg("Warning", p.Warning),

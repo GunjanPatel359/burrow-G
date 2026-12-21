@@ -20,10 +20,10 @@ func Pick(t theme.Theme, title, lead, line string, rows []PickRow, selected int,
 	return frame(t, title, keys, dialogWidth(bodyWidth, 64), func(b *box) {
 		b.text(t.Muted, lead)
 		b.row("")
-		b.row(line)
+		b.field(line)
 		b.row("")
 		for i, r := range rows {
-			b.row(SurfaceRow(t, fitLeft(t, r, b.inner-3), r.Right, b.inner, i == selected))
+			b.item(fitLeft(t, r, b.inner), r.Right, i == selected)
 		}
 		if note.Text != "" {
 			if len(rows) > 0 {
@@ -36,7 +36,7 @@ func Pick(t theme.Theme, title, lead, line string, rows []PickRow, selected int,
 
 // PickLine is how many cells the typed line of a Pick box has over an area
 // bodyWidth wide, inside the frame and its padding.
-func PickLine(bodyWidth int) int { return dialogWidth(bodyWidth, 64) - 4 }
+func PickLine(bodyWidth int) int { return dialogWidth(bodyWidth, 64) - 2 - 2*pad }
 
 // fitLeft cuts the last part of r.Left so Left, a space and Right fit in width.
 func fitLeft(t theme.Theme, r PickRow, width int) []theme.Part {

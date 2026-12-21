@@ -34,22 +34,50 @@ func Choice(t theme.Theme, title string, lead, choices []string, selected int, k
 			b.row("")
 		}
 		for i, c := range choices {
-			b.row(SurfaceRow(t, []theme.Part{{Text: c}}, nil, b.inner, i == selected))
+			b.item([]theme.Part{{Text: c}}, nil, i == selected)
 		}
 	})
 }
 
-// box collects a dialog's rows between its side rules.
+// box collects a dialog's rows between its sides.
 type box struct {
-	t     theme.Theme
-	inner int // cells between the padding
-	rows  []string
+	t           theme.Theme
+	inner       int    // cells between the padding
+	card        bool   // edges of plain Surface cells, not a line
+	left, right string // the sides, drawn
+	rows        []string
 }
 
+// pad is the cells between a side and the text, on each side.
+const pad = 2
+
 func (b *box) row(styled string) {
-	fill, side := b.t.Surface, b.t.Border.Inherit(b.t.Surface).Render(b.t.Glyph.VLine)
-	pad := strings.Repeat(" ", max(b.inner-Width(ansi.Strip(styled)), 0)+1)
-	b.rows = append(b.rows, side+fill.Render(" ")+styled+fill.Render(pad)+side)
+	fill := b.t.Surface
+	rest := strings.Repeat(" ", max(b.inner-Width(ansi.Strip(styled)), 0)+pad)
+	b.rows = append(b.rows, b.left+fill.Render(strings.Repeat(" ", pad))+styled+fill.Render(rest)+b.right)
+}
+
+// field is a typed line on the inset band, which runs on to the padding.
+func (b *box) field(styled string) {
+	rest := b.t.Field.Render(strings.Repeat(" ", max(b.inner-Width(ansi.Strip(styled)), 0)))
+	b.row(styled + rest)
+}
+
+// item is a row to pick, drawn from edge to edge: when selected, the
+// highlight also covers the padding (and a card's edge cells), and the marker
+// sits in the cell before the text, so the text starts where the title does.
+func (b *box) item(left, right []theme.Part, selected bool) {
+	lead, base, mark := b.t.Surface, b.t.Surface.Inherit(b.t.Text), " "
+	if selected {
+		lead, base, mark = b.t.Surface.Background(b.t.Selected.GetBackground()), b.t.Selected, b.t.Glyph.Marker
+	}
+	l, r := b.left, b.right
+	if b.card {
+		l, r = lead.Render(" "), base.Render(" ")
+	}
+	row := lead.Render(strings.Repeat(" ", pad-1)) + b.t.Marker.Inherit(lead).Render(mark) +
+		line(base, left, right, b.inner+2) + base.Render(strings.Repeat(" ", pad))
+	b.rows = append(b.rows, l+row+r)
 }
 
 // text wraps plain text first, so a color never spans a line break. ansi.Wrap
@@ -76,21 +104,31 @@ func (b *box) text(style lipgloss.Style, s string) {
 // most widest, and 4 less than the area.
 func dialogWidth(bodyWidth, widest int) int { return max(24, min(widest, bodyWidth-4)) }
 
-// frame draws the rounded box, width cells wide: title, the rows body adds,
-// key hints.
+// frame draws the dialog, width cells wide: title, the rows body adds, key
+// hints. Over a painted window it is a card, its edge a ring of Surface cells:
+// no glyph, which some terminals draw short of the cell and leave a seam. On
+// an unpainted one (16 colors, no color) the Surface is plain, so it is a
+// rounded line, and none of its cells carries a background.
 func frame(t theme.Theme, title string, keys []key.Binding, width int, body func(*box)) string {
-	b := &box{t: t, inner: width - 4} // two frame cells, one padding cell each side
+	b := &box{t: t, inner: width - 2 - 2*pad, card: t.Background != ""}
+	var top, bottom string
+	if b.card {
+		top = t.Surface.Render(strings.Repeat(" ", width))
+		bottom = top
+		b.left, b.right = t.Surface.Render(" "), t.Surface.Render(" ")
+	} else {
+		c, h := t.Glyph.Corners, strings.Repeat(t.Glyph.HLine, width-2)
+		top, bottom = t.Border.Render(c[0]+h+c[1]), t.Border.Render(c[2]+h+c[3])
+		b.left, b.right = t.Border.Render(t.Glyph.VLine), t.Border.Render(t.Glyph.VLine)
+	}
+
 	b.text(t.Header, title)
 	body(b)
 	b.row("")
 	for _, line := range hintLines(t.Glyph, keys, b.inner) {
 		b.row(keyHints(t, t.Surface, line))
 	}
-
-	c := t.Glyph.Corners
-	edge := strings.Repeat(t.Glyph.HLine, width-2)
-	border := t.Border.Inherit(t.Surface)
-	return border.Render(c[0]+edge+c[1]) + "\n" + strings.Join(b.rows, "\n") + "\n" + border.Render(c[2]+edge+c[3])
+	return top + "\n" + strings.Join(b.rows, "\n") + "\n" + bottom
 }
 
 // hintLines splits bindings into lines no wider than width, whole hints only.

@@ -26,6 +26,14 @@
   `kitty.conf`); without it, `enter` says so in the status line. Konsole adds a tab when "Run
   all Konsole windows in a single process" is on, and opens a new window otherwise (#2).
 
+### Changed
+
+- Dialogs (`e`, `l`) are cards: a ring of their own color takes the place of the line, so
+  none of it shows outside the border any more, and a margin keeps the screen's text off them.
+  Rows line up with the title, the selection runs edge to edge, and the labels popup's search
+  line sits on an inset band. With 16 colors or no color they keep a rounded line, drawn on
+  the window.
+
 ### Fixed
 
 - Deleting the last session in a list moves the cursor to the one above it. Before, nothing was
