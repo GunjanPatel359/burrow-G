@@ -40,6 +40,17 @@ func Run(name string, args ...string) error {
 	return err
 }
 
+// promptLimit bounds RunPrompt. macOS asks for Automation permission the first
+// time burrow-G controls Terminal or iTerm2, and a person has to answer.
+const promptLimit = time.Minute
+
+// RunPrompt waits for a program that may stop at a permission prompt (macOS
+// osascript), giving it longer than Run's 5 s limit.
+func RunPrompt(name string, args ...string) error {
+	_, err := runWithin(promptLimit, name, args...)
+	return err
+}
+
 // Output is Run that also returns what the program printed.
 func Output(name string, args ...string) (string, error) {
 	return runWithin(runLimit, name, args...)
