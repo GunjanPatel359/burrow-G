@@ -96,6 +96,7 @@ Read every symbol from `t.Glyph`. When the locale is not UTF-8 (the first set on
 | `Marker` | `▌` | `>` | selected row |
 | `Star` | `✸` | `*` | bookmark (heavier than `★`, and always one cell wide) |
 | `Dot` | `●` | `o` | status |
+| `Warn` | `!` | `!` | an agent whose last refresh failed |
 | `VLine` / `HLine` | `│` / `─` | `\|` / `-` | rules |
 | `Sep` | `·` | `.` | between parts and hints |
 | `Up` `Down` `Left` `Right` | `↑ ↓ ← →` | `^ v < >` | key hints |

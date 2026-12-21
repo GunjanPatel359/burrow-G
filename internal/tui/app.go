@@ -72,6 +72,8 @@ type model struct {
 	installed []string                     // agents whose CLI is on PATH
 	moving    session.Session              // the session the picker is for
 
+	refreshErrs map[string]error // last refresh error per agent; a good refresh clears it
+
 	trash    string           // burrow-G's trash folder (spec 0006)
 	inTrash  bool             // the sessions pane shows the trash
 	trashed  []db.Trashed     // what the trash view lists
@@ -111,18 +113,20 @@ func newModel(store *db.DB, sources []agents.Source, home string, term terminal.
 		handoffs: filepath.Join(helpers.DataDir(home), "handoffs"),
 		trash:    filepath.Join(helpers.DataDir(home), "trash"),
 		lookPath: exec.LookPath,
-		theme:    t,
-		env:      env,
-		saved:    t.Name,
-		agents:   agentlist.New(t),
-		sessions: sessionlist.New(t, home),
-		details:  details.New(t),
-		status:   statusbar.New(t),
-		bar:      commandbar.New(t, svc),
-		picker:   picker.New(t),
-		terminal: term,
-		width:    100,
-		height:   30,
+
+		refreshErrs: map[string]error{},
+		theme:       t,
+		env:         env,
+		saved:       t.Name,
+		agents:      agentlist.New(t),
+		sessions:    sessionlist.New(t, home),
+		details:     details.New(t),
+		status:      statusbar.New(t),
+		bar:         commandbar.New(t, svc),
+		picker:      picker.New(t),
+		terminal:    term,
+		width:       100,
+		height:      30,
 	}
 	m.loadAgents()
 	if len(sources) > 0 {
@@ -208,6 +212,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case refreshedMsg:
+		if msg.err != nil {
+			m.refreshErrs[msg.agent] = msg.err
+		} else {
+			delete(m.refreshErrs, msg.agent)
+		}
 		m.loadAgents()
 		if m.agent != nil && msg.agent == m.agent.Name() && !m.inTrash {
 			m.loadSessions()
@@ -546,6 +555,9 @@ func (m *model) selectAgent(name string) tea.Cmd {
 	}
 	m.sessions.ResetCursor()
 	m.loadSessions()
+	if err := m.refreshErrs[name]; err != nil {
+		m.status.Error(fmt.Errorf("last refresh failed, list may be stale: %w", err))
+	}
 	return nil
 }
 
@@ -579,7 +591,7 @@ func (m *model) loadAgents() {
 	}
 	var list []agentlist.Agent
 	for _, src := range m.sources {
-		list = append(list, agentlist.Agent{Name: src.Name(), Count: counts[src.Name()]})
+		list = append(list, agentlist.Agent{Name: src.Name(), Count: counts[src.Name()], Warn: m.refreshErrs[src.Name()] != nil})
 	}
 	m.agents.SetAgents(list)
 	trashed, err := m.store.Trashed()

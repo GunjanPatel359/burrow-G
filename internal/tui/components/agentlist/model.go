@@ -24,6 +24,7 @@ const Trash = "trash"
 type Agent struct {
 	Name  string
 	Count int
+	Warn  bool // the last refresh failed, so the list may be stale
 }
 
 func (a Agent) FilterValue() string { return a.Name }
@@ -156,10 +157,17 @@ func (delegate) Update(tea.Msg, *list.Model) tea.Cmd { return nil }
 func (d delegate) Render(w io.Writer, m list.Model, index int, item list.Item) {
 	a := item.(Agent)
 	count := fmt.Sprint(a.Count)
-	name := helpers.Truncate(DisplayName(a.Name), m.Width()-len(count)-3, d.theme.Glyph.Ellipsis)
+	warn := ""
+	if a.Warn {
+		warn = d.theme.Glyph.Warn + " "
+	}
+	name := helpers.Truncate(DisplayName(a.Name), m.Width()-len(count)-3-len(warn), d.theme.Glyph.Ellipsis)
 	left, right := theme.Plain(name), theme.Plain(count)
 	if a.Count == 0 { // grey, so the agents in use stand out
 		left, right = []theme.Part{{Text: name, Style: d.theme.Muted}}, []theme.Part{{Text: count, Style: d.theme.Muted}}
+	}
+	if a.Warn {
+		left = append([]theme.Part{{Text: warn, Style: d.theme.Error}}, left...)
 	}
 	fmt.Fprint(w, ui.Row(d.theme, left, right, m.Width(), index == m.Index() && !d.onTrash, d.active))
 }
