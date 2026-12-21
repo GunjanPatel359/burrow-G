@@ -98,7 +98,7 @@ CREATE TABLE IF NOT EXISTS labels (
  Trash            2
 ```
 
-- A rule, then a **Labels** heading, Muted bold like an unfocused pane header, come after the agents. With no labels, a muted `n new label` stands under it.
+- A rule, then a **Labels** heading, drawn like the Agents heading (Accent bold while the pane has focus, Muted bold when not), come after the agents. With no labels, a muted `n new label` stands under it.
 - Labels are alphabetical, each with its count of listed sessions. A label at 0 is grey, like an agent with no sessions, and stays until deleted.
 - `↑` and `↓` move over agents, labels and Trash as one list, skipping the rules, the heading and the hint. Trash stays pinned at the bottom; agents and labels share the space above it and turn pages when they don't fit, as agents do today.
 - The selection message says which kind of row it is, so a label called `trash` or `claude` is not mistaken for the real one.

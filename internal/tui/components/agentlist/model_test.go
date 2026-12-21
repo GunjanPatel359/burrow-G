@@ -10,6 +10,7 @@ import (
 	"github.com/muesli/termenv"
 
 	"github.com/GunjanPatel359/burrow-G/internal/tui/theme"
+	"github.com/GunjanPatel359/burrow-G/internal/tui/ui"
 )
 
 func newTest() Model {
@@ -312,6 +313,29 @@ func TestLabelRows_MoreThanFit(t *testing.T) {
 			if m, _ = m.Update(k); m.Selected() == "" {
 				t.Errorf("height %d: %s stopped on the heading", h, k)
 			}
+		}
+	}
+}
+
+// The Labels heading is drawn like the Agents heading: Accent bold while the
+// pane has focus, so it never looks like an unused label's grey row.
+func TestLabelsHeading_LikeAgentsHeading(t *testing.T) {
+	old := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(old) })
+	th := theme.Get(theme.Default, theme.Env{})
+	m := newTest()
+	m.SetLabels([]Label{{Name: "idle", Count: 0}})
+	for _, focused := range []bool{true, false} {
+		m.SetFocused(focused)
+		var line string
+		for l := range strings.SplitSeq(m.View(), "\n") {
+			if strings.Contains(ansi.Strip(l), "Labels") {
+				line = l
+			}
+		}
+		if want := ui.PaneHeader(th, "Labels", focused); !strings.HasPrefix(line, want) {
+			t.Errorf("focused %v: heading %q, want it to start like %q", focused, line, want)
 		}
 	}
 }

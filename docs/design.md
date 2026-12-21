@@ -131,7 +131,7 @@ The screen is two panes side by side, a divider, then the status line. As the wi
 2. Shorter than 13: the details box goes away and the list takes its lines.
 3. Smaller than 40 × 8: only `make the window bigger` and `needs 40×8`. Keys still work, so `q` quits.
 
-The agents pane lists the agents, then a `Divider`, a `Labels` heading (drawn like an unfocused `PaneHeader`) and one row per label (spec [0007](specs/0007-session-labels/index.md)). With no labels, the hint `n new label` stands under the heading. The cursor skips the divider, the heading and the hint. They turn pages together when they don't fit. A `Divider` and the Trash row stay at the bottom.
+The agents pane lists the agents, then a `Divider`, a `Labels` heading (a `PaneHeader`, like `Agents` above it: Accent bold while the pane has focus) and one row per label (spec [0007](specs/0007-session-labels/index.md)). With no labels, the hint `n new label` stands under the heading. The cursor skips the divider, the heading and the hint. They turn pages together when they don't fit. A `Divider` and the Trash row stay at the bottom.
 
 ## Primitives
 

@@ -276,7 +276,7 @@ func (d delegate) Render(w io.Writer, m list.Model, index int, item list.Item) {
 		fmt.Fprint(w, ui.Divider(d.theme, m.Width()))
 		return
 	case heading:
-		fmt.Fprint(w, ui.PaneHeader(d.theme, "Labels", false))
+		fmt.Fprint(w, ui.PaneHeader(d.theme, "Labels", d.active)) // like the Agents heading
 		return
 	case hint:
 		fmt.Fprint(w, strings.Repeat(" ", theme.Gutter)+ui.KeyHints(d.theme, NewLabelKey))
