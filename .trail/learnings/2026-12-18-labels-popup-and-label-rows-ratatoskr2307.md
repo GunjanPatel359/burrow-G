@@ -34,3 +34,4 @@ touches:
 - A label's list mixes agents: every session action finds its agent with `sourceOf(s)`, reloads go through `reload` (agent, label or trash), and a refresh error from any agent shows.
 - Names compare as SQLite `NOCASE` does: ASCII letters only. The popup uses its own `sameName`, not `strings.EqualFold`, or "Éte" next to "éte" would get no create row.
 - A `textinput` with a `Width` pads its placeholder with spaces in no color, which shows the terminal's background through the popup: trim them, and let the box pad on its Surface. Set the width ahead (`SetSize`, from `ui.PickLine`), since it scrolls only in `Update`.
+- Enter on the create row empties the line, but the rows stay as they were until the app calls `SetLabels`. Until then (`want` set) enter does nothing: filtering at once would put the cursor on the first label, and a quick second enter would change that one. The app must call `syncLabeling` on a failed toggle too, or the popup keeps waiting.

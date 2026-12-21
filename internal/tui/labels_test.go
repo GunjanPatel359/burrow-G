@@ -747,3 +747,22 @@ func TestDeleteLabel_NoAgents(t *testing.T) {
 		t.Errorf("labels %v, label %q:\n%s", list, m.label, screen(m))
 	}
 }
+
+// A label for a session a refresh dropped is refused; the popup loses its
+// stale create row and takes enter again.
+func TestPopup_CreateFails(t *testing.T) {
+	m, store, _ := trashModel(t)
+	m = pressDeliver(m, right)
+	m = pressDeliver(m, runes("l"))
+	m = typeKeys(m, "fresh")
+	if err := store.Remove(claudeAAA); err != nil {
+		t.Fatal(err)
+	}
+	m = pressDeliver(m, enter)
+	if v := screen(m); !strings.Contains(v, "the session is no longer listed") || strings.Contains(v, "create") || !m.labeling.Opened() {
+		t.Errorf("want the error and no create row:\n%s", v)
+	}
+	if _, cmd := press(typeKeys(m, "fresh"), enter); cmd == nil {
+		t.Error("enter does nothing after the failure")
+	}
+}

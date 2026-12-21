@@ -306,3 +306,36 @@ func TestView_LongLeadIsOneLine(t *testing.T) {
 		t.Errorf("want the lead on one line, cut:\n%s", strings.Join(lines, "\n"))
 	}
 }
+
+// While a new label is being made, enter waits: the create row under the
+// emptied line is stale until the labels come back.
+func TestCreate_EnterWaitsForTheLabel(t *testing.T) {
+	m, cmd := typed(opened(), "fresh").Update(enter)
+	if got := msgOf(cmd); got != (ToggleMsg{Name: "fresh"}) {
+		t.Fatalf("first enter = %#v", got)
+	}
+	m, cmd = m.Update(enter)
+	if cmd != nil || strings.Contains(screen(m), "needs a name") {
+		t.Errorf("second enter: cmd %v\n%s", cmd != nil, screen(m))
+	}
+	m.SetLabels(append(slices.Clone(all), Label{"fresh", 1}), []string{"bug", "client x", "fresh"})
+	if v := screen(m); strings.Contains(v, "create") || strings.Contains(v, "needs a name") || !strings.Contains(rowWith(m, "fresh"), "▌✓ fresh") {
+		t.Errorf("want fresh made and selected, no create row or error:\n%s", v)
+	}
+	if _, cmd := m.Update(enter); cmd == nil {
+		t.Error("enter after the labels came back did nothing")
+	}
+}
+
+// If making it failed, the labels come back unchanged: the stale create row
+// goes, and enter works again.
+func TestCreate_Failed(t *testing.T) {
+	m, _ := typed(opened(), "fresh").Update(enter)
+	m.SetLabels(all, []string{"bug", "client x"})
+	if v := screen(m); strings.Contains(v, "create") {
+		t.Errorf("stale create row:\n%s", v)
+	}
+	if _, cmd := typed(m, "fresh").Update(enter); msgOf(cmd) != (ToggleMsg{Name: "fresh"}) {
+		t.Error("enter after a failed create did nothing")
+	}
+}

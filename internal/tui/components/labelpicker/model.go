@@ -162,7 +162,10 @@ func (m Model) Update(msg tea.KeyMsg) (Model, tea.Cmd) {
 // toggle sends the row under the cursor; a new name is checked first, and the
 // line cleared so the whole list shows it added.
 func (m Model) toggle() (Model, tea.Cmd) {
-	if m.cursor >= len(m.rows) {
+	// A label being made leaves the rows stale until SetLabels: its create row
+	// stays under the emptied line. Filtering now would put the cursor on the
+	// first label, and a quick second enter would change that one instead.
+	if m.cursor >= len(m.rows) || m.want != "" {
 		return m, nil
 	}
 	r := m.rows[m.cursor]
