@@ -24,6 +24,7 @@ touches:
 - The details box shows the labels line only when there are labels; the line stays empty otherwise, so the box doesn't change height.
 - Typing always goes to the popup's line (names have spaces), so `enter` toggles and only the arrows move. The create row comes after the matches: part of a name and `enter` takes the first match, never makes a typo label.
 - A label lives in `label_names` until deleted, so one can stay unused (0).
+- Enter on a part-name match toggles that label, so it can also take it off: the `✓` on the row under the cursor shows what enter will do. Reviewed and kept as is (the user's call, 2026-12-21); letting a part match only add was the option turned down.
 - Selecting text across the popup and the list is the terminal's own selection: left as is (the user's call). Capturing the mouse would stop plain-drag copying everywhere.
 
 ## Tried and ruled out
