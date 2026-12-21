@@ -11,7 +11,7 @@ Colors, symbols and sizes live in `internal/tui/theme`. The shared drawing piece
 | Package | Owns | May import |
 |---|---|---|
 | `internal/tui/theme` | palettes, color depth, glyph sets, layout sizes, `Theme` (ready styles) | lipgloss, termenv (never bubbles) |
-| `internal/tui/ui` | `Row`, `SurfaceRow`, `Panel`, `PaneHeader`, `Divider`, `VRule`, `KeyHints`, `StatusDot`, `StatusLine`, `Dialog`, `Choice`, `Overlay`, `EmptyState` | theme, lipgloss, `charmbracelet/x/ansi`, `bubbles/key` |
+| `internal/tui/ui` | `Row`, `Panel`, `PaneHeader`, `Divider`, `VRule`, `KeyHints`, `StatusDot`, `StatusLine`, `Dialog`, `Choice`, `Pick`, `Overlay`, `EmptyState` | theme, lipgloss, `charmbracelet/x/ansi`, `bubbles/key` |
 | `internal/tui/components/*`, `internal/tui/*.go` | screens and state | ui, theme (styles and tokens only) |
 
 So outside `theme/` you never write `lipgloss.Color(...)`, a hex string, an ANSI index, or a literal symbol from the glyph table below. `lipgloss.NewStyle()` is still fine for width and height. Tests may use literal colors and symbols in expected output.
@@ -32,7 +32,7 @@ Every palette fills all 11 slots. Each slot is a `Tone`: a truecolor hex plus a 
 |---|---|---|---|---|---|
 | `Text` | `Text` | titles, values | 4.5:1 | terminal default | plain |
 | `Muted` | `Muted` | secondary text, hints, time ago | 3:1 | faint | faint |
-| `Border` | `Border` | `│ ─` rules, dialog frame, the details panel's frame | 3:1 | faint | faint |
+| `Border` | `Border` | `│ ─` rules, a dialog's line frame (unpainted window), the details panel's frame | 3:1 | faint | faint |
 | `Muted` (cont.) | `Folder`, `Label` (8 cells wide) | folders, details labels (`id`, `folder`) | 3:1 | faint | faint |
 | `Accent` | `Accent`, `Header` (bold), `Marker`, `Star`, `Match` (bold) | the theme's one color: focused header, selection marker, `✸`, matched letters in a title, keys in hints, the command panel's frame | 4.5:1 | 4 blue | bold |
 | `Success` | `OK` | `●` done status | 4.5:1 | 2 green | plain |
@@ -42,6 +42,7 @@ Every palette fills all 11 slots. Each slot is a `Tone`: a truecolor hex plus a 
 | `SelectedInactive` | `SelectedInactive` | selected row, unfocused pane: Background with 6% of Text | a background | marker only | marker only |
 | `Surface` | `Surface` | dialogs | a background | none | none |
 | `Background` | `Background` (a color, or empty) | the whole window | a background | not painted | not painted |
+| `Background` (cont.) | `Field` | a typed line's inset band in a dialog | a background | none | none |
 
 Contrast is the WCAG 2 ratio, checked at truecolor and at 256 for every pair that is really drawn together:
 
@@ -95,13 +96,14 @@ Read every symbol from `t.Glyph`. When the locale is not UTF-8 (the first set on
 |---|---|---|---|
 | `Marker` | `▌` | `>` | selected row |
 | `Star` | `✸` | `*` | bookmark (heavier than `★`, and always one cell wide) |
+| `Check` | `✓` | `x` | a label the session has, in the labels popup |
 | `Dot` | `●` | `o` | status |
 | `VLine` / `HLine` | `│` / `─` | `\|` / `-` | rules |
 | `Sep` | `·` | `.` | between parts and hints |
 | `Up` `Down` `Left` `Right` | `↑ ↓ ← →` | `^ v < >` | key hints |
 | `Ellipsis` | `…` | `...` | cut text, work in progress |
 | `Times` | `×` | `x` | sizes, as in `40×8` |
-| `Corners` | `╭ ╮ ╰ ╯` | `+ + + +` | dialog frame |
+| `Corners` | `╭ ╮ ╰ ╯` | `+ + + +` | dialog line frame, when the window isn't painted |
 | `Box` | `┏ ┓ ┗ ┛ ━ ┃` | `+ + + + - \|` | panel frame: details and the command panel |
 | `Spinner` | `⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏` at 12 fps | `\| / - \` at 10 fps | busy status |
 
@@ -115,17 +117,22 @@ Sizes are in cells, from `theme/layout.go`.
 |---|---|---|
 | `Gutter` | 1 | left padding of every row and header |
 | `AgentsWidth` | 20 | agents pane width |
-| `DetailsHeight` | 4 | details box lines, inside its frame |
+| `DetailsHeight` | 5 | details box lines, inside its frame |
 | `LabelWidth` | 8 | details label column |
+| `RowLabels` | 3 | labels on a session's row, at most |
+| `RowLabelMax`, `RowLabelMin` | 16, 4 | a longer label is cut there; one that would be cut shorter is left out |
+| `RowLabelsFrom` | 48 | in a sessions pane narrower than this, rows show no labels |
 | `NarrowWidth` | 60 | below this, one pane at a time |
-| `ShortHeight` | 12 | below this, the details box is hidden |
+| `ShortHeight` | 13 | below this, the details box is hidden |
 | `MinWidth` × `MinHeight` | 40 × 8 | below this, only the "too small" note |
 
 The screen is two panes side by side, a divider, then the status line. As the window shrinks:
 
 1. Narrower than 60: only the focused pane shows, at full width. `←` and `→` switch panes as usual.
-2. Shorter than 12: the details box goes away and the list takes its lines.
+2. Shorter than 13: the details box goes away and the list takes its lines.
 3. Smaller than 40 × 8: only `make the window bigger` and `needs 40×8`. Keys still work, so `q` quits.
+
+The agents pane lists the agents, then a `Divider`, a `Labels` heading (a `PaneHeader`, like `Agents` above it: Accent bold while the pane has focus) and one row per label (spec [0007](specs/0007-session-labels/index.md)). With no labels, the hint `n new label` stands under the heading. The cursor skips the divider, the heading and the hint. They turn pages together when they don't fit. A `Divider` and the Trash row stay at the bottom.
 
 ## Primitives
 
@@ -134,7 +141,6 @@ Draw shared pieces with these, from `internal/tui/ui`. Each takes the `theme.The
 | Function | Draws |
 |---|---|
 | `Row(t, left, right, width, selected, active)` | one list row: left parts, right parts at the end, marker and highlight when selected. `active` is whether its pane has focus. |
-| `SurfaceRow(t, left, right, width, selected)` | a row on the Surface background, filled through the gap and padding. Dialog choices. |
 | `Panel(t, title, lines, width, active)` | a heavy frame around lines, the title set into its top edge, each line filled to the frame. Border colored, or Accent when `active` (the focused panel). Two rows taller than lines. The details box and the command panel. |
 | `PaneHeader(t, title, focused)` | ` Agents`: Accent bold when focused, Muted bold when not. |
 | `Divider(t, width)` | `─` across the width, in Border. |
@@ -144,9 +150,10 @@ Draw shared pieces with these, from `internal/tui/ui`. Each takes the `theme.The
 | `KeyName(g, help)` | a help key with arrows from the glyph set: `up/down` becomes `↑/↓`. |
 | `StatusDot(t, status)` | the dot (or spinner frame) and text, colored by `OK`, `Busy` or `Error`. |
 | `StatusLine(t, status, width, bindings...)` | the status line: the status on the left, the key hints flush against the right edge, so they stay put while the status comes and goes. Hints that don't fit are left out from the end; with none left, the status is cut. |
-| `Choice(t, title, lead, choices, selected, keys, width)` | a `Dialog` whose body is lead lines, then one `SurfaceRow` per choice, the selected one marked and highlighted. |
-| `Dialog(t, title, body, keys, width)` | a rounded frame on Surface: title in Accent bold, body in Text (wrapped, never cut), key hints last. 24 to 50 cells wide. |
-| `Overlay(base, box, width, height)` | puts a box in the middle of a screen, keeping the rest visible. Never makes the screen bigger. |
+| `Choice(t, title, lead, choices, selected, keys, width)` | a `Dialog` whose body is lead lines, then one row per choice, drawn edge to edge: the selected one is highlighted through the padding and a card's edge cells, its marker in the cell before the text, so the text starts where the title does. |
+| `Pick(t, title, lead, line, rows, selected, note, keys, width)` | a `Choice` whose rows a typed line filters: a Muted lead line under the title saying what it is for, the line (a text input's view), rows with a right column, then a note, such as an error. The line sits on the `Field` band, which runs to the padding; draw the input with styles that inherit `Field`. Up to 64 cells wide; set the input's width from `PickLine(width)`, and trim the spaces it pads with, which have no background. |
+| `Dialog(t, title, body, keys, width)` | a box on Surface: title in Accent bold, body in Text (wrapped, never cut), key hints last, the title right under the top edge and two cells of padding inside the sides. Over a painted window it is a card whose edge is a ring of Surface cells, no glyph (some terminals draw block glyphs short of the cell and leave a seam); otherwise (16 colors, no color) a rounded line in Border, whose cells carry no background. 24 to 50 cells wide. |
+| `Overlay(base, box, width, height)` | puts a box in the middle of a screen, keeping the rest visible, and clears a margin around it (two cells at the sides, a line above and below) where there is room. Never makes the screen bigger. |
 | `EmptyState(t, message, hint, width, height)` | a message and a Muted hint, centered. Lines that don't fit are cut. |
 | `Width(s)`, `Fit(s, width, tail)` | how many columns text may take, and text cut to fit. Terminals disagree on emoji and Indic scripts (#21), so each character counts as the wider of its grapheme width and the sum of its codepoints' widths (how VTE and the JetBrains terminal draw skin tones, ZWJ emoji and Indic scripts). Flags in the JetBrains terminal, and tag flags, keycaps and zero-width spaces in its classic mode, are still drawn wider. Measure and cut agent text (titles, folders) with these, not `lipgloss.Width` or `helpers.Truncate`. |
 | `Clip(line, width)` | a drawn line, escape codes and all, cut to `width` columns as `Width` counts. `View` passes every frame line through it, because lipgloss pads panes by its own, narrower count. |
@@ -157,11 +164,16 @@ A row from `sessionlist` looks like this:
 
 ```go
 left := append([]theme.Part{star}, title...)
+left = append(left, theme.Part{Text: labels, Style: t.Muted})
 right := []theme.Part{{Text: ago, Style: t.Muted}}
 fmt.Fprint(w, ui.Row(t, left, right, m.Width(), index == m.Index(), d.active))
 ```
 
+`labels` is ` [bug-123] [work] +2`: the session's labels in the room the title leaves, or in a third of the row's room when the title is long.
+
 `e` uses `Choice` and `Overlay` for its dialog (`components/picker`): title `Move session`, the quoted title and agent as the lead, then `Save to file` and `Continue in <agent>` rows, keys `↑/↓ move · enter choose · o here · esc cancel`. While a dialog is open it takes every key, like the command bar; `ctrl+c` still quits.
+
+`l` uses `Pick` and `Overlay` for the labels popup (`components/labelpicker`, spec [0007](specs/0007-session-labels/index.md)): title `Labels`, the quoted session title and agent as the lead, as in the `e` dialog, the line `> search or name a new label` on the `Field` band from end to end, then every label with `✓` (Check, in Accent) on the session's and its count on the right in Muted (`1 session`, `3 sessions`, `unused`). A typed name no label has adds `+ create "<name>"` after the matches. Keys `↑/↓ move · enter add/remove · esc close`. A bad name shows its error in the note, in Error. Typing always goes to the line, so only the arrows move. Labels are deleted from the agents pane (`d` on a label row), not here.
 
 ## States
 
@@ -175,9 +187,12 @@ fmt.Fprint(w, ui.Row(t, left, right, m.Width(), index == m.Index(), d.active))
 | error | `●` in Error, then `error: <message>` |
 | search match | matched letters of the title in Match. Matches only in the folder, or in the part cut off, are not shown. |
 | agent has no sessions | `no sessions yet` · `start one in <Agent> and press r` |
+| labels popup, no labels yet | `no labels yet: type a name to make one`, in Muted, and only `esc close` |
+| label has no sessions | `no sessions with this label` · `l on a session adds it`; its row, like an agent's with none, is Muted |
 | search found nothing | `no matches for "<query>"` · `esc clears the search`, under the search box |
 | no agents | `no agents found` · `burrow-g reads ~/.claude, ~/.qoder, ~/.codex, …` |
 | details with no session | `no sessions` in Muted |
+| details, session without labels | the labels line is left empty; the box keeps its height |
 | window too small | `make the window bigger` · `needs 40×8` |
 
 **The spinner.** `statusbar` owns it. `Busy(text)` starts a new spinner and returns its first tick; calling it again while busy only changes the text. `OK`, `Error` and `Clear` stop it. `OK` returns the command that fades its message; return it from `Update` like any other. Ticks from a stopped or older spinner are dropped, so nothing redraws while idle. In `app.go`, batch the command `Busy` returns with the job it describes.

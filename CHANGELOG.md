@@ -4,6 +4,12 @@
 
 ### Added
 
+- Labels: `l` on a session opens a popup with every label, to search, add to the session or
+  take off it, or make a new one. Each label is a row under **Labels** in the agents pane that
+  lists its sessions from every agent; `n` there makes a label (the `label <name>` command) and
+  `d` deletes one from every session, after asking. Rows show up to three labels after the
+  title, then `+N`, the details box lists them, and `/` finds sessions by label. They are kept
+  only in burrow-G's index (#75).
 - Antigravity CLI (`agy`): its conversations are listed in an "Antigravity" row, resume with
   `agy --conversation <id>` in their folder, and can be continued in another agent or from one
   (`agy --prompt-interactive`). Save to file writes the whole conversation: prompts, replies
@@ -25,8 +31,20 @@
   iTerm2, and burrow-G waits up to a minute for the answer. The macOS ones are not tested on a
   Mac yet (#2).
 
+### Changed
+
+- Dialogs (`e`, `l`) are cards: a ring of their own color takes the place of the line, so
+  none of it shows outside the border any more, and a margin keeps the screen's text off them.
+  Rows line up with the title, the selection runs edge to edge, and the labels popup's search
+  line sits on an inset band. With 16 colors or no color they keep a rounded line, drawn on
+  the window.
+
 ### Fixed
 
+- Deleting the last session in a list moves the cursor to the one above it. Before, nothing was
+  selected until you moved.
+- A refresh error from any agent shows in the status bar, named after the agent. Before, only
+  the agent last selected could report one, and the others failed silently.
 - Codex: deleting a session moves every rollout file that carries its id, so a copy left
   behind no longer lists the session again; restore brings them all back (#100).
 - Opening the command bar while `d` asks `move … to the trash?` now cancels the question.
