@@ -29,12 +29,13 @@ func TestView_Session(t *testing.T) {
 	}
 }
 
+// Without labels the line is left out, and the box keeps its height.
 func TestView_NoLabels(t *testing.T) {
 	m := New(theme.Get(theme.Default, theme.Env{}))
 	m.Show(session.Session{ID: "a", LastUsed: time.Now()}, nil, nil)
-	lines := strings.Split(ansi.Strip(m.View()), "\n")
-	if last := lines[len(lines)-1]; len(lines) != theme.DetailsHeight || !strings.Contains(last, "labels") || !strings.Contains(last, "none") {
-		t.Errorf("last line = %q, want no labels", last)
+	v := ansi.Strip(m.View())
+	if n := strings.Count(v, "\n") + 1; n != theme.DetailsHeight || strings.Contains(v, "labels") || strings.Contains(v, "none") {
+		t.Errorf("%d lines, want %d and no labels line:\n%s", n, theme.DetailsHeight, v)
 	}
 }
 

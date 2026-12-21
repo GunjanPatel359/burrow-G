@@ -64,9 +64,9 @@ func (m Model) View() string {
 			"", // as tall as a listed session's
 		}, "\n")
 	}
-	labels := t.Muted.Render("none")
+	labels := "" // none: the line stays empty, so the box keeps its height
 	if len(m.labels) > 0 {
-		labels = t.Text.Render(fit(strings.Join(m.labels, ", ")))
+		labels = pad + t.Label.Render("labels") + t.Text.Render(fit(strings.Join(m.labels, ", ")))
 	}
 	lines := []string{
 		pad + t.Label.Render("id") + t.Text.Render(fit(s.ID)),
@@ -74,7 +74,7 @@ func (m Model) View() string {
 		pad + t.Label.Render("resume") + t.Text.Render(fit(strings.Join(m.resume, " "))),
 		pad + t.Label.Render("used") + t.Text.Render(helpers.TimeAgo(s.LastUsed, time.Now())) +
 			t.Muted.Render(" "+t.Glyph.Sep+" "+s.LastUsed.Format("2006-01-02 15:04")),
-		pad + t.Label.Render("labels") + labels,
+		labels,
 	}
 	return strings.Join(lines, "\n")
 }
