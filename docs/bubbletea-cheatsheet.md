@@ -328,7 +328,7 @@ Notice the root model holds **other models**. That nesting is the whole trick.
 |---|---|
 | `tea.WindowSizeMsg` | remember size, `resize()` every component |
 | `refreshedMsg` | reload agent counts; if it's the shown agent, reload its sessions; status ● refreshed |
-| `agentlist.SelectedMsg` | switch the right pane to that agent + background refresh (`selectRow`, `app.go:159`) |
+| `agentlist.SelectedMsg` | switch the right pane to that agent, label or the trash; an agent also gets a background refresh (`selectRow`, `app.go:706`) |
 | `openedMsg` | status "● opened … in a new tab" or the error |
 | `q` / `ctrl+c` | `tea.Quit` |
 | `r` | status refreshing…, return `refresh(agent)` |
@@ -351,7 +351,7 @@ While you type a search, every key goes to `sessionlist` — otherwise typing
        the list moves its cursor to "Qoder"
        the selected name changed → it returns a Cmd that produces SelectedMsg{"qoder"}
 4. Bubble Tea runs that Cmd → SelectedMsg{"qoder"} arrives in app.Update
-5. app.selectRow(SelectedMsg{Name: "qoder"}):
+5. app.selectRow(SelectedMsg{Name: "qoder"}):  // a label row loads its list, the trash row the trash
        m.agent = qoder source
        m.loadSessions()                    // Qoder rows from the DB (instant)
        m.status.Busy("refreshing…")
