@@ -82,11 +82,11 @@ func TestNew_SuggestsAllCommands(t *testing.T) {
 		names = append(names, r.Text)
 		keys[r.Text] = r.Key
 	}
-	if want := []string{"theme", "refresh", "help", "empty-trash", "quit"}; !reflect.DeepEqual(names, want) {
+	if want := []string{"theme", "refresh", "label", "help", "empty-trash", "quit"}; !reflect.DeepEqual(names, want) {
 		t.Fatalf("names = %v", names)
 	}
-	if keys["refresh"] != "r" {
-		t.Fatalf("refresh key = %q", keys["refresh"])
+	if keys["refresh"] != "r" || keys["label"] != "n" {
+		t.Fatalf("keys = %v", keys)
 	}
 }
 

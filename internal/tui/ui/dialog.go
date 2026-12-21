@@ -15,6 +15,7 @@ import (
 // never cuts its body; long lines wrap.
 func Dialog(t theme.Theme, title string, body []string, keys []key.Binding, bodyWidth int) string {
 	return frame(t, title, keys, dialogWidth(bodyWidth, 50), func(b *box) {
+		b.row("")
 		for _, line := range body {
 			b.text(t.Text, line)
 		}
@@ -25,6 +26,7 @@ func Dialog(t theme.Theme, title string, body []string, keys []key.Binding, body
 // choice, the selected one marked and highlighted like a list row.
 func Choice(t theme.Theme, title string, lead, choices []string, selected int, keys []key.Binding, bodyWidth int) string {
 	return frame(t, title, keys, dialogWidth(bodyWidth, 50), func(b *box) {
+		b.row("")
 		for _, line := range lead {
 			b.text(t.Text, line)
 		}
@@ -79,7 +81,6 @@ func dialogWidth(bodyWidth, widest int) int { return max(24, min(widest, bodyWid
 func frame(t theme.Theme, title string, keys []key.Binding, width int, body func(*box)) string {
 	b := &box{t: t, inner: width - 4} // two frame cells, one padding cell each side
 	b.text(t.Header, title)
-	b.row("")
 	body(b)
 	b.row("")
 	for _, line := range hintLines(t.Glyph, keys, b.inner) {

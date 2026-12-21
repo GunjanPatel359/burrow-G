@@ -7,7 +7,9 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/muesli/termenv"
 
 	"github.com/GunjanPatel359/burrow-G/internal/tui/theme"
 )
@@ -17,7 +19,6 @@ var (
 	down  = tea.KeyMsg{Type: tea.KeyDown}
 	enter = tea.KeyMsg{Type: tea.KeyEnter}
 	esc   = tea.KeyMsg{Type: tea.KeyEsc}
-	ctrlD = tea.KeyMsg{Type: tea.KeyCtrlD}
 )
 
 func runes(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
@@ -78,8 +79,8 @@ func TestOpen_ListsEveryLabel(t *testing.T) {
 			t.Errorf("row for %s = %q, want %q", name, l, count)
 		}
 	}
-	if !strings.Contains(screen(m), "Labels · Fix login redirect") || !strings.Contains(rowWith(m, "bug"), "▌") {
-		t.Errorf("want the title and the cursor on bug:\n%s", screen(m))
+	if !strings.Contains(screen(m), "│ Labels  ") || !strings.Contains(screen(m), "│ Fix login redirect  ") || !strings.Contains(rowWith(m, "bug"), "▌") {
+		t.Errorf("want the title, the session under it and the cursor on bug:\n%s", screen(m))
 	}
 }
 
@@ -109,12 +110,12 @@ func TestTyping_Filters(t *testing.T) {
 // clears the line. Names match like the index matches them: ASCII letters in
 // any case, other letters only as typed.
 func TestTyping_NewName(t *testing.T) {
-	m := typed(opened(), "  design   review ")
-	if l := rowWith(m, "create"); !strings.Contains(l, `+ create "design review"`) || !strings.Contains(l, "▌") {
+	m := typed(opened(), "  dev   docs ")
+	if l := rowWith(m, "create"); !strings.Contains(l, `+ create "dev docs"`) || !strings.Contains(l, "▌") {
 		t.Errorf("want the create row selected:\n%s", screen(m))
 	}
 	m, cmd := m.Update(enter)
-	if got := msgOf(cmd); got != (ToggleMsg{Name: "design review"}) {
+	if got := msgOf(cmd); got != (ToggleMsg{Name: "dev docs"}) {
 		t.Errorf("got %#v", got)
 	}
 	if !strings.Contains(screen(m), "search or name a new label") {
@@ -153,9 +154,9 @@ func TestTyping_BadName(t *testing.T) {
 			t.Errorf("%q: cmd %v, want %q shown:\n%s", c.name, cmd, c.why, screen(m))
 		}
 	}
-	m := typed(opened(), strings.Repeat("x", 50))
-	if !strings.Contains(screen(m), `"`+strings.Repeat("x", 40)+`"`) {
-		t.Errorf("a name stops at 40 characters:\n%s", screen(m))
+	m := typed(opened(), strings.Repeat("x", 20))
+	if !strings.Contains(screen(m), `"`+strings.Repeat("x", 15)+`"`) || strings.Contains(screen(m), strings.Repeat("x", 16)) {
+		t.Errorf("a name stops at 15 characters:\n%s", screen(m))
 	}
 }
 
@@ -168,34 +169,6 @@ func TestEsc(t *testing.T) {
 	m, cmd = m.Update(esc)
 	if msgOf(cmd) != (ClosedMsg{}) || m.Opened() {
 		t.Errorf("esc on an empty line: %#v, opened %v", msgOf(cmd), m.Opened())
-	}
-}
-
-// ctrl+d asks, in the popup, to delete the label under the cursor; only y does.
-func TestCtrlD_AsksFirst(t *testing.T) {
-	m := opened()
-	m, _ = m.Update(down)
-	m, cmd := m.Update(ctrlD)
-	if cmd != nil || !strings.Contains(screen(m), `delete label "client x"? 3 sessions have it`) {
-		t.Errorf("want the question:\n%s", screen(m))
-	}
-	if _, cmd := m.Update(runes("y")); msgOf(cmd) != (DeleteMsg{Name: "client x"}) {
-		t.Errorf("y: %#v", msgOf(cmd))
-	}
-	m, cmd = m.Update(runes("n"))
-	if cmd != nil || strings.Contains(screen(m), "delete label") || strings.Contains(screen(m), "> n") {
-		t.Errorf("n should only answer no:\n%s", screen(m))
-	}
-
-	m = typed(opened(), "new one")
-	if m, cmd := m.Update(ctrlD); cmd != nil || strings.Contains(screen(m), "delete label") {
-		t.Errorf("ctrl+d on the create row asked:\n%s", screen(m))
-	}
-	m = opened()
-	m, _ = m.Update(down)
-	m, _ = m.Update(down) // idle
-	if m, _ := m.Update(ctrlD); !strings.Contains(screen(m), `delete label "idle"?`) || strings.Contains(screen(m), "idle\"? 0") {
-		t.Errorf("an unused label has no count in the question:\n%s", screen(m))
 	}
 }
 
@@ -256,7 +229,7 @@ func TestNoLabels(t *testing.T) {
 // placeholder or a long name typed.
 func TestView_Width(t *testing.T) {
 	for _, w := range []int{30, 60, 100, 200} {
-		for _, text := range []string{"", strings.Repeat("ab ", 20)} {
+		for _, text := range []string{"", strings.Repeat("ab ", 8)} {
 			m := typed(openedAt(w, 40), text)
 			lines := strings.Split(m.View(), "\n")
 			want := ansi.StringWidth(lines[0])
@@ -277,10 +250,10 @@ func TestHints(t *testing.T) {
 	if v := screen(m); strings.Contains(v, "enter") || !strings.Contains(v, "esc close") {
 		t.Errorf("want only esc:\n%s", v)
 	}
-	if v := screen(typed(m, "new")); !strings.Contains(v, "enter create") || strings.Contains(v, "ctrl+d") {
-		t.Errorf("want enter create and no ctrl+d:\n%s", v)
+	if v := screen(typed(m, "new")); !strings.Contains(v, "enter create") {
+		t.Errorf("want enter create:\n%s", v)
 	}
-	if v := screen(opened()); !strings.Contains(v, "enter add/remove · ctrl+d delete · esc close") {
+	if v := screen(opened()); !strings.Contains(v, "enter add/remove · esc close") || strings.Contains(v, "ctrl+d") {
 		t.Errorf("want every key:\n%s", v)
 	}
 }
@@ -297,5 +270,39 @@ func TestTyping_PartSearches(t *testing.T) {
 	}
 	if _, cmd := m.Update(enter); msgOf(cmd) != (ToggleMsg{Name: "client x"}) {
 		t.Errorf("enter: %#v, want client x", msgOf(cmd))
+	}
+}
+
+// The search line is drawn on the popup's background from end to end: the
+// text input's own padding used to leave the terminal's background showing.
+func TestSearchLine_OnSurface(t *testing.T) {
+	old := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(old) })
+	for _, text := range []string{"", "wo"} {
+		m := typed(opened(), text)
+		var line string
+		for l := range strings.SplitSeq(m.View(), "\n") {
+			if strings.Contains(ansi.Strip(l), "> ") {
+				line = l
+			}
+		}
+		// After each reset, the next cell must set the background again.
+		for _, chunk := range strings.Split(line, "\x1b[0m")[1:] {
+			if chunk != "" && (!strings.HasPrefix(chunk, "\x1b[") || !strings.Contains(chunk[:strings.Index(chunk, "m")], "48;2;")) {
+				t.Errorf("typed %q: %q is drawn without the popup's background", text, ansi.Strip(chunk))
+			}
+		}
+	}
+}
+
+// A long session title is cut to one line, so the popup's height holds.
+func TestView_LongLeadIsOneLine(t *testing.T) {
+	m := New(theme.Get(theme.Default, theme.Env{}))
+	m.SetSize(60, 20)
+	m.Open(strings.Repeat("long title ", 20), all, nil)
+	lines := strings.Split(ansi.Strip(m.View()), "\n")
+	if !strings.Contains(lines[2], "long title") || strings.Contains(lines[3], "long title") || !strings.Contains(lines[2], "…") {
+		t.Errorf("want the lead on one line, cut:\n%s", strings.Join(lines, "\n"))
 	}
 }

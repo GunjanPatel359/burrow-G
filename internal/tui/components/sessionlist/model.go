@@ -27,7 +27,8 @@ var searchKey = key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "search"))
 type item struct {
 	s      session.Session
 	home   string
-	labels []string
+	labels []string // all of them, for search
+	shown  []string // the ones its row may show
 }
 
 // FilterValue is what search looks in. The title comes first: titleParts
@@ -44,6 +45,7 @@ type Model struct {
 	w, h    int
 	right   func(session.Session) string // the right column; nil is how long ago it was used
 	labels  map[string][]string          // by Session.Key
+	open    string                       // the label whose list this is, or ""
 }
 
 func New(t theme.Theme, home string) Model {
@@ -61,13 +63,22 @@ func New(t theme.Theme, home string) Model {
 	return Model{list: l, theme: t, home: home}
 }
 
-// SetLabels gives the labels, by Session.Key, of the sessions set next.
-func (m *Model) SetLabels(labels map[string][]string) { m.labels = labels }
+// SetLabels gives the labels, by Session.Key, of the sessions set next. Rows
+// leave out open, the label whose list this is: every session there has it.
+func (m *Model) SetLabels(labels map[string][]string, open string) {
+	m.labels, m.open = labels, open
+}
 
 func (m *Model) SetSessions(sessions []session.Session) {
 	items := make([]list.Item, len(sessions))
 	for i, s := range sessions {
-		items[i] = item{s: s, home: m.home, labels: m.labels[s.Key()]}
+		it := item{s: s, home: m.home, labels: m.labels[s.Key()]}
+		for _, l := range it.labels {
+			if l != m.open {
+				it.shown = append(it.shown, l)
+			}
+		}
+		items[i] = it
 	}
 	// With a search applied, SetItems returns the new search results as a
 	// command; run it now so the list never shows up empty.
@@ -116,6 +127,13 @@ func (m *Model) redraw() {
 }
 
 func (m *Model) ResetCursor() { m.list.ResetSelected() }
+
+// ClearSearch shows the whole list again, as esc does.
+func (m *Model) ClearSearch() {
+	m.list.ResetFilter()
+	m.list.SetShowFilter(false)
+	m.fit()
+}
 
 // Select moves the cursor to the session with this key, if it is shown.
 func (m *Model) Select(key string) {
@@ -188,7 +206,7 @@ func (d delegate) Render(w io.Writer, m list.Model, index int, li list.Item) {
 	if m.Width() >= theme.RowLabelsFrom {
 		// A long title still leaves a third of the room to the labels.
 		title, _ := collapse(s.Title)
-		labels = rowLabels(it.labels, max(room-ui.Width(title), room/3), t.Glyph.Ellipsis)
+		labels = rowLabels(it.shown, max(room-ui.Width(title), room/3), t.Glyph.Ellipsis)
 	}
 	title := titleParts(t, s.Title, m.MatchesForItem(index), room-ui.Width(labels))
 

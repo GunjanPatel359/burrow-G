@@ -120,3 +120,19 @@ func TestHintsStayPut(t *testing.T) {
 		t.Errorf("hints at %d with a message, %d without", got, idle)
 	}
 }
+
+func TestFailed(t *testing.T) {
+	m := New(theme.Get(theme.Default, theme.Env{}))
+	m.Busy("refreshing…")
+	if m.Failed() {
+		t.Error("busy is not failed")
+	}
+	m.Error(errors.New("db locked"))
+	if !m.Failed() {
+		t.Error("an error shown is failed")
+	}
+	m.Clear()
+	if m.Failed() {
+		t.Error("cleared is not failed")
+	}
+}

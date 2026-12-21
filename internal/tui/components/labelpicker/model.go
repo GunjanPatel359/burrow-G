@@ -1,10 +1,11 @@
 // Package labelpicker is the popup l opens on a session (spec 0007): every
-// label, filtered by what is typed, to add to the session or take off it, to
-// make or to delete. While open it takes every key; typing always goes to its
-// line, so only the arrows move.
+// label, filtered by what is typed, to add to the session or take off it, or
+// to make. While open it takes every key; typing always goes to its line, so
+// only the arrows move. Labels are deleted from the agents pane.
 package labelpicker
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/GunjanPatel359/burrow-G/internal/label"
 	"github.com/GunjanPatel359/burrow-G/internal/tui/theme"
 	"github.com/GunjanPatel359/burrow-G/internal/tui/ui"
 )
@@ -27,9 +29,6 @@ type Label struct {
 // name no label has is made first. The popup stays open.
 type ToggleMsg struct{ Name string }
 
-// DeleteMsg deletes the label from every session; it was asked and answered.
-type DeleteMsg struct{ Name string }
-
 // ClosedMsg is sent when the popup closes.
 type ClosedMsg struct{}
 
@@ -37,15 +36,12 @@ type ClosedMsg struct{}
 const maxRows = 8
 
 var keys = struct {
-	Up, Down, Toggle, Create, Delete, Yes, No, Close key.Binding
+	Up, Down, Toggle, Create, Close key.Binding
 }{
 	Up:     key.NewBinding(key.WithKeys("up")),
 	Down:   key.NewBinding(key.WithKeys("down")),
 	Toggle: key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "add/remove")),
 	Create: key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "create")),
-	Delete: key.NewBinding(key.WithKeys("ctrl+d"), key.WithHelp("ctrl+d", "delete")),
-	Yes:    key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "delete")),
-	No:     key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "no")),
 	Close:  key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "close")),
 }
 
@@ -61,13 +57,12 @@ type row struct {
 type Model struct {
 	theme  theme.Theme
 	input  textinput.Model
-	title  string
+	lead   string // which session, under the title
 	all    []Label
 	has    []string // the session's labels
 	rows   []row    // what the line leaves of all
 	cursor int
 	top    int    // first row shown
-	asking string // the label ctrl+d asked to delete, "" if none
 	err    error  // why the typed name can't be a label
 	want   string // the label the cursor goes to when SetLabels brings it
 	opened bool
@@ -78,7 +73,7 @@ func New(t theme.Theme) Model {
 	in := textinput.New()
 	in.Prompt = "> "
 	in.Placeholder = "search or name a new label"
-	in.CharLimit = maxName
+	in.CharLimit = label.Max
 	m := Model{input: in}
 	m.SetTheme(t)
 	return m
@@ -102,10 +97,11 @@ func (m *Model) SetSize(w, h int) {
 	m.input.Width = max(ui.PickLine(w)-ui.Width(m.input.Prompt)-1, 1)
 }
 
-// Open shows every label for the session titled title, ✓ on the ones it has.
-func (m *Model) Open(title string, all []Label, has []string) {
-	m.title = strings.Join(strings.Fields(title), " ")
-	m.opened, m.asking, m.err, m.want = true, "", nil, ""
+// Open shows every label, ✓ on the ones the session has. lead says which
+// session, under the title.
+func (m *Model) Open(lead string, all []Label, has []string) {
+	m.lead = strings.Join(strings.Fields(lead), " ")
+	m.opened, m.err, m.want = true, nil, ""
 	m.input.SetValue("")
 	m.input.Focus()
 	m.all, m.has = all, has
@@ -132,14 +128,6 @@ func (m *Model) SetLabels(all []Label, has []string) {
 func (m Model) Opened() bool { return m.opened }
 
 func (m Model) Update(msg tea.KeyMsg) (Model, tea.Cmd) {
-	if m.asking != "" { // any key answers; only y deletes
-		name := m.asking
-		m.asking = ""
-		if key.Matches(msg, keys.Yes) {
-			return m, func() tea.Msg { return DeleteMsg{Name: name} }
-		}
-		return m, nil
-	}
 	switch {
 	case key.Matches(msg, keys.Close):
 		if m.input.Value() != "" {
@@ -157,10 +145,6 @@ func (m Model) Update(msg tea.KeyMsg) (Model, tea.Cmd) {
 		m.cursor = max(min(m.cursor+1, len(m.rows)-1), 0)
 	case key.Matches(msg, keys.Toggle):
 		return m.toggle()
-	case key.Matches(msg, keys.Delete):
-		if m.cursor < len(m.rows) && !m.rows[m.cursor].create {
-			m.asking = m.rows[m.cursor].Name
-		}
 	default:
 		before := m.input.Value()
 		var cmd tea.Cmd
@@ -183,7 +167,7 @@ func (m Model) toggle() (Model, tea.Cmd) {
 	}
 	r := m.rows[m.cursor]
 	if r.create {
-		name, err := cleanName(m.input.Value())
+		name, err := label.Name(m.input.Value())
 		if err != nil {
 			m.err = err
 			return m, nil
@@ -200,7 +184,10 @@ func (m Model) toggle() (Model, tea.Cmd) {
 // label the line names, or the first row.
 func (m *Model) filter() {
 	shown := strings.Join(strings.Fields(m.input.Value()), " ")
-	name, err := cleanName(shown)
+	name, err := label.Name(shown)
+	if errors.Is(err, label.ErrNoName) { // nothing visible typed: no row to make it
+		name, err = "", nil
+	}
 	typed := strings.ToLower(shown) // a bad name still filters: nothing matches it
 	m.rows = m.rows[:0]
 	m.cursor, m.top = 0, 0
@@ -234,7 +221,9 @@ func (m *Model) scroll() {
 // View is the popup, to draw over the screen.
 func (m Model) View() string {
 	t := m.theme
-	shown := max(1, min(maxRows, m.h-12))
+	// 11 lines go around the rows (frame, title, lead, line, note, hints and the
+	// blanks between); two more keep the status bar in view.
+	shown := max(1, min(maxRows, m.h-13))
 	top := m.top
 	if m.cursor >= top+shown {
 		top = m.cursor - shown + 1
@@ -245,7 +234,7 @@ func (m Model) View() string {
 		rows = append(rows, m.drawRow(r))
 	}
 
-	hints := []key.Binding{move, keys.Toggle, keys.Delete, keys.Close}
+	hints := []key.Binding{move, keys.Toggle, keys.Close}
 	switch {
 	case len(m.rows) == 0:
 		hints = []key.Binding{keys.Close}
@@ -254,16 +243,16 @@ func (m Model) View() string {
 	}
 	var note theme.Part
 	switch {
-	case m.asking != "":
-		note = theme.Part{Text: m.question(), Style: t.Text}
-		hints = []key.Binding{keys.Yes, keys.No}
 	case m.err != nil:
 		note = theme.Part{Text: m.err.Error(), Style: t.Error}
 	case len(m.all) == 0 && len(m.rows) == 0:
 		note = theme.Part{Text: "no labels yet: type a name to make one", Style: t.Muted}
 	}
-	title := "Labels " + t.Glyph.Sep + " " + ui.Fit(m.title, 40, t.Glyph.Ellipsis)
-	return ui.Pick(t, title, m.input.View(), rows, m.cursor-top, note, hints, m.w)
+	lead := ui.Fit(m.lead, ui.PickLine(m.w), t.Glyph.Ellipsis) // one line: shown counts on it
+	// The input pads its placeholder with spaces in no color, which would
+	// show the terminal's background through the popup; the box pads instead.
+	line := strings.TrimRight(m.input.View(), " ")
+	return ui.Pick(t, "Labels", lead, line, rows, m.cursor-top, note, hints, m.w)
 }
 
 func (m Model) drawRow(r row) ui.PickRow {
@@ -285,17 +274,16 @@ func (m Model) drawRow(r row) ui.PickRow {
 	return ui.PickRow{Left: []theme.Part{mark, {Text: r.Name}}, Right: []theme.Part{{Text: count, Style: t.Muted}}}
 }
 
-// question asks to delete m.asking, with how many sessions lose it.
-func (m Model) question() string {
-	q := fmt.Sprintf("delete label %q?", m.asking)
-	for _, l := range m.all {
-		switch {
-		case l.Name != m.asking:
-		case l.Count == 1:
-			q += " 1 session has it"
-		case l.Count > 1:
-			q += fmt.Sprintf(" %d sessions have it", l.Count)
+// sameName compares names as the index does (COLLATE NOCASE): ASCII letters
+// in any case, every other character as it is. strings.EqualFold folds more,
+// and would hide the row that makes "Éte" next to "éte".
+func sameName(a, b string) bool { return asciiLower(a) == asciiLower(b) }
+
+func asciiLower(s string) string {
+	return strings.Map(func(r rune) rune {
+		if 'A' <= r && r <= 'Z' {
+			return r + 'a' - 'A'
 		}
-	}
-	return q
+		return r
+	}, s)
 }

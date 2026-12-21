@@ -18,10 +18,13 @@ func TestPick(t *testing.T) {
 		{Left: []theme.Part{{Text: "✓ "}, {Text: "client x"}}, Right: []theme.Part{{Text: "3 sessions"}}},
 		{Left: []theme.Part{{Text: "  "}, {Text: strings.Repeat("long name ", 8)}}, Right: []theme.Part{{Text: "unused"}}},
 	}
-	box := Pick(th, "Labels · Fix login", "› cli", rows, 1, theme.Part{Text: "a note"}, []key.Binding{yes}, 200)
+	box := Pick(th, "Labels", `"Fix login" · Claude Code`, "› cli", rows, 1, theme.Part{Text: "a note"}, []key.Binding{yes}, 200)
 	lines := strings.Split(box, "\n")
 	text := visible(box)
-	for _, want := range []string{"Labels · Fix login", "› cli", "✓ client x", "3 sessions", "long name long", "…", "unused", "a note", "y delete"} {
+	if lines[1] == "" || !strings.Contains(visible(lines[1]), "Labels") || !strings.Contains(visible(lines[2]), `"Fix login" · Claude Code`) {
+		t.Errorf("want the lead right under the title:\n%s", text)
+	}
+	for _, want := range []string{"› cli", "✓ client x", "3 sessions", "long name long", "…", "unused", "a note", "y delete"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("box lost %q:\n%s", want, text)
 		}
@@ -38,7 +41,7 @@ func TestPick(t *testing.T) {
 			t.Errorf("the selected row has no marker: %q", visible(l))
 		}
 	}
-	if n := len(strings.Split(visible(Pick(th, "t", "›", rows, 0, theme.Part{}, nil, 30)), "\n")[0]); n == 0 {
+	if n := len(strings.Split(visible(Pick(th, "t", "", "›", rows, 0, theme.Part{}, nil, 30)), "\n")[0]); n == 0 {
 		t.Error("no box on a narrow screen")
 	}
 }
