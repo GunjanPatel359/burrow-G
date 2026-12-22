@@ -4,14 +4,18 @@ package wezterm
 import (
 	"path/filepath"
 	"strings"
+
+	"github.com/GunjanPatel359/burrow-G/internal/terminal"
 )
 
 // Terminal opens a new tab in the WezTerm window burrow-G runs in. Output runs
 // wezterm and returns what it printed (terminal.Output); Getenv finds the
-// wezterm program. Tests fake both.
+// wezterm program and PATH; LookPath finds sh for PATH (exec.LookPath). Tests
+// fake all three.
 type Terminal struct {
-	Output func(name string, args ...string) (string, error)
-	Getenv func(string) string
+	Output   func(name string, args ...string) (string, error)
+	Getenv   func(string) string
+	LookPath func(string) (string, error)
 }
 
 func (Terminal) Name() string { return "wezterm" }
@@ -27,7 +31,8 @@ func (Terminal) NewTabs() bool { return true }
 // OpenTab spawns the tab, then titles it: spawn has no title option.
 func (t Terminal) OpenTab(dir, title string, argv []string) error {
 	exe := program(t.Getenv)
-	pane, err := t.Output(exe, spawnArgs(dir, argv)...)
+	cmd := terminal.WithPath(t.LookPath, t.Getenv("PATH"), argv)
+	pane, err := t.Output(exe, spawnArgs(dir, cmd)...)
 	if err != nil {
 		return err
 	}
@@ -44,6 +49,8 @@ func program(getenv func(string) string) string {
 	return "wezterm"
 }
 
+// spawnArgs passes argv, already wrapped with burrow-G's PATH when needed:
+// WezTerm spawns tabs with its own PATH, where the agent may not be found.
 func spawnArgs(dir string, argv []string) []string {
 	return append([]string{"cli", "spawn", "--cwd", dir, "--"}, argv...)
 }

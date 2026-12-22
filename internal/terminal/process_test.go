@@ -24,6 +24,19 @@ func TestRun_ReturnsErrorOutput(t *testing.T) {
 	}
 }
 
+// The Automation prompt needs a person to answer, so it gets much longer than Run.
+func TestRunPrompt(t *testing.T) {
+	if promptLimit <= runLimit {
+		t.Errorf("promptLimit %v must be longer than runLimit %v", promptLimit, runLimit)
+	}
+	if err := RunPrompt("true"); err != nil {
+		t.Errorf("success: got %v", err)
+	}
+	if err := RunPrompt("sh", "-c", "echo 'not authorized' >&2; exit 1"); err == nil || err.Error() != "sh: not authorized" {
+		t.Errorf("got %v, want the program's error output", err)
+	}
+}
+
 // A stuck tmux server never answers; Run must give up instead of leaving the status line waiting.
 func TestRunWithin_GivesUp(t *testing.T) {
 	begin := time.Now()

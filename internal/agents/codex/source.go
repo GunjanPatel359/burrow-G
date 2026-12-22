@@ -55,7 +55,7 @@ func (c Source) List() ([]session.Session, error) {
 			return nil
 		}
 		r, err := parseFile(path)
-		if err != nil || r.ID == "" || r.Subagent {
+		if err != nil || r.ID == "" || r.Cwd == "" || r.Subagent {
 			return nil
 		}
 

@@ -41,6 +41,31 @@ func TestList(t *testing.T) {
 	}
 }
 
+// A session without a folder has nowhere to resume, so it is not listed.
+func TestList_SkipsEmptyCwd(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, "sessions", "2026", "11", "01")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, meta := range map[string]string{
+		"rollout-none.jsonl":  `{"type":"session_meta","payload":{"id":"n1","source":"cli"}}`,
+		"rollout-empty.jsonl": `{"type":"session_meta","payload":{"id":"n2","cwd":"","source":"cli"}}`,
+		"rollout-ok.jsonl":    `{"type":"session_meta","payload":{"id":"ok","cwd":"/tmp/c","source":"cli"}}`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(meta+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := (Source{Home: home}).List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].ID != "ok" {
+		t.Errorf("List() = %+v, want only ok", got)
+	}
+}
+
 func TestList_NoSessionsFolder(t *testing.T) {
 	if _, err := (Source{Home: t.TempDir()}).List(); !errors.Is(err, agents.ErrMissing) {
 		t.Errorf("err = %v, want agents.ErrMissing", err)

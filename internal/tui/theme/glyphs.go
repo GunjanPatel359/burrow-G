@@ -5,6 +5,7 @@ package theme
 type GlyphSet struct {
 	Marker   string // selected row
 	Star     string // bookmark
+	Check    string // a label the session has
 	Dot      string // status
 	Warn     string // an agent whose last refresh failed
 	VLine    string
@@ -30,6 +31,7 @@ type Spinner struct {
 var Unicode = GlyphSet{
 	Marker:   "▌",
 	Star:     "✸",
+	Check:    "✓",
 	Dot:      "●",
 	Warn:     "!",
 	VLine:    "│",
@@ -49,6 +51,7 @@ var Unicode = GlyphSet{
 var ASCII = GlyphSet{
 	Marker:   ">",
 	Star:     "*",
+	Check:    "x",
 	Dot:      "o",
 	Warn:     "!",
 	VLine:    "|",

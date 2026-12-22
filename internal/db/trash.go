@@ -14,8 +14,8 @@ type Trashed struct {
 }
 
 // Trash records s as deleted at the given time and drops it from the
-// sessions list, together. The bookmark stays, so a restore brings it back.
-// A row left by a failed restore is replaced, so the session can be deleted
+// sessions list, together. The bookmark and labels stay, so a restore brings them
+// back. A row left by a failed restore is replaced, so the session can be deleted
 // again (#77).
 func (d *DB) Trash(s session.Session, at time.Time) error {
 	tx, err := d.sql.Begin()
@@ -77,8 +77,9 @@ func (d *DB) Untrash(s session.Session) error {
 	return tx.Commit()
 }
 
-// Purge forgets s for good once its files are gone: the trash row and the
-// bookmark, unless s is listed again (a failed restore, #77).
+// Purge forgets s for good once its files are gone: the trash row, the
+// bookmark and the labels, the last two unless s is listed again (a failed
+// restore, #77).
 func (d *DB) Purge(s session.Session) error {
 	tx, err := d.sql.Begin()
 	if err != nil {
@@ -90,6 +91,10 @@ func (d *DB) Purge(s session.Session) error {
 		return err
 	}
 	if _, err := tx.Exec(`DELETE FROM bookmarks WHERE agent = ? AND id = ?
+		AND NOT EXISTS (SELECT 1 FROM sessions WHERE agent = ? AND id = ?)`, s.Agent, s.ID, s.Agent, s.ID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM labels WHERE agent = ? AND id = ?
 		AND NOT EXISTS (SELECT 1 FROM sessions WHERE agent = ? AND id = ?)`, s.Agent, s.ID, s.Agent, s.ID); err != nil {
 		return err
 	}

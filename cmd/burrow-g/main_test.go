@@ -98,6 +98,14 @@ func TestTerminalsOrder(t *testing.T) {
 		// gnome-terminal passes KONSOLE_DBUS_SESSION on to its tabs: Konsole wins (a known limit, in the README).
 		{"GNOME Terminal started from Konsole", map[string]string{"KONSOLE_DBUS_SESSION": konsoleSession, "GNOME_TERMINAL_SCREEN": gnomeScreen}, "konsole"},
 		{"screen in Konsole", map[string]string{"KONSOLE_DBUS_SESSION": konsoleSession, "STY": "1234.pts-0.host"}, "plain"},
+		{"macOS Terminal", map[string]string{"TERM_PROGRAM": "Apple_Terminal"}, "macos"},
+		{"iTerm2", map[string]string{"TERM_PROGRAM": "iTerm.app"}, "macos"},
+		{"VS Code in macOS Terminal", map[string]string{"TERM_PROGRAM": "vscode"}, "plain"},
+		{"ssh from macOS Terminal", map[string]string{"TERM_PROGRAM": "Apple_Terminal", "SSH_CONNECTION": "10.0.0.2 5 10.0.0.1 22"}, "plain"},
+		{"screen in macOS Terminal", map[string]string{"TERM_PROGRAM": "Apple_Terminal", "STY": "1234.pts-0.host"}, "plain"},
+		// Programs started from Terminal.app inherit TERM_PROGRAM; the inner terminal wins.
+		{"WezTerm started from macOS Terminal", map[string]string{"TERM_PROGRAM": "Apple_Terminal", "WEZTERM_PANE": "0"}, "wezterm"},
+		{"GNOME Terminal started from macOS Terminal", map[string]string{"TERM_PROGRAM": "Apple_Terminal", "GNOME_TERMINAL_SCREEN": gnomeScreen}, "gnome-terminal"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

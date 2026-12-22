@@ -16,16 +16,34 @@ func TestView_Session(t *testing.T) {
 	m := New(theme.Get(theme.Default, theme.Env{}))
 	m.SetWidth(80)
 	s := session.Session{ID: "aaa-111", Dir: "/tmp/proj", LastUsed: time.Now().Add(-2 * time.Hour)}
-	m.Show(s, []string{"claude", "--resume", "aaa-111"})
+	m.Show(s, []string{"claude", "--resume", "aaa-111"}, []string{"burrow-g", "client x"})
 
 	v := m.View()
-	for _, want := range []string{"aaa-111", "/tmp/proj", "claude --resume aaa-111", "2 hours ago"} {
+	for _, want := range []string{"burrow-g, client x", "aaa-111", "/tmp/proj", "claude --resume aaa-111", "2 hours ago"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("view is missing %q:\n%s", want, v)
 		}
 	}
 	if n := strings.Count(v, "\n") + 1; n != theme.DetailsHeight {
 		t.Errorf("view has %d lines, want %d", n, theme.DetailsHeight)
+	}
+}
+
+// Without labels the line is left out, and the box keeps its height.
+func TestView_NoLabels(t *testing.T) {
+	m := New(theme.Get(theme.Default, theme.Env{}))
+	m.Show(session.Session{ID: "a", LastUsed: time.Now()}, nil, nil)
+	v := ansi.Strip(m.View())
+	if n := strings.Count(v, "\n") + 1; n != theme.DetailsHeight || strings.Contains(v, "labels") || strings.Contains(v, "none") {
+		t.Errorf("%d lines, want %d and no labels line:\n%s", n, theme.DetailsHeight, v)
+	}
+}
+
+func TestView_Trashed(t *testing.T) {
+	m := New(theme.Get(theme.Default, theme.Env{}))
+	m.ShowTrashed(session.Session{ID: "a", Agent: "claude"}, time.Now(), time.Now())
+	if n := strings.Count(m.View(), "\n") + 1; n != theme.DetailsHeight {
+		t.Errorf("trashed view has %d lines, want %d", n, theme.DetailsHeight)
 	}
 }
 
@@ -48,7 +66,7 @@ func TestView_WideTextFits(t *testing.T) {
 	m := New(theme.Get(theme.Default, theme.Env{}))
 	m.SetWidth(40)
 	dir := "/home/u/" + strings.Repeat("项目", 20)
-	m.Show(session.Session{ID: "aaa-111", Dir: dir, LastUsed: time.Now()}, []string{"claude", "--resume", "👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼"})
+	m.Show(session.Session{ID: "aaa-111", Dir: dir, LastUsed: time.Now()}, []string{"claude", "--resume", "👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼👍🏼"}, []string{strings.Repeat("👍🏼", 30)})
 
 	for _, line := range strings.Split(m.View(), "\n") {
 		w := 0

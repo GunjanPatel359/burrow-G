@@ -26,18 +26,6 @@ func Row(t theme.Theme, left, right []theme.Part, width int, selected, active bo
 	return marker + line(base, left, right, width) + " "
 }
 
-// SurfaceRow is a Row on the Surface background, for dialog choices. The fill
-// runs through the gap and the padding too.
-func SurfaceRow(t theme.Theme, left, right []theme.Part, width int, selected bool) string {
-	base := t.Surface.Inherit(t.Text)
-	marker := base.Render(" ")
-	if selected {
-		base = t.Selected
-		marker = t.Marker.Inherit(t.Surface).Render(t.Glyph.Marker)
-	}
-	return marker + line(base, left, right, width) + base.Render(" ")
-}
-
 // line is a row between its marker column and its last cell: parts, a gap, parts.
 func line(base lipgloss.Style, left, right []theme.Part, width int) string {
 	draw := func(parts []theme.Part) (string, int) {

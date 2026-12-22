@@ -11,7 +11,7 @@ The engine behind `ctrl+k`: it parses a line like `theme nord @agent:claude`, ch
 | `command.go` | `Command`, `Arg`, `Input`, `Env`, `Service`, `Match`, `Usage` |
 | `parse.go`, `run.go`, `suggest.go` | read a line (quotes, `@tag:value`), run it, suggest and complete |
 | `commands/commands.go` | `New`: the list of every command |
-| `commands/<name>.go` | one command each: `theme`, `refresh`, `empty-trash`, `help`, `quit` |
+| `commands/<name>.go` | one command each: `theme`, `refresh`, `label` (makes a label; the `l` popup does the rest, spec 0007), `empty-trash`, `help`, `quit` |
 | `event/event.go` | events a command returns, and `All` |
 
 ## Conventions
