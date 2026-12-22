@@ -25,12 +25,16 @@ import (
 var searchKey = key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "search"))
 
 type item struct {
-	s    session.Session
-	home string
+	s      session.Session
+	home   string
+	labels []string // all of them, for search
+	shown  []string // the ones its row may show
 }
 
+// FilterValue is what search looks in. The title comes first: titleParts
+// marks matches by their place in it.
 func (i item) FilterValue() string {
-	return i.s.Title + " " + helpers.ShortPath(i.s.Dir, i.home)
+	return i.s.Title + " " + helpers.ShortPath(i.s.Dir, i.home) + " " + strings.Join(i.labels, " ")
 }
 
 type Model struct {
@@ -40,6 +44,8 @@ type Model struct {
 	home    string
 	w, h    int
 	right   func(session.Session) string // the right column; nil is how long ago it was used
+	labels  map[string][]string          // by Session.Key
+	open    string                       // the label whose list this is, or ""
 }
 
 func New(t theme.Theme, home string) Model {
@@ -57,15 +63,31 @@ func New(t theme.Theme, home string) Model {
 	return Model{list: l, theme: t, home: home}
 }
 
+// SetLabels gives the labels, by Session.Key, of the sessions set next. Rows
+// leave out open, the label whose list this is: every session there has it.
+func (m *Model) SetLabels(labels map[string][]string, open string) {
+	m.labels, m.open = labels, open
+}
+
 func (m *Model) SetSessions(sessions []session.Session) {
 	items := make([]list.Item, len(sessions))
 	for i, s := range sessions {
-		items[i] = item{s: s, home: m.home}
+		it := item{s: s, home: m.home, labels: m.labels[s.Key()]}
+		for _, l := range it.labels {
+			if l != m.open {
+				it.shown = append(it.shown, l)
+			}
+		}
+		items[i] = it
 	}
 	// With a search applied, SetItems returns the new search results as a
 	// command; run it now so the list never shows up empty.
 	if cmd := m.list.SetItems(items); cmd != nil {
 		m.list, _ = m.list.Update(cmd())
+	}
+	// A shorter list leaves its cursor past the end, with nothing selected.
+	if last := len(m.list.VisibleItems()) - 1; m.list.Index() > last {
+		m.list.Select(max(last, 0))
 	}
 }
 
@@ -105,6 +127,13 @@ func (m *Model) redraw() {
 }
 
 func (m *Model) ResetCursor() { m.list.ResetSelected() }
+
+// ClearSearch shows the whole list again, as esc does.
+func (m *Model) ClearSearch() {
+	m.list.ResetFilter()
+	m.list.SetShowFilter(false)
+	m.fit()
+}
 
 // Select moves the cursor to the session with this key, if it is shown.
 func (m *Model) Select(key string) {
@@ -150,7 +179,7 @@ func (m Model) View() string {
 	return strings.Repeat(" ", theme.Gutter) + ui.KeyHints(m.theme, searchKey) + "\n" + m.list.View()
 }
 
-// delegate draws one row: "✸ Title ......... 2 hours ago".
+// delegate draws one row: "✸ Title [label] ......... 2 hours ago".
 type delegate struct {
 	theme  theme.Theme
 	active bool
@@ -162,8 +191,8 @@ func (delegate) Spacing() int                        { return 0 }
 func (delegate) Update(tea.Msg, *list.Model) tea.Cmd { return nil }
 
 func (d delegate) Render(w io.Writer, m list.Model, index int, li list.Item) {
-	s := li.(item).s
-	t := d.theme
+	it := li.(item)
+	s, t := it.s, d.theme
 	star := theme.Part{Text: "  "}
 	if s.Bookmarked {
 		star = theme.Part{Text: t.Glyph.Star + " ", Style: t.Star}
@@ -172,16 +201,51 @@ func (d delegate) Render(w io.Writer, m list.Model, index int, li list.Item) {
 	if d.right != nil {
 		ago = d.right(s)
 	}
-	title := titleParts(t, s.Title, m.MatchesForItem(index), m.Width()-len(ago)-6)
+	room := m.Width() - len(ago) - 6
+	labels := ""
+	if m.Width() >= theme.RowLabelsFrom {
+		// A long title still leaves a third of the room to the labels.
+		title, _ := collapse(s.Title)
+		labels = rowLabels(it.shown, max(room-ui.Width(title), room/3), t.Glyph.Ellipsis)
+	}
+	title := titleParts(t, s.Title, m.MatchesForItem(index), room-ui.Width(labels))
 
 	left := append([]theme.Part{star}, title...)
+	left = append(left, theme.Part{Text: labels, Style: t.Muted})
 	right := []theme.Part{{Text: ago, Style: t.Muted}}
 	fmt.Fprint(w, ui.Row(t, left, right, m.Width(), index == m.Index(), d.active))
 }
 
+// rowLabels is " [bug-123] [work] +2": as many labels as fit in width, then how
+// many are left. It is empty when not even one fits.
+func rowLabels(labels []string, width int, ellipsis string) string {
+	draw := func(n, nameWidth int) string {
+		var b strings.Builder
+		for _, l := range labels[:n] {
+			b.WriteString(" [" + ui.Fit(l, nameWidth, ellipsis) + "]")
+		}
+		if rest := len(labels) - n; rest > 0 {
+			fmt.Fprintf(&b, " +%d", rest)
+		}
+		return b.String()
+	}
+	for n := min(len(labels), theme.RowLabels); n > 0; n-- {
+		if s := draw(n, theme.RowLabelMax); ui.Width(s) <= width {
+			return s
+		}
+	}
+	if len(labels) > 0 {
+		if name := width - ui.Width(draw(1, 0)); name >= theme.RowLabelMin {
+			return draw(1, name)
+		}
+	}
+	return ""
+}
+
 // titleParts cuts the title to fit with ui.Fit, and draws the runes
 // the search matched in Match. matches are byte offsets into the filter text,
-// which starts with the title; offsets past it are in the folder and dropped.
+// which starts with the title; offsets past it are in the folder or labels
+// and dropped.
 func titleParts(t theme.Theme, raw string, matches []int, width int) []theme.Part {
 	collapsed, at := collapse(raw)
 	title := ui.Fit(collapsed, width, t.Glyph.Ellipsis)

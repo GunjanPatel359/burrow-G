@@ -63,6 +63,9 @@ func writesOne(s session.Session, w *portable.Writer) error {
 
 func TestExportKeyWritesFile(t *testing.T) {
 	m := exportModel(t, fakeSource{name: "claude", export: writesOne})
+	// Wide enough for the whole path in the status line: macOS temp folders
+	// (/var/folders/…) are long, and the status is cut to the window.
+	m = pressAll(m, tea.WindowSizeMsg{Width: 400, Height: 20})
 
 	m, cmd := saveToFile(m)
 	if !strings.Contains(m.status.View(), "exporting") {

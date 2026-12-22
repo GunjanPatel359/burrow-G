@@ -4,6 +4,12 @@
 
 ### Added
 
+- Labels: `l` on a session opens a popup with every label, to search, add to the session or
+  take off it, or make a new one. Each label is a row under **Labels** in the agents pane that
+  lists its sessions from every agent; `n` there makes a label (the `label <name>` command) and
+  `d` deletes one from every session, after asking. Rows show up to three labels after the
+  title, then `+N`, the details box lists them, and `/` finds sessions by label. They are kept
+  only in burrow-G's index (#75).
 - Antigravity CLI (`agy`): its conversations are listed in an "Antigravity" row, resume with
   `agy --conversation <id>` in their folder, and can be continued in another agent or from one
   (`agy --prompt-interactive`). Save to file writes the whole conversation: prompts, replies
@@ -15,13 +21,30 @@
   `empty-trash` command deletes everything there. Both ask first (#78).
 - `burrow-g export <id> [-o file]` writes a session in the portable format from the
   command line, to stdout or to a file, for archiving or scripts (#96).
-- New tabs in kitty, WezTerm and Konsole, in the session's folder and titled after it. kitty
-  needs remote control over a socket (`allow_remote_control socket-only` and `listen_on` in
-  `kitty.conf`); without it, `enter` says so in the status line. Konsole adds a tab when "Run
-  all Konsole windows in a single process" is on, and opens a new window otherwise (#2).
+- New tabs in kitty, WezTerm, Konsole, macOS Terminal and iTerm2, in the session's folder and
+  titled after it. kitty needs remote control over a socket (`allow_remote_control socket-only`
+  and `listen_on` in `kitty.conf`); without it, `enter` says so in the status line. Konsole adds
+  a tab when "Run all Konsole windows in a single process" is on, and opens a new window
+  otherwise. macOS Terminal opens a new window, or a new tab when macOS prefers tabs.
+  iTerm2 opens a tab in burrow-G's window and needs iTerm2 3 or newer; 2.x is not supported
+  and says so in the status line. macOS may ask once for permission to control Terminal or
+  iTerm2, and burrow-G waits up to a minute for the answer. The macOS ones are not tested on a
+  Mac yet (#2).
+
+### Changed
+
+- Dialogs (`e`, `l`) are cards: a ring of their own color takes the place of the line, so
+  none of it shows outside the border any more, and a margin keeps the screen's text off them.
+  Rows line up with the title, the selection runs edge to edge, and the labels popup's search
+  line sits on an inset band. With 16 colors or no color they keep a rounded line, drawn on
+  the window.
 
 ### Fixed
 
+- Deleting the last session in a list moves the cursor to the one above it. Before, nothing was
+  selected until you moved.
+- A refresh error from any agent shows in the status bar, named after the agent. Before, only
+  the agent last selected could report one, and the others failed silently.
 - Codex: deleting a session moves every rollout file that carries its id, so a copy left
   behind no longer lists the session again; restore brings them all back (#100).
 - Opening the command bar while `d` asks `move … to the trash?` now cancels the question.
@@ -30,6 +53,8 @@
   failing the whole refresh and leaving the list out of date (#103).
 - In VS Code's terminal (and Cursor's), `enter` resumes in place, like in JetBrains IDEs,
   instead of opening a tab in the terminal VS Code was started from.
+- WezTerm and Konsole new tabs find the agent even when the terminal was started with a
+  smaller `PATH` than burrow-G's, through a `sh` found on `PATH` rather than `/bin/sh`.
 
 ## v0.0.4 — 2026-12-08
 

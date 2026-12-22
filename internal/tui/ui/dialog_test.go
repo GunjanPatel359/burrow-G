@@ -28,8 +28,8 @@ func TestDialog(t *testing.T) {
 		}
 	}
 	text := visible(box)
-	if !strings.HasPrefix(lines[0], "╭") || !strings.HasPrefix(visible(lines[len(lines)-1]), "╰") {
-		t.Errorf("no rounded frame:\n%s", text)
+	if !strings.Contains(visible(lines[1]), "delete session") || !strings.Contains(visible(lines[len(lines)-2]), "y delete") {
+		t.Errorf("want the title under the top edge, the hints over the bottom one:\n%s", text)
 	}
 	for _, want := range []string{"delete session", "flaky login", "every other run", "~/work/app", "y delete · n cancel"} {
 		if !strings.Contains(text, want) {
@@ -91,5 +91,57 @@ func TestDialog_WideTitleKeepsFrame(t *testing.T) {
 	}
 	if got := strings.Count(visible(box), "👍🏼"); got != 20 {
 		t.Errorf("wrapped body kept %d of 20 emoji:\n%s", got, visible(box))
+	}
+}
+
+// With a painted window the frame is a card: its edge is whole cells of the
+// Surface, no glyph, so no terminal can leave a seam or a band of another
+// color around it. Every cell is painted. The title sits right under the top
+// edge, three cells in, and the hints right over the bottom one. ASCII needs
+// no glyph for it either.
+func TestFrame_Card(t *testing.T) {
+	withProfile(t, termenv.TrueColor)
+	for _, env := range []theme.Env{{}, {ASCII: true}} {
+		th := theme.Get(theme.Default, env)
+		surface := palette(t, th)
+		lines := strings.Split(Dialog(th, "delete session", []string{"x"}, []key.Binding{yes}, 80), "\n")
+		last := len(lines) - 1
+		for i, l := range lines {
+			if strings.ContainsAny(visible(l), "▗▄▖▐▌▝▀▘│╭╮╰╯+|") {
+				t.Errorf("ascii %v, line %d draws an edge glyph: %q", env.ASCII, i, visible(l))
+			}
+			for _, chunk := range strings.Split(l, "\x1b[0m") {
+				if chunk != "" && !strings.Contains(chunk, "48;") {
+					t.Errorf("ascii %v, line %d: %q is not painted", env.ASCII, i, visible(chunk))
+				}
+			}
+		}
+		for _, i := range []int{0, last} {
+			if strings.TrimSpace(visible(lines[i])) != "" || !strings.Contains(lines[i], surface) {
+				t.Errorf("ascii %v: edge line %d is not a Surface row: %q", env.ASCII, i, lines[i])
+			}
+		}
+		if v := visible(lines[1]); !strings.HasPrefix(v, "   delete session") {
+			t.Errorf("ascii %v: title not right under the edge, three cells in: %q", env.ASCII, v)
+		}
+		if v := visible(lines[last-1]); !strings.HasPrefix(v, "   y delete") {
+			t.Errorf("ascii %v: hints not right over the bottom edge: %q", env.ASCII, v)
+		}
+	}
+}
+
+// Without a painted window the frame is the rounded line, drawn on the window
+// too: no frame cell carries a background.
+func TestFrame_LineWithoutPaint(t *testing.T) {
+	for name, depth := range map[string]theme.Depth{"16 colors": theme.Color16, "no color": theme.NoColor} {
+		withProfile(t, depth.Profile())
+		th := theme.Get(theme.Default, theme.Env{Depth: depth})
+		lines := strings.Split(Dialog(th, "delete session", []string{"x"}, []key.Binding{yes}, 80), "\n")
+		if !strings.HasPrefix(visible(lines[0]), "╭") || strings.Contains(lines[0], "48;") {
+			t.Errorf("%s: top = %q, want ╭ and no background", name, lines[0])
+		}
+		if v := visible(lines[1]); !strings.HasPrefix(v, "│  delete session") {
+			t.Errorf("%s: title not right under the line, two cells in: %q", name, v)
+		}
 	}
 }
