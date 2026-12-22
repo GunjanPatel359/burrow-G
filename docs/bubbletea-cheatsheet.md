@@ -328,7 +328,7 @@ Notice the root model holds **other models**. That nesting is the whole trick.
 |---|---|
 | `tea.WindowSizeMsg` | remember size, `resize()` every component |
 | `refreshedMsg` | reload agent counts; if it's the shown agent, reload its sessions; status ● refreshed |
-| `agentlist.SelectedMsg` | switch the right pane to that agent, label or the trash; an agent also gets a background refresh (`selectRow`, `app.go:706`) |
+| `agentlist.SelectedMsg` | switch the right pane to that agent, label or the trash; an agent also gets a background refresh (`selectRow`, `app.go:715`) |
 | `openedMsg` | status "● opened … in a new tab" or the error |
 | `q` / `ctrl+c` | `tea.Quit` |
 | `r` | status refreshing…, return `refresh(agent)` |
