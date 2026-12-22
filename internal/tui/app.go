@@ -75,6 +75,8 @@ type model struct {
 	moving    session.Session              // the session the picker is for
 	labeled   session.Session              // the session the labels popup is for
 
+	refreshErrs map[string]error // last refresh error per agent; a good refresh clears it
+
 	trash    string           // burrow-G's trash folder (spec 0006)
 	inTrash  bool             // the sessions pane shows the trash
 	trashed  []db.Trashed     // what the trash view lists
@@ -131,6 +133,8 @@ func newModel(store *db.DB, sources []agents.Source, home string, term terminal.
 		terminal: term,
 		width:    100,
 		height:   30,
+
+		refreshErrs: map[string]error{},
 	}
 	m.loadAgents()
 	if len(sources) > 0 {
@@ -221,6 +225,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case refreshedMsg:
+		if msg.err != nil {
+			m.refreshErrs[msg.agent] = msg.err
+		} else {
+			delete(m.refreshErrs, msg.agent)
+		}
 		// A label's list holds every agent's sessions, and loadAgents may
 		// close it; an agent's list changes only with its own refresh.
 		inLabel := m.label != ""
@@ -723,6 +732,9 @@ func (m *model) selectRow(row agentlist.SelectedMsg) tea.Cmd {
 	if m.focus == agentPane {
 		m.setFocus(agentPane) // a label row has its own hints
 	}
+	if err := m.refreshErrs[row.Name]; err != nil && !row.Label {
+		m.status.Error(fmt.Errorf("last refresh failed, list may be stale: %w", err))
+	}
 	return nil
 }
 
@@ -756,7 +768,7 @@ func (m *model) loadAgents() {
 	}
 	var list []agentlist.Agent
 	for _, src := range m.sources {
-		list = append(list, agentlist.Agent{Name: src.Name(), Count: counts[src.Name()]})
+		list = append(list, agentlist.Agent{Name: src.Name(), Count: counts[src.Name()], Warn: m.refreshErrs[src.Name()] != nil})
 	}
 	m.agents.SetAgents(list)
 	trashed, err := m.store.Trashed()

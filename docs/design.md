@@ -98,6 +98,7 @@ Read every symbol from `t.Glyph`. When the locale is not UTF-8 (the first set on
 | `Star` | `✸` | `*` | bookmark (heavier than `★`, and always one cell wide) |
 | `Check` | `✓` | `x` | a label the session has, in the labels popup |
 | `Dot` | `●` | `o` | status |
+| `Warn` | `!` | `!` | an agent whose last refresh failed |
 | `VLine` / `HLine` | `│` / `─` | `\|` / `-` | rules |
 | `Sep` | `·` | `.` | between parts and hints |
 | `Up` `Down` `Left` `Right` | `↑ ↓ ← →` | `^ v < >` | key hints |
@@ -185,6 +186,7 @@ fmt.Fprint(w, ui.Row(t, left, right, m.Width(), index == m.Index(), d.active))
 | busy | spinner in Warning, then `refreshing…` or `opening…` |
 | done | `●` in Success, then past tense: `refreshed`, `opened "x" in a new tab`. Clears itself after 2 s (`statusbar.FadeAfter`) unless something newer replaced it; errors stay until replaced |
 | error | `●` in Error, then `error: <message>` |
+| agent whose last refresh failed | `!` in Error before its count in the agents pane, until a refresh works; selecting it shows `error: last refresh failed, list may be stale: <message>` |
 | search match | matched letters of the title in Match. Matches only in the folder, or in the part cut off, are not shown. |
 | agent has no sessions | `no sessions yet` · `start one in <Agent> and press r` |
 | labels popup, no labels yet | `no labels yet: type a name to make one`, in Muted, and only `esc close` |

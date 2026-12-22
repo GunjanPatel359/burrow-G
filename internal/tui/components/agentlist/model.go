@@ -30,6 +30,7 @@ const Trash = "trash"
 type Agent struct {
 	Name  string
 	Count int
+	Warn  bool // the last refresh failed, so the list may be stale
 }
 
 func (a Agent) FilterValue() string { return a.Name }
@@ -271,6 +272,7 @@ func (d delegate) Render(w io.Writer, m list.Model, index int, item list.Item) {
 	selected := index == m.Index() && !d.onTrash
 	var name string
 	var count int
+	var warn string // the agent's last refresh failed, so its list may be stale
 	switch it := item.(type) {
 	case rule:
 		fmt.Fprint(w, ui.Divider(d.theme, m.Width()))
@@ -285,12 +287,18 @@ func (d delegate) Render(w io.Writer, m list.Model, index int, item list.Item) {
 		name, count = it.Name, it.Count
 	case Agent:
 		name, count = DisplayName(it.Name), it.Count
+		if it.Warn {
+			warn = d.theme.Glyph.Warn + " " // beside the count, so names stay lined up
+		}
 	}
 	n := fmt.Sprint(count)
-	name = ui.Fit(name, m.Width()-len(n)-3, d.theme.Glyph.Ellipsis)
+	name = ui.Fit(name, m.Width()-len(n)-3-ui.Width(warn), d.theme.Glyph.Ellipsis)
 	left, right := theme.Plain(name), theme.Plain(n)
 	if count == 0 { // grey, so the ones in use stand out
 		left, right = []theme.Part{{Text: name, Style: d.theme.Muted}}, []theme.Part{{Text: n, Style: d.theme.Muted}}
+	}
+	if warn != "" {
+		right = append([]theme.Part{{Text: warn, Style: d.theme.Error}}, right...)
 	}
 	fmt.Fprint(w, ui.Row(d.theme, left, right, m.Width(), selected, d.active))
 }

@@ -4,6 +4,8 @@
 
 ### Added
 
+- An agent whose last refresh failed gets a `!` beside its count in the agents pane until a refresh works, and
+  selecting it says its list may be stale and why (#120).
 - Labels: `l` on a session opens a popup with every label, to search, add to the session or
   take off it, or make a new one. Each label is a row under **Labels** in the agents pane that
   lists its sessions from every agent; `n` there makes a label (the `label <name>` command) and

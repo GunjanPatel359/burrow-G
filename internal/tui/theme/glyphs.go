@@ -7,6 +7,7 @@ type GlyphSet struct {
 	Star     string // bookmark
 	Check    string // a label the session has
 	Dot      string // status
+	Warn     string // an agent whose last refresh failed
 	VLine    string
 	HLine    string
 	Sep      string // between parts and hints
@@ -32,6 +33,7 @@ var Unicode = GlyphSet{
 	Star:     "✸",
 	Check:    "✓",
 	Dot:      "●",
+	Warn:     "!",
 	VLine:    "│",
 	HLine:    "─",
 	Sep:      "·",
@@ -51,6 +53,7 @@ var ASCII = GlyphSet{
 	Star:     "*",
 	Check:    "x",
 	Dot:      "o",
+	Warn:     "!",
 	VLine:    "|",
 	HLine:    "-",
 	Sep:      ".",

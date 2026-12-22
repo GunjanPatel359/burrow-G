@@ -886,3 +886,26 @@ func TestRefreshOnlyAtStartAndR(t *testing.T) {
 		t.Errorf("r refreshed %v, want every agent", got)
 	}
 }
+
+// A failed refresh marks its agent in the agents pane and says why when the
+// agent is selected; a later good refresh clears both.
+func TestRefreshFailureWarnsOnAgent(t *testing.T) {
+	m, _ := testModel(t)
+	m = deliver(m, m.Init())
+	glyph := m.theme.Glyph.Warn
+
+	m = deliver(m, func() tea.Msg { return refreshedMsg{agent: "qoder", err: errors.New("db locked")} })
+	if !strings.Contains(m.agents.View(), glyph) {
+		t.Errorf("agents pane has no warning after a failed refresh:\n%s", m.agents.View())
+	}
+	m, cmd := press(m, down)
+	m = deliver(m, cmd)
+	if v := m.status.View(); !strings.Contains(v, "db locked") {
+		t.Errorf("status = %q, want the refresh error", v)
+	}
+
+	m = deliver(m, func() tea.Msg { return refreshedMsg{agent: "qoder"} })
+	if strings.Contains(m.agents.View(), glyph) {
+		t.Errorf("warning stays after a good refresh:\n%s", m.agents.View())
+	}
+}
