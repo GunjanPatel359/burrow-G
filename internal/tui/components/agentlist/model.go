@@ -288,7 +288,7 @@ func (d delegate) Render(w io.Writer, m list.Model, index int, item list.Item) {
 	case Agent:
 		name, count = DisplayName(it.Name), it.Count
 		if it.Warn {
-			warn = d.theme.Glyph.Warn + " "
+			warn = d.theme.Glyph.Warn + " " // beside the count, so names stay lined up
 		}
 	}
 	n := fmt.Sprint(count)
@@ -298,7 +298,7 @@ func (d delegate) Render(w io.Writer, m list.Model, index int, item list.Item) {
 		left, right = []theme.Part{{Text: name, Style: d.theme.Muted}}, []theme.Part{{Text: n, Style: d.theme.Muted}}
 	}
 	if warn != "" {
-		left = append([]theme.Part{{Text: warn, Style: d.theme.Error}}, left...)
+		right = append([]theme.Part{{Text: warn, Style: d.theme.Error}}, right...)
 	}
 	fmt.Fprint(w, ui.Row(d.theme, left, right, m.Width(), selected, d.active))
 }
