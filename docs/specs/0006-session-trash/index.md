@@ -47,6 +47,7 @@ Restore(s session.Session, dir string) error
 | Qoder | every `projects/<p>/<id>.jsonl` and its `projects/<p>/<id>/`, `file-history/<id>/`, `session-env/<id>/`, `tasks/<id>/` | everything else |
 | Codex | `sessions/YYYY/MM/DD/rollout-…-<id>.jsonl` | `session_index.jsonl` (thread names; the name comes back on restore), its SQLite files |
 | Freebuff | `projects/<p>/chats/<id>/` (whole folder, `log.jsonl` included: moved, never opened) | `message-history.json`, `recent-projects.json`, credentials |
+| Antigravity (added in #118) | `conversations/<id>.db` with `-wal`/`-shm`, `brain/<id>/`, `annotations/<id>.pbtxt`, `conversations_precompact/<id>*`, and the same for each helper-agent conversation under it | `conversation_summaries.db`: agy drops the row of a conversation whose file is gone on its next start and adds it back when the file returns |
 | OpenCode, Copilot | `ErrUnsupported` for now. Later each can write its own: save its rows into `dir`, then delete them | |
 
 ### 2. Storage

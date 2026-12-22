@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"strings"
 
 	_ "modernc.org/sqlite"
 
@@ -80,32 +81,50 @@ func (Source) StartCommand(prompt string) []string {
 	return []string{"agy", "--prompt-interactive", prompt}
 }
 
-// Trash moves the conversation's database, with its -wal and -shm files
-// when present, into dir. Its row in the shared summaries database stays:
-// List skips rows whose file is gone, and the row is valid again on restore.
+// Trash moves the conversation into dir with its child conversations (agy's
+// helper agents) and the files agy keeps for each (see files). The shared
+// summaries database isn't touched: agy itself drops the row of a
+// conversation whose file is gone on its next start, and adds it back once
+// the file returns. So after a restore, a refresh lists the conversation
+// again only once agy has started, if it started while it was in the trash.
 func (a Source) Trash(s session.Session, dir string) error {
-	return a.move(s.ID, a.Home, dir)
-}
-
-// Restore moves the conversation's files from dir back home.
-func (a Source) Restore(s session.Session, dir string) error {
-	return Source{Home: dir}.move(s.ID, dir, a.Home)
-}
-
-// move renames the conversation's files from one folder to the other. The
-// receiver's Home is the folder the files are in now.
-func (a Source) move(id, from, to string) error {
-	if _, err := a.conversationFile(id); err != nil {
+	if _, err := a.conversationFile(s.ID); err != nil {
 		return err
 	}
-	rels := []string{filepath.Join("conversations", id+".db")}
-	for _, ext := range []string{"-wal", "-shm"} {
-		rel := rels[0] + ext
-		if _, err := os.Lstat(filepath.Join(from, rel)); err == nil {
-			rels = append(rels, rel)
+	kids, err := a.children(s.ID)
+	if err != nil {
+		return err
+	}
+	paths, err := a.files(append([]string{s.ID}, kids...))
+	if err != nil {
+		return err
+	}
+	return agents.Move(a.Home, dir, paths)
+}
+
+// Restore moves back what Trash put in dir: the conversation and the child
+// conversations beside it there, which the summaries database at home may
+// no longer list.
+func (a Source) Restore(s session.Session, dir string) error {
+	trashed := Source{Home: dir}
+	if _, err := trashed.conversationFile(s.ID); err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(filepath.Join(dir, "conversations"))
+	if err != nil {
+		return err
+	}
+	ids := []string{s.ID}
+	for _, e := range entries {
+		if id, ok := strings.CutSuffix(e.Name(), ".db"); ok && id != s.ID {
+			ids = append(ids, id)
 		}
 	}
-	return agents.Move(from, to, rels)
+	paths, err := trashed.files(ids)
+	if err != nil {
+		return err
+	}
+	return agents.Move(dir, a.Home, paths)
 }
 
 // Export reads the conversation's own database: agy has no export command.
