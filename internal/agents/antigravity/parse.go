@@ -1,7 +1,10 @@
 package antigravity
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -9,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/GunjanPatel359/burrow-G/internal/agents"
 	"github.com/GunjanPatel359/burrow-G/internal/helpers"
 )
 
@@ -66,4 +70,72 @@ func parseTime(s string) time.Time {
 		}
 	}
 	return time.Time{}
+}
+
+// children lists the conversations agy's helper agents started under id, and
+// theirs, from the summaries database. One whose file is gone, or whose id
+// could leave the folder, is left out.
+func (a Source) children(id string) ([]string, error) {
+	path := filepath.Join(a.Home, "conversation_summaries.db")
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	db, err := sql.Open("sqlite", agents.ReadOnlyDSN(path))
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+
+	// UNION, not UNION ALL, so a row that is its own ancestor ends the walk.
+	rows, err := db.Query(`WITH RECURSIVE kids(id) AS (
+			SELECT conversation_id FROM conversation_summaries WHERE parent_conversation_id = ?
+			UNION SELECT c.conversation_id FROM conversation_summaries c JOIN kids ON c.parent_conversation_id = kids.id)
+		SELECT id FROM kids WHERE id IS NOT NULL AND id <> ?`, id, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var ids []string
+	for rows.Next() {
+		var kid string
+		if err := rows.Scan(&kid); err != nil {
+			return nil, err
+		}
+		if _, err := a.conversationFile(kid); err == nil {
+			ids = append(ids, kid)
+		}
+	}
+	return ids, rows.Err()
+}
+
+// files lists what agy keeps under Home for each of the conversations ids,
+// relative to Home and the first conversation's database first: the
+// database with its -wal and -shm, brain/<id>/ (uploaded files, long tool
+// outputs), the /rename title in annotations/<id>.pbtxt, and the copies in
+// conversations_precompact/ from before a compaction. Only those that exist.
+func (a Source) files(ids []string) ([]string, error) {
+	precompact, err := os.ReadDir(filepath.Join(a.Home, "conversations_precompact"))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	var found []string
+	for _, id := range ids {
+		db := filepath.Join("conversations", id+".db")
+		paths := []string{db, db + "-wal", db + "-shm", filepath.Join("brain", id), filepath.Join("annotations", id+".pbtxt")}
+		for _, e := range precompact {
+			if rest, ok := strings.CutPrefix(e.Name(), id); ok && (rest == "" || strings.ContainsRune(".-_", rune(rest[0]))) {
+				paths = append(paths, filepath.Join("conversations_precompact", e.Name()))
+			}
+		}
+		for _, p := range paths {
+			_, err := os.Lstat(filepath.Join(a.Home, p))
+			if err == nil {
+				found = append(found, p)
+			} else if !errors.Is(err, fs.ErrNotExist) {
+				return nil, err
+			}
+		}
+	}
+	return found, nil
 }

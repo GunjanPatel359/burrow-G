@@ -114,9 +114,91 @@ func TestCommands(t *testing.T) {
 	}
 }
 
-func TestUnsupported(t *testing.T) {
+// Trash takes the conversation, its helper agents' conversations and every
+// file agy keeps for them, and nothing of another conversation's; Restore
+// puts back all of it.
+func TestTrashRestore(t *testing.T) {
+	h := home(t, `INSERT INTO conversation_summaries (conversation_id, title, last_modified_time, workspace_uris, parent_conversation_id) VALUES
+		('a', 'one', '2026-01-02 03:04:05+00:00', '["file:///work/x"]', ''),
+		('k', '', '2026-01-02 03:04:05+00:00', '["file:///work/x"]', 'a'),
+		('k2', '', '2026-01-02 03:04:05+00:00', '["file:///work/x"]', 'k'),
+		('ab', 'other', '2026-01-02 03:04:05+00:00', '["file:///work/x"]', '');`, "a", "k", "k2", "ab")
+	mine := []string{
+		"conversations/a.db", "conversations/a.db-wal", "conversations/a.db-shm",
+		"brain/a/.user_uploaded/x.png", "annotations/a.pbtxt", "conversations_precompact/a.db",
+		"conversations/k.db", "brain/k/.system_generated/steps/1/output.txt",
+		"conversations/k2.db",
+	}
+	others := []string{
+		"conversations/ab.db", "conversations/ab.db-wal", "brain/ab/x", "annotations/ab.pbtxt",
+		"conversations_precompact/ab.db", "conversation_summaries.db",
+	}
+	for _, rel := range append(slices.Clone(mine), others...) {
+		path := filepath.Join(h, rel)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(path); err == nil {
+			continue // made by home
+		}
+		if err := os.WriteFile(path, []byte(rel), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	src := Source{Home: h}
 	s := session.Session{ID: "a"}
-	if err := (Source{}).Trash(s, t.TempDir()); !errors.Is(err, agents.ErrUnsupported) {
-		t.Errorf("Trash: %v", err)
+	trash := t.TempDir()
+
+	if err := src.Trash(s, trash); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range mine {
+		if _, err := os.Lstat(filepath.Join(h, rel)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s still at home: %v", rel, err)
+		}
+		if _, err := os.Stat(filepath.Join(trash, rel)); err != nil {
+			t.Errorf("%s not in the trash: %v", rel, err)
+		}
+	}
+	for _, rel := range others {
+		if _, err := os.Stat(filepath.Join(h, rel)); err != nil {
+			t.Errorf("%s left home: %v", rel, err)
+		}
+	}
+	if got, err := src.List(); err != nil || len(got) != 1 || got[0].ID != "ab" {
+		t.Errorf("List after Trash = %v, %v; want only ab", got, err)
+	}
+
+	// Back at home again, say agy wrote it anew: Restore moves nothing.
+	if err := os.WriteFile(filepath.Join(h, "conversations", "a.db"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := src.Restore(s, trash); err == nil {
+		t.Error("Restore over a conversation that is back succeeded")
+	}
+	if _, err := os.Stat(filepath.Join(trash, "conversations", "k.db")); err != nil {
+		t.Errorf("a refused Restore moved k.db: %v", err)
+	}
+	if err := os.Remove(filepath.Join(h, "conversations", "a.db")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := src.Restore(s, trash); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range mine {
+		if _, err := os.Stat(filepath.Join(h, rel)); err != nil {
+			t.Errorf("%s not restored: %v", rel, err)
+		}
+	}
+	if got, err := src.List(); err != nil || len(got) != 2 {
+		t.Errorf("List after Restore = %v, %v; want a and ab", got, err)
+	}
+}
+
+func TestTrash_Missing(t *testing.T) {
+	h := home(t, "")
+	if err := (Source{Home: h}).Trash(session.Session{ID: "nope"}, t.TempDir()); err == nil {
+		t.Error("Trash of a missing conversation succeeded")
 	}
 }
