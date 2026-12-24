@@ -2,6 +2,7 @@ package tui
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -611,27 +612,28 @@ func TestDeleteLabel_Question(t *testing.T) {
 	}
 	m = pressDeliver(m, runes("r"))
 	for _, c := range []struct{ name, want, not string }{
-		{"idle", `delete label "idle"?`, "has"}, // in the pane's order
-		{"one", `delete label "one"? 1 session has it`, "have it"},
+		{"idle", "No session has it.", "1 session"}, // in the pane's order
+		{"one", "1 session has it.", "No session"},
 	} {
 		for m.agents.Selected() != c.name {
 			m = pressDeliver(m, down)
 		}
 		m = pressDeliver(m, runes("d"))
-		if view := screen(m); !strings.Contains(view, c.want) || strings.Contains(view, c.not) {
+		title := fmt.Sprintf("Delete label %q?", c.name)
+		if view := screen(m); !strings.Contains(view, title) || !strings.Contains(view, c.want) || strings.Contains(view, c.not) {
 			t.Errorf("want %q, without %q:\n%s", c.want, c.not, view)
 		}
 		m = pressDeliver(m, esc)
 	}
 }
 
-// d asks first, and only y deletes; opening the command bar answers no.
+// d asks first, and only y deletes; ctrl+k answers no.
 func TestDeleteLabel_OnlyY(t *testing.T) {
 	m, store, _ := inLabel(t)
 	m = pressDeliver(m, tea.KeyMsg{Type: tea.KeyLeft})
 	m = pressDeliver(m, runes("d"))
 	m = pressDeliver(m, runes("n"))
-	if list, _ := store.LabelCounts(); len(list) != 1 || strings.Contains(screen(m), `delete label "work"?`) {
+	if list, _ := store.LabelCounts(); len(list) != 1 || strings.Contains(screen(m), `Delete label "work"?`) {
 		t.Fatalf("n deleted it, or left the question: %v\n%s", list, screen(m))
 	}
 	m = pressDeliver(m, runes("d"))
@@ -670,7 +672,7 @@ func TestD_DeletesALabel(t *testing.T) {
 		t.Fatalf("focus %v, label %q; want the label row and its hint:\n%s", m.focus, m.label, screen(m))
 	}
 	m = pressDeliver(m, runes("d"))
-	if !strings.Contains(screen(m), `delete label "work"? 2 sessions have it`) {
+	if v := screen(m); !strings.Contains(v, `Delete label "work"?`) || !strings.Contains(v, "2 sessions have it.") {
 		t.Fatalf("want the question:\n%s", screen(m))
 	}
 	m = pressDeliver(m, runes("y"))

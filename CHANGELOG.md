@@ -36,6 +36,10 @@
 
 ### Changed
 
+- Questions before a delete (`d` on a session or a label row, `x` and `empty-trash` in **Trash**)
+  are a dialog in the middle of the screen, like `e` and `l`, saying what goes and whether it
+  can be undone. Before, they were a line in the status bar, where a refresh or another job's
+  message could replace the question while `y` still answered it.
 - Dialogs (`e`, `l`) are cards: a ring of their own color takes the place of the line, so
   none of it shows outside the border any more, and a margin keeps the screen's text off them.
   Rows line up with the title, the selection runs edge to edge, and the labels popup's search
