@@ -1,6 +1,7 @@
 package session
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -20,6 +21,9 @@ func Resume(s Session, argv []string) error {
 	return syscall.Exec(path, argv, os.Environ())
 }
 
+// ErrNotOnPath is a resume whose agent isn't installed, or isn't on this PATH.
+var ErrNotOnPath = errors.New("not found on PATH")
+
 // Check fails if s can't be resumed with argv: its folder is gone or the
 // program isn't on PATH. It returns the program's path.
 func Check(s Session, argv []string, lookPath func(string) (string, error)) (string, error) {
@@ -28,7 +32,7 @@ func Check(s Session, argv []string, lookPath func(string) (string, error)) (str
 	}
 	path, err := lookPath(argv[0])
 	if err != nil {
-		return "", fmt.Errorf("%s not found on PATH", argv[0])
+		return "", fmt.Errorf("%s %w", argv[0], ErrNotOnPath)
 	}
 	return path, nil
 }

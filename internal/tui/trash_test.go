@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -81,7 +82,7 @@ func TestDelete_AsksThenMoves(t *testing.T) {
 	m, store, _ := trashModel(t)
 	m = pressDeliver(m, right)
 	m = pressDeliver(m, runes("d"))
-	if !strings.Contains(screen(m), `move "From files" to the trash?`) {
+	if v := screen(m); !strings.Contains(v, "Move to the trash?") || !strings.Contains(v, `"From files"`) {
 		t.Fatalf("no question on screen:\n%s", screen(m))
 	}
 	m = pressDeliver(m, runes("y"))
@@ -109,7 +110,7 @@ func TestDelete_OtherKeyCancels(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(claude.home, "aaa.jsonl")); err != nil {
 			t.Errorf("%q moved the file: %v", k.String(), err)
 		}
-		if strings.Contains(screen(m), "to the trash?") {
+		if strings.Contains(screen(m), "Move to the trash?") {
 			t.Errorf("%q left the question up", k.String())
 		}
 	}
@@ -170,11 +171,11 @@ func TestTrashView_ListsAndRestores(t *testing.T) {
 func TestTrashView_PurgeAsksThenDeletes(t *testing.T) {
 	m, store, _ := toTrash(t)
 	m = pressDeliver(m, runes("x"))
-	if m.purging == nil {
+	if m.asking == nil {
 		t.Fatal("x did not ask")
 	}
 	m = pressDeliver(m, runes("n"))
-	if m.purging != nil || trashCount(t, store) != 1 {
+	if m.asking != nil || trashCount(t, store) != 1 {
 		t.Fatalf("n should keep it: %d in the trash", trashCount(t, store))
 	}
 	m = pressDeliver(m, runes("x"))
@@ -187,7 +188,7 @@ func TestTrashView_PurgeAsksThenDeletes(t *testing.T) {
 func TestEmptyTrashEvent_AsksThenDeletes(t *testing.T) {
 	m, store, _ := toTrash(t)
 	cmd := m.apply(event.EmptyTrash{})
-	if m.purging == nil || cmd != nil {
+	if m.asking == nil || cmd != nil {
 		t.Fatal("empty-trash did not ask")
 	}
 	m = pressDeliver(m, runes("y"))
@@ -196,13 +197,43 @@ func TestEmptyTrashEvent_AsksThenDeletes(t *testing.T) {
 	}
 }
 
+// A job's message that lands while a question waits shows under it, and the
+// question stays on screen for y to answer.
+func TestQuestion_StaysOverLateMessage(t *testing.T) {
+	t.Run("delete for good", func(t *testing.T) {
+		m, store, _ := toTrash(t)
+		m = pressDeliver(m, runes("x"))
+		m = deliver(m, func() tea.Msg { return refreshedMsg{agent: "qoder", err: errors.New("db locked")} })
+		if v := screen(m); !strings.Contains(v, "Delete for good?") || !strings.Contains(v, "db locked") {
+			t.Fatalf("want the question and the error:\n%s", v)
+		}
+		m = pressDeliver(m, runes("y"))
+		if trashCount(t, store) != 0 {
+			t.Errorf("y did not delete: %d in the trash", trashCount(t, store))
+		}
+	})
+	t.Run("move to the trash", func(t *testing.T) {
+		m, store, _ := trashModel(t)
+		m = pressDeliver(m, right)
+		m = pressDeliver(m, runes("d"))
+		m = deliver(m, func() tea.Msg { return refreshedMsg{agent: "claude"} })
+		if v := screen(m); !strings.Contains(v, "Move to the trash?") || !strings.Contains(v, "refreshed") {
+			t.Fatalf("want the question and the refresh:\n%s", v)
+		}
+		m = pressDeliver(m, runes("y"))
+		if trashCount(t, store) != 1 {
+			t.Errorf("y did not move it: %d in the trash", trashCount(t, store))
+		}
+	})
+}
+
 // In the trash a session's files are gone: resume, bookmark, export and
 // delete do nothing.
 func TestTrashView_IgnoresSessionKeys(t *testing.T) {
 	m, store, _ := toTrash(t)
 	for _, k := range []tea.KeyMsg{enter, runes("o"), runes("b"), runes("e"), runes("d")} {
 		next, cmd := press(m, k)
-		if quits(cmd) || next.launch != nil || next.picker.Opened() || next.deleting != nil {
+		if quits(cmd) || next.launch != nil || next.picker.Opened() || next.asking != nil {
 			t.Errorf("%q acted in the trash", k.String())
 		}
 		m = deliver(next, cmd)
@@ -227,15 +258,15 @@ func openAndCloseBar(m model) model {
 	return pressDeliver(m, esc)
 }
 
-// A command run while a question is pending replaces it on screen, so
-// opening the bar answers no, and a later y does nothing.
+// The question takes every key first: ctrl+k answers no, and a later y does
+// nothing.
 func TestCommandBarCancelsQuestion(t *testing.T) {
 	t.Run("delete for good", func(t *testing.T) {
 		m, store, _ := toTrash(t)
 		m = pressDeliver(m, runes("x"))
 		m = openAndCloseBar(m)
 		m = pressDeliver(m, runes("y"))
-		if m.purging != nil || trashCount(t, store) != 1 {
+		if m.asking != nil || trashCount(t, store) != 1 {
 			t.Errorf("y after the bar deleted for good: %d in the trash", trashCount(t, store))
 		}
 	})
@@ -245,7 +276,7 @@ func TestCommandBarCancelsQuestion(t *testing.T) {
 		m = pressDeliver(m, runes("d"))
 		m = openAndCloseBar(m)
 		m = pressDeliver(m, runes("y"))
-		if m.deleting != nil || trashCount(t, store) != 0 || m.sessions.Len() != 1 {
+		if m.asking != nil || trashCount(t, store) != 0 || m.sessions.Len() != 1 {
 			t.Errorf("y after the bar moved the session: %d in the trash", trashCount(t, store))
 		}
 	})

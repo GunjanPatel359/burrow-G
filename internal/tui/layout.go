@@ -85,6 +85,9 @@ func (m model) View() string {
 	if m.labeling.Opened() {
 		rows = strings.Split(ui.Overlay(strings.Join(rows, "\n"), m.labeling.View(), m.width, len(rows)), "\n")
 	}
+	if m.asking != nil {
+		rows = strings.Split(ui.Overlay(strings.Join(rows, "\n"), m.questionView(), m.width, len(rows)), "\n")
+	}
 
 	bottom := m.status.View()
 	if m.bar.Opened() {

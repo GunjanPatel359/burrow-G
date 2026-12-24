@@ -909,3 +909,32 @@ func TestRefreshFailureWarnsOnAgent(t *testing.T) {
 		t.Errorf("warning stays after a good refresh:\n%s", m.agents.View())
 	}
 }
+
+// A refresh that adds a session above the cursor keeps the cursor on its
+// session, so enter or o never resumes the one that slid under it.
+func TestRefreshKeepsCursorOnSession(t *testing.T) {
+	m, store := testModel(t)
+	now := time.Now()
+	older := []session.Session{
+		{Agent: "claude", ID: "bbb", Title: "B", Dir: "/tmp", LastUsed: now.Add(-time.Hour)},
+		{Agent: "claude", ID: "ccc", Title: "C", Dir: "/tmp", LastUsed: now.Add(-2 * time.Hour)},
+	}
+	if err := store.Save("claude", older); err != nil {
+		t.Fatal(err)
+	}
+	m = deliver(m, func() tea.Msg { return refreshedMsg{agent: "claude"} })
+	m.setFocus(sessionPane)
+	m, _ = press(m, down)
+	if s, _ := m.sessions.Selected(); s.ID != "ccc" {
+		t.Fatalf("cursor on %q, want ccc", s.ID)
+	}
+
+	newer := append([]session.Session{{Agent: "claude", ID: "aaa", Title: "A", Dir: "/tmp", LastUsed: now}}, older...)
+	if err := store.Save("claude", newer); err != nil {
+		t.Fatal(err)
+	}
+	m = deliver(m, func() tea.Msg { return refreshedMsg{agent: "claude"} })
+	if s, _ := m.sessions.Selected(); s.ID != "ccc" {
+		t.Errorf("after refresh cursor on %q, want ccc", s.ID)
+	}
+}

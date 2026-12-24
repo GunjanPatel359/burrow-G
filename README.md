@@ -169,7 +169,7 @@ every session, after asking; one no session has stays, at 0, until then. Rows sh
 labels after the title, then `+N`, the details box lists them all, and `/` finds sessions by
 label. Labels stay in burrow-G's own index; the agents never see them.
 
-**Trash.** `d` asks `move "<title>" to the trash?`; `y` moves the session's own files out of
+**Trash.** `d` asks first, in a dialog; `y` moves the session's own files out of
 the agent's folder into `~/.local/share/burrow-g/trash/`, so the agent no longer lists it.
 **Trash**, under the agents, lists what's there and when each goes; `u` puts a session back
 exactly where it was, bookmark included, and `x` deletes it for good. After 30 days burrow-G

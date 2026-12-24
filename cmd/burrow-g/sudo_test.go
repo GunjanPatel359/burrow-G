@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/GunjanPatel359/burrow-G/internal/session"
 )
 
 func TestHomeDir(t *testing.T) {
@@ -28,12 +30,14 @@ func TestHomeDir(t *testing.T) {
 }
 
 func TestSudoHint(t *testing.T) {
-	notFound := &exec.Error{Name: "claude", Err: exec.ErrNotFound}
+	// The error a resume really returns, not one made for the test.
+	notFound := func(string) (string, error) { return "", &exec.Error{Name: "claude", Err: exec.ErrNotFound} }
+	_, missing := session.Check(session.Session{Dir: t.TempDir()}, []string{"claude"}, notFound)
 
-	if err := sudoHint(notFound, "u"); !strings.Contains(err.Error(), "burrow-g setup-sudo") {
+	if err := sudoHint(missing, "u"); !strings.Contains(err.Error(), "burrow-g setup-sudo") {
 		t.Errorf("under sudo: err = %v, want a PATH hint", err)
 	}
-	if err := sudoHint(notFound, ""); err != notFound {
+	if err := sudoHint(missing, ""); err != missing {
 		t.Errorf("normal run: err = %v, want it unchanged", err)
 	}
 	other := errors.New("folder no longer exists")

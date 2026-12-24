@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // Terminal opens a session in macOS Terminal or iTerm2 through osascript. Run
@@ -31,6 +32,9 @@ func (Terminal) Detect(getenv func(string) string) bool {
 
 func (Terminal) NewTabs() bool { return true }
 
+// OpenTab types the command into the new tab's shell, whose line editor
+// takes a control character as a key (ctrl+u wipes the line, newline runs
+// it), so a folder or argument holding one is refused.
 func (t Terminal) OpenTab(dir, title string, argv []string) error {
 	program := t.Getenv("TERM_PROGRAM")
 	session := ""
@@ -40,6 +44,11 @@ func (t Terminal) OpenTab(dir, title string, argv []string) error {
 			return fmt.Errorf("iTerm2 3 or newer is required (found %s)", version)
 		}
 		session = itermSessionID(t.Getenv("ITERM_SESSION_ID"))
+	}
+	for _, s := range append([]string{dir}, argv...) {
+		if strings.ContainsFunc(s, unicode.IsControl) {
+			return fmt.Errorf("can't open a tab for %q: it holds a control character", s)
+		}
 	}
 	return t.Run("osascript", args(program, session, dir, title, argv)...)
 }

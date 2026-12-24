@@ -4,6 +4,8 @@ package antigravity
 
 import (
 	"database/sql"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -59,8 +61,10 @@ func (a Source) List() ([]session.Session, error) {
 			continue // no local folder to resume in
 		}
 		// A row can outlive its conversation file; agy couldn't resume it.
-		if _, err := os.Stat(filepath.Join(a.Home, "conversations", id+".db")); err != nil {
+		if _, err := os.Stat(filepath.Join(a.Home, "conversations", id+".db")); errors.Is(err, fs.ErrNotExist) {
 			continue
+		} else if err != nil {
+			return nil, err // an unreadable folder isn't an empty one
 		}
 		list = append(list, session.Session{
 			Agent:    "antigravity",

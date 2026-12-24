@@ -172,6 +172,33 @@ func TestOpenTab(t *testing.T) {
 	}
 }
 
+// A control character would act as a key in the new tab's shell: no tab.
+func TestOpenTabRejectsControlCharacters(t *testing.T) {
+	tests := []struct {
+		name string
+		dir  string
+		argv []string
+	}{
+		{"folder", "/x/a\x15touch /tmp/pwned\n", []string{"claude"}},
+		{"argument", "/tmp", []string{"claude", "--resume", "a\nrm -rf ~"}},
+		{"delete", "/tmp/a\x7f", []string{"claude"}},
+	}
+	for _, app := range []string{appleTerminal, iterm2} {
+		for _, tt := range tests {
+			t.Run(app+" "+tt.name, func(t *testing.T) {
+				ran := false
+				m := Terminal{
+					Getenv: env(map[string]string{"TERM_PROGRAM": app, "TERM_PROGRAM_VERSION": "3.5.14"}),
+					Run:    func(string, ...string) error { ran = true; return nil },
+				}
+				if err := m.OpenTab(tt.dir, "T", tt.argv); err == nil || ran {
+					t.Errorf("err = %v, ran = %v; want an error and nothing run", err, ran)
+				}
+			})
+		}
+	}
+}
+
 func TestOpenTabRejectsOldITerm2(t *testing.T) {
 	tests := []struct {
 		version string

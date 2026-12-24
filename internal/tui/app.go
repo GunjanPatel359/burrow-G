@@ -77,12 +77,10 @@ type model struct {
 
 	refreshErrs map[string]error // last refresh error per agent; a good refresh clears it
 
-	trash    string           // burrow-G's trash folder (spec 0006)
-	inTrash  bool             // the sessions pane shows the trash
-	trashed  []db.Trashed     // what the trash view lists
-	deleting *session.Session // asked "move to the trash?", waiting for y
-	purging  []db.Trashed     // asked "delete for good?", waiting for y
-	dropping string           // asked "delete label?", waiting for y; "" if not
+	trash   string       // burrow-G's trash folder (spec 0006)
+	inTrash bool         // the sessions pane shows the trash
+	trashed []db.Trashed // what the trash view lists
+	asking  *question    // the open yes/no dialog, or nil
 
 	label  string              // the label whose sessions the pane shows, "" for none (spec 0007); never with inTrash
 	labels map[string][]string // listed sessions' labels, by Session.Key
@@ -196,6 +194,9 @@ func (m model) refreshAll() tea.Cmd {
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if k, ok := msg.(tea.KeyMsg); ok && k.String() == "ctrl+c" {
 		return m, tea.Quit
+	}
+	if k, ok := msg.(tea.KeyMsg); ok && m.asking != nil {
+		return m, m.answer(k)
 	}
 	if k, ok := msg.(tea.KeyMsg); ok && m.labeling.Opened() {
 		var cmd tea.Cmd
@@ -402,57 +403,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case tea.KeyMsg:
 		if key.Matches(msg, keys.Command) {
-			// Opening the bar answers a pending question with no, like any
-			// other key. Left armed, the bar's own status would hide the
-			// question, and a later y would still delete.
-			if m.purging != nil || m.deleting != nil || m.dropping != "" {
-				m.purging, m.deleting, m.dropping = nil, nil, ""
-				m.setFocus(m.focus)
-				m.status.Clear()
-			}
 			m.openBar("")
 			return m, nil
 		}
 		if m.help != nil {
 			m.helpKey(msg)
 			return m, nil
-		}
-		if m.purging != nil {
-			items := m.purging
-			m.purging = nil
-			m.setFocus(m.focus)
-			if !key.Matches(msg, keys.Yes) {
-				m.status.Clear()
-				return m, nil
-			}
-			busy := m.status.Busy("deleting" + m.theme.Glyph.Ellipsis)
-			return m, tea.Batch(busy, purgeTrashed(m.store, m.trash, items))
-		}
-		if m.dropping != "" {
-			name := m.dropping
-			m.dropping = ""
-			m.setFocus(m.focus)
-			if !key.Matches(msg, keys.Yes) {
-				m.status.Clear()
-				return m, nil
-			}
-			return m, deleteLabel(m.store, name)
-		}
-		if m.deleting != nil {
-			s := *m.deleting
-			m.deleting = nil
-			m.setFocus(m.focus) // the pane's own hints again
-			if !key.Matches(msg, keys.Yes) {
-				m.status.Clear()
-				return m, nil
-			}
-			src, err := m.sourceOf(s)
-			if err != nil {
-				m.status.Error(err)
-				return m, nil
-			}
-			busy := m.status.Busy("moving to the trash" + m.theme.Glyph.Ellipsis)
-			return m, tea.Batch(busy, deleteSession(m.store, m.trash, src, s))
 		}
 		if m.focus == sessionPane && m.sessions.Searching() {
 			break
@@ -478,16 +434,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		case m.focus == sessionPane && m.inTrash && key.Matches(msg, keys.Purge):
 			if t, ok := m.selectedTrashed(); ok {
-				m.askPurge([]db.Trashed{t}, fmt.Sprintf("delete %q for good?", t.Title))
+				m.askPurge([]db.Trashed{t}, "Delete for good?", m.titled(t.Session))
 			}
 			return m, nil
 		case m.focus == sessionPane && m.inTrash && key.Matches(msg, keys.Enter, keys.Here, keys.Bookmark, keys.Label, keys.Export, keys.Delete):
 			return m, nil // its files are in the trash: restore it first
 		case m.focus == sessionPane && key.Matches(msg, keys.Delete):
 			if s, ok := m.sessions.Selected(); ok {
-				m.deleting = &s
-				m.status.Ask(fmt.Sprintf("move %q to the trash?", s.Title))
-				m.status.SetHelp(keys.Yes, hints.No)
+				m.askDelete(s)
 			}
 			return m, nil
 		case m.focus == sessionPane && key.Matches(msg, keys.Enter) && m.terminal.NewTabs():
@@ -586,7 +540,7 @@ func (m *model) apply(e event.Event) tea.Cmd {
 		case len(list) == 0:
 			return m.status.OK("the trash is empty")
 		default:
-			m.askPurge(list, fmt.Sprintf("delete all %d in the trash for good?", len(list)))
+			m.askPurge(list, "Empty the trash?", sessions(len(list), "goes", "go")+" for good.")
 		}
 	case event.Quit:
 		return tea.Quit
@@ -611,8 +565,7 @@ func (m *model) openLabeling(s session.Session) {
 		return
 	}
 	m.labeled = s
-	lead := fmt.Sprintf("%q %s %s", s.Title, m.theme.Glyph.Sep, agentlist.DisplayName(s.Agent))
-	m.labeling.Open(lead, all, m.labels[s.Key()])
+	m.labeling.Open(m.titled(s), all, m.labels[s.Key()])
 }
 
 // syncLabeling brings the open popup's labels up to date after a change.
@@ -647,40 +600,6 @@ func labelDone(c db.LabelChange) string {
 		return fmt.Sprintf("added label %q", c.Label)
 	}
 	return fmt.Sprintf("removed label %q", c.Label)
-}
-
-// askPurge asks to delete items for good and waits for y.
-func (m *model) askPurge(items []db.Trashed, question string) {
-	m.help = nil // help would take the y and hide the question
-	m.purging = items
-	m.status.Ask(question)
-	m.status.SetHelp(keys.Yes, hints.No)
-}
-
-// askDeleteLabel asks to delete a label and waits for y. It counts what the
-// label's row counts: listed sessions.
-func (m *model) askDeleteLabel(name string) {
-	l, ok, err := m.store.FindLabel(name)
-	switch {
-	case err != nil:
-		m.status.Error(err)
-		return
-	case !ok: // another burrow-G deleted it since the row was drawn
-		m.status.Error(fmt.Errorf("no label %q", name))
-		return
-	}
-	question := fmt.Sprintf("delete label %q?", l.Name)
-	switch l.Count {
-	case 0:
-	case 1:
-		question += " 1 session has it"
-	default:
-		question += fmt.Sprintf(" %d sessions have it", l.Count)
-	}
-	m.help = nil // help would take the y and hide the question
-	m.dropping = l.Name
-	m.status.Ask(question)
-	m.status.SetHelp(keys.Yes, hints.No)
 }
 
 // helpKey handles a key while help is shown; other keys are ignored.
@@ -844,9 +763,11 @@ func (m *model) loadSessions() {
 	if err != nil {
 		m.status.Error(err)
 	}
+	on, _ := m.sessions.Selected()
 	m.sessions.SetRight(nil)
 	m.sessions.SetLabels(m.labels, "")
 	m.sessions.SetSessions(rows)
+	m.sessions.Select(on.Key()) // a refresh can add rows above it
 	m.syncDetails()
 }
 
@@ -915,8 +836,7 @@ func (m *model) openPicker(s session.Session) {
 		}
 	}
 	m.moving = s
-	lead := fmt.Sprintf("%q %s %s", s.Title, m.theme.Glyph.Sep, agentlist.DisplayName(s.Agent))
-	m.picker.Open("Move session", lead, items, m.terminal.NewTabs())
+	m.picker.Open("Move session", m.titled(s), items, m.terminal.NewTabs())
 }
 
 // move carries out the picker's choice for m.moving.
