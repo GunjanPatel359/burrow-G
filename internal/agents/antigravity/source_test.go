@@ -104,6 +104,24 @@ func TestList_Missing(t *testing.T) {
 	}
 }
 
+// An unreadable conversations folder fails the list. Read as "no files", it
+// would hide every conversation and the refresh would save that.
+func TestList_UnreadableConversations(t *testing.T) {
+	h := home(t, `INSERT INTO conversation_summaries (conversation_id, title, last_modified_time, workspace_uris) VALUES
+		('a', 'one', '2026-01-02 03:04:05+00:00', '["file:///work/x"]');`, "a")
+	dir := filepath.Join(h, "conversations")
+	if err := os.Chmod(dir, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(dir, 0o755) })
+	if _, err := os.ReadDir(dir); err == nil {
+		t.Skip("this user can read a folder with no permissions")
+	}
+	if list, err := (Source{Home: h}).List(); err == nil {
+		t.Errorf("got %d sessions and no error, want an error", len(list))
+	}
+}
+
 func TestCommands(t *testing.T) {
 	s := session.Session{ID: "e951ddd8"}
 	if got := (Source{}).ResumeCommand(s); !slices.Equal(got, []string{"agy", "--conversation", "e951ddd8"}) {

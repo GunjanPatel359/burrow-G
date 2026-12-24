@@ -58,6 +58,15 @@
   instead of opening a tab in the terminal VS Code was started from.
 - WezTerm and Konsole new tabs find the agent even when the terminal was started with a
   smaller `PATH` than burrow-G's, through a `sh` found on `PATH` rather than `/bin/sh`.
+- A refresh that adds a session above the cursor keeps the cursor on its session. Before,
+  the cursor stayed on its row, and `enter` or `o` resumed the session that slid under it.
+- macOS Terminal and iTerm2 refuse to open a tab for a folder or argument holding a control
+  character. The command is typed into the new tab's shell, which takes such a character as
+  a key, so a crafted folder name could run a command of its own.
+- Under `sudo`, an agent missing from root's `PATH` suggests `burrow-g setup-sudo` again; the
+  hint had stopped showing.
+- Antigravity: a `conversations` folder that can't be read fails the refresh, instead of
+  listing no conversations and saving that.
 
 ## v0.0.4 — 2026-12-08
 

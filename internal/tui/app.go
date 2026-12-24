@@ -844,9 +844,11 @@ func (m *model) loadSessions() {
 	if err != nil {
 		m.status.Error(err)
 	}
+	on, _ := m.sessions.Selected()
 	m.sessions.SetRight(nil)
 	m.sessions.SetLabels(m.labels, "")
 	m.sessions.SetSessions(rows)
+	m.sessions.Select(on.Key()) // a refresh can add rows above it
 	m.syncDetails()
 }
 

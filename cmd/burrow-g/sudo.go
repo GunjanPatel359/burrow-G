@@ -8,6 +8,8 @@ import (
 	"os/user"
 	"path/filepath"
 	"strings"
+
+	"github.com/GunjanPatel359/burrow-G/internal/session"
 )
 
 // homeDir is the home of the user we run as. Under sudo it comes from the
@@ -23,7 +25,7 @@ func homeDir(sudoUser string, current func() (*user.User, error), fallback func(
 
 // sudoHint explains a missing agent under sudo, which drops the caller's PATH.
 func sudoHint(err error, sudoUser string) error {
-	if sudoUser == "" || !errors.Is(err, exec.ErrNotFound) {
+	if sudoUser == "" || !errors.Is(err, session.ErrNotOnPath) {
 		return err
 	}
 	return fmt.Errorf("%w (sudo uses its own PATH, run 'burrow-g setup-sudo' once without sudo)", err)
