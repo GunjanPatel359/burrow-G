@@ -85,7 +85,7 @@ On every start, before the UI: rows with `deleted_at` older than 30 days have th
 
 - Agents pane: a rule line, then `Trash <count>`, after the agents. `↓` from the last agent reaches it, `↑` goes back; `→`/`enter` go into it.
 - Trash list: title and, on the right, "<agent> · expires in N days" (`deleted_at + 30 days − now`, rounded; "tomorrow" under 48 hours, "today" under 24). Details: agent, folder, deleted, expires. Empty: "the trash is empty".
-- In an agent's list, `d` asks `move "<title>" to the trash?` in the status line, with `y yes · n no` as hints; only `y` deletes, any other key cancels. In the hints `d delete` comes after `ctrl+k`, so a narrow window drops it first.
+- In an agent's list, `d` asks in a dialog over the screen, "Move to the trash?" with the session's title and agent, with `y yes · n no` as hints; only `y` deletes, any other key cancels. (It was a line in the status bar until 0.0.5, where a job's message could hide it.) In the hints `d delete` comes after `ctrl+k`, so a narrow window drops it first.
 - In the trash: `u` restores, `←` goes back; `enter`, `o`, `b`, `e`, `d` do nothing (the files aren't in the agent).
 - Messages: `moved "<title>" to the trash`, `restored "<title>"`, `delete isn't supported for <agent> yet`.
 

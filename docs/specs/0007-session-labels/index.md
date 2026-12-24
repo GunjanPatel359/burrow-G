@@ -104,7 +104,7 @@ CREATE TABLE IF NOT EXISTS labels (
 - `↑` and `↓` move over agents, labels and Trash as one list, skipping the rules, the heading and the hint. Trash stays pinned at the bottom; agents and labels share the space above it and turn pages when they don't fit, as agents do today.
 - The selection message says which kind of row it is, so a label called `trash` or `claude` is not mistaken for the real one.
 - `n` in the agents pane opens the command bar at `label `. `label <name>` makes a label no session has; a name in use, in any case, fails in the bar: `label "work" already exists`. One `esc` closes a bar opened with `n` if nothing more was typed.
-- `d` on a label row asks `delete label "work"? 3 sessions have it` (or `1 session has it`, or nothing more for an unused one); only `y` deletes, and opening the command bar answers no. It takes the label off every session and forgets it. On an agent row `d` does nothing.
+- `d` on a label row asks in a dialog, `Delete label "work"?` with `3 sessions have it.` (or `1 session has it.`, or `No session has it.`); only `y` deletes, and any other key, `ctrl+k` too, answers no. It takes the label off every session and forgets it. On an agent row `d` does nothing.
 
 ### 4. A label's list
 
