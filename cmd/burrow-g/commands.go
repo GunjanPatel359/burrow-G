@@ -16,7 +16,7 @@ import (
 )
 
 // version is this release; change it before tagging a new one.
-const version = "0.0.4"
+const version = "0.0.5"
 
 func versionString() string { return "burrow-G " + version }
 
@@ -35,9 +35,11 @@ Usage:
 In the UI:
   ↑/↓      move              enter    open session (new tab, or here)
   →/tab    go to sessions    o        resume here
-  ←/esc    back to agents    /        search
-  b        bookmark (★)      r        refresh
+  ←/esc    back to agents    /        search (title, folder, label)
+  b        bookmark (✸)      l        labels
+  e        save or continue  n        new label (agents pane)
   d        delete (trash)    u        restore (in Trash)
+  r        refresh           x        delete for good (in Trash)
   ctrl+k   commands          q        quit
 
 Data: ~/.local/share/burrow-g (agents' own files are only read; d moves one
