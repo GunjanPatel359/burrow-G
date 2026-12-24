@@ -23,7 +23,7 @@
  ● refreshed   ↑/↓ move · enter new tab · o resume here · b bookmark · / search · q quit
 ```
 
-> **Status: v0.0.4 — early preview.** Listing, searching, resuming, bookmarks, themes, the
+> **Status: v0.0.5 — early preview.** Listing, searching, resuming, bookmarks, labels, themes, the
 > `ctrl+k` command bar, exporting a session, continuing it in another agent, and deleting and
 > restoring sessions work. Expect rough edges and please [open an issue](../../issues).
 
@@ -45,7 +45,8 @@ of them — in the right folder, with the right command.
   re-read in the background.
 - **Real titles** — uses each agent's own title (including Claude Code's `/rename`), falling
   back to your first prompt.
-- **Search** — `/` filters by title or folder.
+- **Labels** — `l` tags a session; each label is a row that lists its sessions from every agent.
+- **Search** — `/` filters by title, folder or label.
 - **Resume anywhere** — `enter` opens the session in a **new terminal tab** and keeps burrow-G
   open; `o` resumes it right here. It always starts in the session's original folder.
 - **Continue elsewhere** — `e` saves a session to a file, or continues it in any other agent you
@@ -84,7 +85,7 @@ Antigravity CLI (`agy`) conversations are listed, resumed, saved to a file and c
 another agent, or continued in `agy` from another agent. Conversations its helper agents
 start inside a conversation aren't listed on their own. `agy` stores messages in an
 undocumented binary format that burrow-G reads itself, so a future `agy` version may need an
-update; parts it doesn't recognise are left out, never guessed. Deleting isn't supported yet.
+update; parts it doesn't recognise are left out, never guessed.
 
 ## Install
 
@@ -367,7 +368,6 @@ the model/update/view idea from scratch and walks through this codebase.
 
 ## Roadmap
 
-- Delete sessions safely (to a trash folder, with restore)
 - More agents: Gemini CLI, Qwen Code, Cursor CLI
 
 ## License

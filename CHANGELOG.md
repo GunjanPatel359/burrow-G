@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.0.5 — 2026-12-24
 
 ### Added
 
@@ -71,6 +71,13 @@
   hint had stopped showing.
 - Antigravity: a `conversations` folder that can't be read fails the refresh, instead of
   listing no conversations and saving that.
+- Claude Code and Qoder: a session id kept under two project folders exports the newest copy,
+  the one the list shows. Before, it took whichever folder name sorted first (#92).
+- OpenCode and Copilot: their database is found when its path holds `?`, `#` or `%`, and is
+  still opened read-only (#94).
+- `burrow-g resume ""` (an unset `$ID`, say) is refused. Before, an empty prefix matched every
+  session, and with only one it resumed that (#95).
+- Codex: a rollout with no folder isn't listed, since it has nowhere to resume (#115).
 
 ## v0.0.4 — 2026-12-08
 
