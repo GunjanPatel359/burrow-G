@@ -71,8 +71,8 @@ func main() {
 			os.Exit(2)
 		}
 	case "export":
-		if _, _, ok := parseExport(os.Args[2:]); !ok {
-			fmt.Fprintln(os.Stderr, "usage: burrow-g export <id> [-o file]")
+		if _, _, _, ok := parseExport(os.Args[2:]); !ok {
+			fmt.Fprintln(os.Stderr, "usage: burrow-g export <id> [-o file] [--markdown]")
 			os.Exit(2)
 		}
 	default:
@@ -127,15 +127,15 @@ func main() {
 		fail(sudoHint(session.Resume(s, src.ResumeCommand(s)), sudoUser))
 
 	case "export":
-		id, out, _ := parseExport(os.Args[2:])
+		id, out, md, _ := parseExport(os.Args[2:])
 		s, src, err := pickSession(store, sources, id)
 		if err != nil {
 			fail(err)
 		}
 		if out == "" {
-			err = exportTo(os.Stdout, src, s)
+			err = exportTo(os.Stdout, src, s, md)
 		} else {
-			err = exportToFile(out, src, s)
+			err = exportToFile(out, src, s, md)
 		}
 		if err != nil {
 			fail(err)

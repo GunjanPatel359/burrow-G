@@ -27,7 +27,7 @@ Usage:
   burrow-g list            print every session (refreshes all agents)
   burrow-g list --json     the same, one JSON object per line, for scripts
   burrow-g resume <id>     resume a session by id or id prefix
-  burrow-g export <id>     print a session in the portable format (-o file to save it)
+  burrow-g export <id>     print a session in the portable format (-o file to save it, --markdown for a transcript)
   burrow-g setup-sudo      let 'sudo burrow-g' work (once, asks for your password)
   burrow-g version         print the version
   burrow-g help            show this help
