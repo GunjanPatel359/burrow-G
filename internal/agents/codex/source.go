@@ -63,6 +63,9 @@ func (c Source) List() ([]session.Session, error) {
 		if title == "" {
 			title = helpers.Truncate(r.Prompt, 60, "…")
 		}
+		if title == "" {
+			title = "(untitled)"
+		}
 		list = append(list, session.Session{
 			Agent:    "codex",
 			ID:       r.ID,

@@ -13,7 +13,7 @@ func TestParseFile(t *testing.T) {
 	}{
 		{"testdata/titled.jsonl", "First title", "/tmp/proj-a"},
 		{"testdata/untitled.jsonl", "fix the login bug please", "/tmp/proj-b"},
-		{"testdata/empty.jsonl", "", ""},
+		{"testdata/empty.jsonl", "(untitled)", ""},
 		{"testdata/renamed.jsonl", "My rename", "/tmp/proj-c"},
 		{"testdata/meta.jsonl", "real question here", "/tmp/meta"},
 		{"testdata/command.jsonl", "/about", "/tmp/cmd"},

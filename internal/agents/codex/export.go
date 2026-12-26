@@ -113,6 +113,9 @@ func (c Source) header(path, id string) (portable.Header, error) {
 	if title == "" {
 		title = helpers.Truncate(r.Prompt, 60, "…")
 	}
+	if title == "" {
+		title = "(untitled)"
+	}
 	h := portable.Header{Agent: "codex", ID: id, Title: title, Dir: r.Cwd}
 	err = scanRollout(path, func(l rolloutLine, ok bool) {
 		if !ok || l.Timestamp.IsZero() {
