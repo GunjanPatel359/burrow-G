@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"sort"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -26,6 +27,7 @@ Usage:
   burrow-g                 open the terminal UI
   burrow-g list            print every session (refreshes all agents)
   burrow-g list --json     the same, one JSON object per line, for scripts
+  burrow-g list --stats    per agent: count, oldest, newest, sessions idle over 30 days
   burrow-g resume <id>     resume a session by id or id prefix
   burrow-g export <id>     print a session in the portable format (-o file to save it)
   burrow-g setup-sudo      let 'sudo burrow-g' work (once, asks for your password)
@@ -109,6 +111,48 @@ func printList(w io.Writer, list []session.Session, home string, now time.Time) 
 			helpers.TimeAgo(s.LastUsed, now),
 			shortID(s.ID),
 		)
+	}
+	tw.Flush()
+}
+
+// staleAfter is how long agents like Claude Code keep a session before
+// deleting it themselves.
+const staleAfter = 30 * 24 * time.Hour
+
+// printStats writes one line per agent: session count, oldest and newest
+// last-used time, and how many sessions are past staleAfter.
+func printStats(w io.Writer, list []session.Session, now time.Time) {
+	type stat struct {
+		n, stale     int
+		oldest, last time.Time
+	}
+	stats := map[string]*stat{}
+	var names []string
+	for _, s := range list {
+		st := stats[s.Agent]
+		if st == nil {
+			st = &stat{oldest: s.LastUsed, last: s.LastUsed}
+			stats[s.Agent] = st
+			names = append(names, s.Agent)
+		}
+		st.n++
+		if s.LastUsed.Before(st.oldest) {
+			st.oldest = s.LastUsed
+		}
+		if s.LastUsed.After(st.last) {
+			st.last = s.LastUsed
+		}
+		if now.Sub(s.LastUsed) > staleAfter {
+			st.stale++
+		}
+	}
+	sort.Strings(names)
+
+	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+	for _, name := range names {
+		st := stats[name]
+		fmt.Fprintf(tw, "%s\t%d sessions\toldest %s\tnewest %s\t%d older than 30 days\n",
+			name, st.n, helpers.TimeAgo(st.oldest, now), helpers.TimeAgo(st.last, now), st.stale)
 	}
 	tw.Flush()
 }

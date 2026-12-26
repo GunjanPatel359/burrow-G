@@ -41,6 +41,29 @@ func TestPrintList(t *testing.T) {
 	}
 }
 
+func TestPrintStats(t *testing.T) {
+	now := time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC)
+	day := 24 * time.Hour
+	list := []session.Session{
+		{Agent: "codex", ID: "c1", LastUsed: now.Add(-2 * day)},
+		{Agent: "claude", ID: "a", LastUsed: now.Add(-40 * day)},
+		{Agent: "claude", ID: "b", LastUsed: now.Add(-31 * day)},
+		{Agent: "claude", ID: "c", LastUsed: now.Add(-1 * day)},
+	}
+	var out bytes.Buffer
+	printStats(&out, list, now)
+	lines := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("want one line per agent:\n%s", out.String())
+	}
+	if !regexp.MustCompile(`^claude\s+3 sessions\s+oldest 1 month ago\s+newest 1 day ago\s+2 older`).MatchString(lines[0]) {
+		t.Errorf("claude line: %q", lines[0])
+	}
+	if !regexp.MustCompile(`^codex\s+1 sessions.*\s0 older`).MatchString(lines[1]) {
+		t.Errorf("codex line: %q", lines[1])
+	}
+}
+
 func TestPrintJSON(t *testing.T) {
 	used := time.Date(2026, 11, 13, 10, 0, 0, 0, time.UTC)
 	list := []session.Session{
