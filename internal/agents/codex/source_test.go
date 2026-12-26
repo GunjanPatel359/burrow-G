@@ -66,6 +66,26 @@ func TestList_SkipsEmptyCwd(t *testing.T) {
 	}
 }
 
+// A rollout with a folder but no prompt or thread name still gets a title.
+func TestList_UntitledWhenNoPrompt(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, "sessions", "2026", "11", "01")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	meta := `{"type":"session_meta","payload":{"id":"u1","cwd":"/tmp/c","source":"cli"}}` + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "rollout-u1.jsonl"), []byte(meta), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := (Source{Home: home}).List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Title != "(untitled)" {
+		t.Errorf("List() = %+v, want one (untitled)", got)
+	}
+}
+
 func TestList_NoSessionsFolder(t *testing.T) {
 	if _, err := (Source{Home: t.TempDir()}).List(); !errors.Is(err, agents.ErrMissing) {
 		t.Errorf("err = %v, want agents.ErrMissing", err)

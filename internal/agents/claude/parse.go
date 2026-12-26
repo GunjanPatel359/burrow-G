@@ -73,6 +73,9 @@ func parseFile(path string) (title, cwd string, err error) {
 	if title == "" {
 		title = helpers.Truncate(firstPrompt, 60, "…")
 	}
+	if title == "" {
+		title = "(untitled)"
+	}
 	return title, cwd, nil
 }
 
